@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Trajet d&#x27;un rayon dans une goutte, minimum de déviation, dispersion et cône d&#x27;observation de l&#x27;arc-en-ciel primaire.">
+<meta name="description" content="Trajet d&#x27;un rayon dans une goutte, caustique lumineuse, dispersion (arcs primaire et secondaire), bande sombre d&#x27;Alexandre, ciel réaliste et polarisation.">
 <meta name="generator" content="AnimKit · E. Guillaume">
 <title>De la goutte à l&#x27;arc-en-ciel · OP1 · MPSI</title>
 <style>
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -674,12 +674,12 @@ function app(cfg){
   document.addEventListener('fullscreenchange',syncMenu);
 
   const sommaireHref=(()=>{
-    if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isMP=/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html');
-    const page=isMP?'mp.html':'index.html';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
-    return 'https://emiliengui.github.io/animations-physique/'+(isMP?'mp.html':'');
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
   })();
   $('[data-act=help]',top).before(el('a',{
     class:'ib ak-sommaire',href:sommaireHref,
@@ -972,10 +972,10 @@ function app(cfg){
   };
 
   /* ---------- temps ---------- */
-  let last=0;
+  let last=0,rafGen=0;
   const playBtn=$('.ak-play',tr);
-  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(on){last=performance.now();requestAnimationFrame(loop)}};
-  function loop(now){if(!A.running)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(loop)}
+  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;const was=A.running;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(!on){rafGen++;return}if(!was){const gen=++rafGen;last=performance.now();requestAnimationFrame(now=>loop(now,gen))}};
+  function loop(now,gen){if(!A.running||gen!==rafGen)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(t=>loop(t,gen))}
   A.stepOnce=()=>{A.play(false);if(cfg.step)cfg.step(A,cfg.pas??1/24);A.render()};
   A.reset=()=>{A.play(false);A.t=0;if(cfg.reset)cfg.reset(A);A.render()};
   $('.ak-speed',tr).onchange=e=>{A.speed=+e.target.value};A.speed=cfg.vitesse||1;
@@ -1098,7 +1098,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1161,399 +1161,1404 @@ window.RainbowModel = (() => {
  return {solve,minimum,derivative,section,histogram,spectrumIndex,spectrum,direction,sky,dot,deg};
 })();
 
+/* OP1 · Arc-en-ciel : extensions physiques (arc secondaire k = 2, dispersion réelle de l'eau,
+   polarisation s / p exacte, spectre équilibré en blanc, profil photométrique du ciel avec disque solaire).
+   Complète OP1_Arc_En_Ciel_physique.js sans le modifier. */
+window.RainbowPlus = (() => {
+  'use strict';
+  const PI = Math.PI, DEG = PI / 180, R2D = 180 / PI;
+  // Loi de Cauchy pour l'eau liquide (20 °C) : n(400 nm) = 1.3435, n(589 nm) = 1.3336, n(700 nm) = 1.3311
+  const CAUCHY_A = 1.3251, CAUCHY_B = 2945;
+  const nEau = lambda => CAUCHY_A + CAUCHY_B / (lambda * lambda);
+
+  // Couleur spectrale brute d'une radiation monochromatique (380..750 nm) -> [r, g, b] dans [0, 1]
+  function rawSpectral(l) {
+    let r = 0, g = 0, b = 0;
+    if (l < 380 || l > 750) return [0, 0, 0];
+    if (l < 440) { r = (440 - l) / 60; b = 1; }
+    else if (l < 490) { g = (l - 440) / 50; b = 1; }
+    else if (l < 510) { g = 1; b = (510 - l) / 20; }
+    else if (l < 580) { r = (l - 510) / 70; g = 1; }
+    else if (l < 645) { r = 1; g = (645 - l) / 65; }
+    else { r = 1; }
+    const f = l < 420 ? 0.25 + 0.75 * (l - 380) / 40 : l > 690 ? 0.25 + 0.75 * (750 - l) / 60 : 1;
+    return [r * f, g * f, b * f];
+  }
+
+  // Équilibrage de la balance des blancs solaire sur [400..700 nm] pour les sommes additives
+  const WB = (() => {
+    let sr = 0, sg = 0, sb = 0;
+    for (let l = 400; l <= 700; l += 5) {
+      const c = rawSpectral(l);
+      sr += c[0]; sg += c[1]; sb += c[2];
+    }
+    const m = (sr + sg + sb) / 3;
+    // Légèrement chaud type soleil D65 (1.02, 0.99, 0.95)
+    return [1.02 * m / sr, 0.99 * m / sg, 0.95 * m / sb];
+  })();
+
+  // Poids linéaires équilibrés en blanc (pour addition physique / fusion lighter)
+  function rgbLinear(l) {
+    const c = rawSpectral(l);
+    return [c[0] * WB[0], c[1] * WB[1], c[2] * WB[2]];
+  }
+
+  // Couleur sRGB [0..255] vive pour tracé monochromatique
+  function rgb255(l) {
+    const c = rawSpectral(l);
+    return [
+      Math.round(255 * Math.pow(Math.max(0, c[0]), 0.8)),
+      Math.round(255 * Math.pow(Math.max(0, c[1]), 0.8)),
+      Math.round(255 * Math.pow(Math.max(0, c[2]), 0.8))
+    ];
+  }
+
+  // Couleur équilibrée [0..255] pour fusion additive en lumière blanche
+  function rgbAdd255(l) {
+    const c = rgbLinear(l);
+    return [
+      Math.min(255, Math.round(255 * c[0])),
+      Math.min(255, Math.round(255 * c[1])),
+      Math.min(255, Math.round(255 * c[2]))
+    ];
+  }
+
+  // Tracé exact d'un rayon dans une goutte sphérique de rayon 1 après k réflexions internes (k = 1 ou 2)
+  function solveK(n, x, k = 1) {
+    const xc = Math.max(0, Math.min(0.99999, x));
+    const i = Math.asin(xc), r = Math.asin(xc / n);
+    const ci = Math.cos(i), cr = Math.cos(r);
+    const rs = (ci - n * cr) / (ci + n * cr), rp = (n * ci - cr) / (n * ci + cr);
+    const Rs = rs * rs, Rp = rp * rp;
+    // Puissances émergentes exactes par polarisation (s = TE tangentielle à l'arc, p = TM radiale)
+    const Is = (1 - Rs) * (1 - Rs) * (k === 1 ? Rs : Math.pow(Rs, k));
+    const Ip = (1 - Rp) * (1 - Rp) * (k === 1 ? Rp : Math.pow(Rp, k));
+    const I = 0.5 * (Is + Ip);
+    // Sommets successifs sur le cercle unité (rayon incident horizontal venant de gauche, y = +x)
+    let phi = PI - i;
+    const step = PI - 2 * r;
+    const pts = [[Math.cos(phi), Math.sin(phi)]];
+    for (let m = 0; m <= k; m++) {
+      phi -= step;
+      pts.push([Math.cos(phi), Math.sin(phi)]);
+    }
+    const D = k * PI + 2 * i - 2 * (k + 1) * r;
+    // Angle avec la direction antisolaire (dans [0, π]) : exact quel que soit k
+    const theta = Math.acos(Math.max(-1, Math.min(1, -Math.cos(D))));
+    const out = [Math.cos(-D), Math.sin(-D)];
+    return { n, x: xc, k, i, r, D, theta, pts, out, Rs, Rp, Is, Ip, I, pol: (Is + Ip) > 1e-12 ? (Is - Ip) / (Is + Ip) : 0 };
+  }
+
+  // Rayon de Descartes (extremum de déviation) pour k réflexions internes
+  function minimumK(n, k = 1) {
+    const kp1 = k + 1;
+    const x0 = Math.sqrt((kp1 * kp1 - n * n) / (kp1 * kp1 - 1));
+    return solveK(n, x0, k);
+  }
+
+  // Dérivée dD_k / dx
+  function derivativeK(n, x, k = 1) {
+    const xc = Math.max(0, Math.min(0.99999, x));
+    return 2 / Math.sqrt(1 - xc * xc) - 2 * (k + 1) / Math.sqrt(n * n - xc * xc);
+  }
+
+  // Histogramme angulaire dP/dΩ(θ) en classes de width°, pour un ou plusieurs ordres (k = 1, 2)
+  function histogramK(n, ordres = [1], N = 18000, width = 0.5, thMax = 68) {
+    const count = Math.ceil(thMax / width);
+    const bins = Array.from({ length: count }, (_, j) => ({
+      lo: j * width, hi: (j + 1) * width, power: 0, power1: 0, power2: 0, density: 0, d1: 0, d2: 0
+    }));
+    for (const k of ordres) {
+      for (let j = 0; j < N; j++) {
+        // Échantillonnage uniforme en surface d'entrée (x² uniforme)
+        const x = Math.sqrt((j + 0.5) / N);
+        const m = solveK(n, x, k);
+        const deg = m.theta * R2D;
+        if (deg >= thMax) continue;
+        const idx = Math.floor(deg / width);
+        if (idx >= 0 && idx < count) {
+          const w = m.I / N;
+          bins[idx].power += w;
+          if (k === 1) bins[idx].power1 += w; else bins[idx].power2 += w;
+        }
+      }
+    }
+    for (const b of bins) {
+      const dOmega = 2 * PI * (Math.cos(b.lo * DEG) - Math.cos(b.hi * DEG));
+      if (dOmega > 1e-12) {
+        b.density = b.power / dOmega;
+        b.d1 = b.power1 / dOmega;
+        b.d2 = b.power2 / dOmega;
+      }
+    }
+    return { bins, width, thMax, N };
+  }
+
+  // Profil photométrique radial du ciel : I_s(θ) et I_p(θ) séparés pour k = 1 et k = 2,
+  // avec convolution par le disque solaire (rayon apparent 0.265°). Calculé une seule fois à la demande.
+  let _skyCache = null;
+  function skyProfile() {
+    if (_skyCache) return _skyCache;
+    const TH_MAX = 72, NB = 1440, dth = TH_MAX / NB;
+    const rawS1 = new Float32Array(3 * NB), rawP1 = new Float32Array(3 * NB);
+    const rawS2 = new Float32Array(3 * NB), rawP2 = new Float32Array(3 * NB);
+    const N = 4500;
+    for (let l = 400; l <= 700; l += 10) {
+      const n = nEau(l), col = rgbLinear(l);
+      const hS1 = new Float32Array(NB), hP1 = new Float32Array(NB);
+      const hS2 = new Float32Array(NB), hP2 = new Float32Array(NB);
+      for (let j = 0; j < N; j++) {
+        const x = Math.sqrt((j + 0.5) / N);
+        const i = Math.asin(x), r = Math.asin(x / n);
+        const ci = Math.cos(i), cr = Math.cos(r);
+        const rs = (ci - n * cr) / (ci + n * cr), rp = (n * ci - cr) / (n * ci + cr);
+        const Rs = rs * rs, Rp = rp * rp;
+        const ts = (1 - Rs) * (1 - Rs), tp = (1 - Rp) * (1 - Rp);
+        // k = 1
+        const D1 = PI + 2 * i - 4 * r;
+        const th1 = Math.acos(Math.max(-1, Math.min(1, -Math.cos(D1))));
+        const f1 = (th1 * R2D) / dth;
+        const m1 = Math.floor(f1);
+        if (m1 >= 0 && m1 < NB - 1) {
+          const t = f1 - m1;
+          const invSin = 1 / Math.max(0.035, Math.sin(th1));
+          const wS = ts * Rs * invSin, wP = tp * Rp * invSin;
+          hS1[m1] += wS * (1 - t); hS1[m1 + 1] += wS * t;
+          hP1[m1] += wP * (1 - t); hP1[m1 + 1] += wP * t;
+        }
+        // k = 2
+        const D2 = 2 * PI + 2 * i - 6 * r;
+        const th2 = Math.acos(Math.max(-1, Math.min(1, -Math.cos(D2))));
+        const f2 = (th2 * R2D) / dth;
+        const m2 = Math.floor(f2);
+        if (m2 >= 0 && m2 < NB - 1) {
+          const t = f2 - m2;
+          const invSin = 1 / Math.max(0.035, Math.sin(th2));
+          const wS = ts * Rs * Rs * invSin, wP = tp * Rp * Rp * invSin;
+          hS2[m2] += wS * (1 - t); hS2[m2 + 1] += wS * t;
+          hP2[m2] += wP * (1 - t); hP2[m2 + 1] += wP * t;
+        }
+      }
+      for (let m = 0; m < NB; m++) {
+        const m3 = 3 * m;
+        for (let q = 0; q < 3; q++) {
+          const cq = col[q];
+          rawS1[m3 + q] += hS1[m] * cq;
+          rawP1[m3 + q] += hP1[m] * cq;
+          rawS2[m3 + q] += hS2[m] * cq;
+          rawP2[m3 + q] += hP2[m] * cq;
+        }
+      }
+    }
+    // Noyau de convolution du disque solaire (demi-diamètre apparent ≈ 0.27° → demi-largeur 6 classes)
+    const R_SUN = 6;
+    const ker = [];
+    let kSum = 0;
+    for (let d = -R_SUN; d <= R_SUN; d++) {
+      const u = d / (R_SUN + 0.5);
+      const v = Math.sqrt(Math.max(0, 1 - u * u));
+      ker.push(v); kSum += v;
+    }
+    for (let d = 0; d < ker.length; d++) ker[d] /= kSum;
+
+    function convolve(src) {
+      const out = new Float32Array(3 * NB);
+      for (let m = 0; m < NB; m++) {
+        let r = 0, g = 0, b = 0, w = 0;
+        for (let d = -R_SUN; d <= R_SUN; d++) {
+          const idx = m + d;
+          if (idx >= 0 && idx < NB) {
+            const kw = ker[d + R_SUN], i3 = 3 * idx;
+            r += src[i3] * kw; g += src[i3 + 1] * kw; b += src[i3 + 2] * kw; w += kw;
+          }
+        }
+        const m3 = 3 * m;
+        out[m3] = r / w; out[m3 + 1] = g / w; out[m3 + 2] = b / w;
+      }
+      return out;
+    }
+
+    const s1 = convolve(rawS1), p1 = convolve(rawP1);
+    const s2 = convolve(rawS2), p2 = convolve(rawP2);
+    // Normalisation sur le pic de l'arc primaire non polarisé (entre 38° et 45°)
+    let peak = 0;
+    for (let m = Math.round(38 / dth); m < Math.round(45 / dth); m++) {
+      const m3 = 3 * m;
+      for (let q = 0; q < 3; q++) peak = Math.max(peak, 0.5 * (s1[m3 + q] + p1[m3 + q]));
+    }
+    const inv = peak > 0 ? 1 / peak : 1;
+    for (let i = 0; i < 3 * NB; i++) { s1[i] *= inv; p1[i] *= inv; s2[i] *= inv; p2[i] *= inv; }
+
+    _skyCache = { s1, p1, s2, p2, NB, dth, TH_MAX };
+    return _skyCache;
+  }
+
+  return { nEau, rgbLinear, rgb255, rgbAdd255, solveK, minimumK, derivativeK, histogramK, skyProfile, CAUCHY_A, CAUCHY_B };
+})();
+
 // @titre De la goutte à l'arc-en-ciel · OP1 · MPSI
 // @sortie ../OP1_Arc_En_Ciel/OP1_Arc_En_Ciel.html
 // @inclure OP1_Arc_En_Ciel_physique.js
-// @description Trajet d'un rayon dans une goutte, minimum de déviation, dispersion et cône d'observation de l'arc-en-ciel primaire.
+// @inclure OP1_Arc_En_Ciel_ajouts.js
+// @description Trajet d'un rayon dans une goutte, caustique lumineuse, dispersion (arcs primaire et secondaire), bande sombre d'Alexandre, ciel réaliste et polarisation.
 'use strict';
 /* =====================================================================
    OP1 · De la goutte à l'arc-en-ciel
-   Physique : RainbowModel (OP1_Arc_En_Ciel_physique.js, moteur d'origine inchangé).
+   Physique : RainbowModel (OP1_Arc_En_Ciel_physique.js, inchangé)
+              + RainbowPlus (OP1_Arc_En_Ciel_ajouts.js : k = 2, Cauchy réel, Fresnel s/p, ciel).
    Conventions du DM4 : angles géométriques positifs ; x = b/R, i = arcsin x, sin i = n sin r,
-   D = (i − r) + (π − 2r) + (i − r) = π + 2i − 4r, θ = π − D (angle avec la direction antisolaire).
+   D_k = k·π + 2i − 2(k + 1)r, θ = arccos(−cos D_k) (angle avec le point antisolaire).
    ===================================================================== */
-const RM=window.RainbowModel, M=AnimKit.M, DEG=Math.PI/180, R2D=180/Math.PI;
-const NR=1.331, NB=1.337, XMAX=0.9999;
-const SPEC=RM.spectrum();
-const MATERIAUX=[[4/3,'Référence · n = 4/3'],[1.331,'Rouge du DM · n = 1.331'],[1.337,'Bleu du DM · n = 1.337'],['perso','Indice personnalisé']];
-const CAM0={yaw:.65,pitch:.24};
-let st={phase:0,acc:0,sens:1,...CAM0};
-let geo={}, histCache=null;
+const RM = window.RainbowModel, RP = window.RainbowPlus, M = AnimKit.M;
+const DEG = Math.PI / 180, R2D = 180 / Math.PI;
+const NR = 1.331, NB = 1.337, XMAX = 0.9999;
+const SPEC = RM.spectrum();
+const MATERIAUX = [
+  [4 / 3, 'Référence · n = 4/3'],
+  [1.331, 'Rouge du DM · n = 1.331'],
+  [1.337, 'Bleu du DM · n = 1.337'],
+  ['perso', 'Indice personnalisé']
+];
+const CAM0 = { yaw: .65, pitch: .24 };
+let st = { phase: 0, acc: 0, sens: 1, sensL: 1, ...CAM0 };
+let geo = {}, histCache = null, skyTex = null, skyKey = '';
 
-const nR=a=>a.p.dispersion?NR:4/3, nB=a=>a.p.dispersion?NB:4/3;
-/* indices du dessin : écart rouge–bleu éventuellement exagéré autour de leur moyenne (les mesures restent celles du DM) */
-const NM=(NR+NB)/2, nRd=a=>a.p.dispersion?NM-(NM-NR)*a.p.exag:4/3, nBd=a=>a.p.dispersion?NM+(NB-NM)*a.p.exag:4/3;
-function couleurs(a,dessin=true){const r=dessin?nRd(a):nR(a),b=dessin?nBd(a):nB(a),twoMin=a.p.minima;return[RM.solve(r,twoMin?RM.minimum(r).x:a.p.x),RM.solve(b,twoMin?RM.minimum(b).x:a.p.x)]}
-const ETAPES=['arrivée en A','réfraction en A','réflexion en B','sortie en C'];
-const clampX=v=>Math.max(0,Math.min(XMAX,v));
+// Table de conversion luminance linéaire -> sRGB (256 niveaux) pour rendu 60 fps sans Math.pow par pixel
+const LIN_SRGB = (() => {
+  const lut = new Uint8Array(2048);
+  for (let i = 0; i < 2048; i++) {
+    const v = i / 2047;
+    const s = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.2) - 0.055;
+    lut[i] = Math.min(255, Math.max(0, Math.round(s * 255)));
+  }
+  return lut;
+})();
+const toSrgb = v => LIN_SRGB[v <= 0 ? 0 : v >= 1 ? 2047 : (v * 2047) | 0];
 
-const A=AnimKit.app({
-  code:'OP1', partie:'TurquoiseLagon', chapitre:'OP1 Propagation de la lumière',
-  titre:'De la goutte à l\'arc-en-ciel', sousTitre:'Deux réfractions, une réflexion interne : minimum de déviation, dispersion et cône d\'observation',
-  onglets:['Un rayon','La caustique','Les couleurs','L\'observateur'],
-  temps:true, pas:1,
-  curseur:{
-    max:a=>a.tab===0?3:a.tab===3?360:XMAX,
-    get:a=>a.tab===0?st.phase:a.tab===3?a.p.phi:a.p.x,
-    set:(a,v)=>{if(a.tab===0){st.phase=Math.round(v)}else if(a.tab===3)a.set('phi',Math.round(v),{silent:true});else{a.set('minima',false,{silent:true});a.set('x',+v.toFixed(4),{silent:true})}}},
-  panneaux:[
-    {id:'goutte',titre:'Coupe d\'une goutte',poids:3,onglets:[0,1,2],zoom:true,ratioTel:.8},
-    {id:'decomp',titre:'Les trois changements de direction',poids:2,onglets:[0],si:a=>a.p.res&&a.p.decomp,ratioTel:1.5},
-    {id:'graphe',titre:'Déviation',poids:2,onglets:[1,2],ratioTel:.85},
-    {id:'obs',titre:'Directions d\'observation',poids:3,onglets:[3],zoom:true,ratioTel:.95},
-    {id:'loupe',titre:'Loupe au sommet',poids:1,onglets:[3],si:a=>a.p.spectre,ratioTel:.55}],
-  reglages:[
-    {titre:'Situations',presets:[
-      {label:'Axial',valeurs:{x:0,minima:false},action:()=>{st.phase=3},onglets:[0,1,2]},
-      {label:'Au minimum',action:a=>{a.set('x',+RM.minimum(a.tab===2?nR(a):a.p.n).x.toFixed(4));st.phase=3},onglets:[0,1,2],titre:'Rayon de déviation minimale'},
-      {label:'Presque rasant',valeurs:{x:XMAX,minima:false},action:()=>{st.phase=3},onglets:[0,1,2]},
-      {label:'Soleil à l\'horizon',valeurs:{h:0},onglets:[3]},
-      {label:'Soleil à 20°',valeurs:{h:20},onglets:[3]},
-      {label:'Soleil haut',valeurs:{h:45},onglets:[3]}]},
-    {titre:'Le rayon incident',onglets:[0,1,2],items:[
-      {id:'x',label:`Impact ${M.v('x')} = ${M.frac(M.v('b'),M.v('R'))}`,min:0,max:XMAX,step:0.001,value:.65,dec:3,si:a=>!(a.tab===2&&a.p.minima)},
-      {id:'dispersion',type:'check',label:'Dispersion de l\'eau',value:true,onglets:[2]},
-      {id:'minima',type:'check',label:'Chaque couleur à son minimum',value:false,onglets:[2]},
-      {id:'exag',type:'seg',label:'Écart rouge–bleu dans le dessin',options:[[1,'réel'],[5,'× 5'],[10,'× 10']],value:10,onglets:[2],si:a=>a.p.dispersion},
-      {type:'note',onglets:[2],si:a=>a.p.minima,html:a=>`${M.v('x','R')} = ${a.fmt.fix(RM.minimum(nR(a)).x,4)} · ${M.v('x','B')} = ${a.fmt.fix(RM.minimum(nB(a)).x,4)}`}]},
-    {titre:'La goutte d\'eau',onglets:[0,1],items:[
-      {id:'mat',type:'select',label:'Indice de l\'eau',options:MATERIAUX,value:4/3},
-      {id:'n',label:`Indice ${M.v('n')}`,min:1.3,max:1.4,step:0.001,value:4/3,dec:3},
-      {type:'note',html:'Air d\'indice 1. La teinte de la goutte code l\'indice, pas sa couleur réelle.'}]},
-    {titre:'Le Soleil et l\'observateur',onglets:[3],items:[
-      {id:'vue',type:'seg',label:'Représentation',options:[['cone','Cône en perspective'],['ciel','Ciel vu par l\'œil']],value:'cone'},
-      {id:'h',label:`Hauteur du Soleil ${M.v('h','S')}`,min:0,max:60,step:0.5,value:20,unit:'°',dec:1},
-      {id:'phi',label:'Tour du cône',min:0,max:360,step:1,value:0,unit:'°'},
-      {id:'horizon',type:'check',label:'Horizon terrestre',value:true},
-      {id:'plan',type:'check',label:'Plan du trajet sélectionné',value:true,si:a=>a.p.vue==='cone'},
-      {id:'rayons',type:'check',label:'Rayons vers l\'œil',value:true,si:a=>a.p.vue==='cone'},
-      {id:'spectre',type:'check',label:'Toutes les couleurs (400–700 nm)',value:false},
-      {type:'note',si:a=>a.p.spectre,html:'Spectre continu, dispersion illustrative ajustée aux indices du DM. La loupe montre une coupe radiale au sommet de l\'arc, à échelle angulaire dilatée (graduations en vrais degrés).'},
-      {type:'boutons',items:[{label:'Vue initiale',titre:'Rétablit l\'orientation de la caméra',action:a=>{st.yaw=CAM0.yaw;st.pitch=CAM0.pitch;a.cadrer('obs')}}]}]},
-    {titre:'Affichage',items:[
-      {id:'normales',type:'check',label:'Normales',value:true,onglets:[0]},
-      {id:'angles',type:'check',label:'Angles',value:true,onglets:[0,3]},
-      {id:'branches',type:'check',label:'Autres branches (réflexions et transmissions partielles)',value:false,onglets:[0]},
-      {id:'faisceau',type:'check',label:'Faisceau parallèle',value:true,onglets:[1]},
-      {id:'graphe',type:'seg',label:'Graphe',options:[['D','Courbe D(x)'],['hist','Répartition angulaire']],value:'D',onglets:[1]},
-      {id:'detail',type:'check',label:'Agrandir autour des minima',value:false,onglets:[2]},
-      {id:'res',type:'check',label:'Résultats et formules (masqués au départ)',value:false},
-      {id:'decomp',type:'check',label:'Décomposer la déviation',value:false,onglets:[0],si:a=>a.p.res}]},
-    {titre:'Résultats',si:a=>a.p.res,items:[{type:'note',html:resultats}]}
+const nR = a => a.p.dispersion ? NR : 4 / 3, nB = a => a.p.dispersion ? NB : 4 / 3;
+const NM = (NR + NB) / 2;
+const nRd = a => a.p.dispersion ? NM - (NM - NR) * a.p.exag : 4 / 3;
+const nBd = a => a.p.dispersion ? NM + (NB - NM) * a.p.exag : 4 / 3;
+function couleurs(a, dessin = true) {
+  const r = dessin ? nRd(a) : nR(a), b = dessin ? nBd(a) : nB(a), twoMin = a.p.minima;
+  return [RM.solve(r, twoMin ? RM.minimum(r).x : a.p.x), RM.solve(b, twoMin ? RM.minimum(b).x : a.p.x)];
+}
+const ETAPES = ['arrivée en A', 'réfraction en A', 'réflexion en B', 'sortie en C'];
+const clampX = v => Math.max(0, Math.min(XMAX, v));
+const ordresActifs = code => code === '12' ? [1, 2] : [+code];
+const panelVis = (a, id) => a.panelVisible ? a.panelVisible(id) : !!(a.panels[id] && !a.panels[id].el.hidden);
+const setHead = (a, id, txt) => { if (a.panels[id] && a.panels[id].head) a.panels[id].head.textContent = txt; };
+function gradSafe(g, stops, fallback) {
+  if (!g || !g.addColorStop) return fallback;
+  for (const [t, c] of stops) g.addColorStop(t, c);
+  return g;
+}
+
+const A = AnimKit.app({
+  code: 'OP1', partie: 'TurquoiseLagon', chapitre: 'OP1 Propagation de la lumière',
+  titre: 'De la goutte à l\'arc-en-ciel',
+  sousTitre: 'Caustique lumineuse, dispersion, arcs primaire et secondaire, bande sombre d\'Alexandre et polarisation',
+  onglets: ['Un rayon', 'La caustique', 'Les couleurs', 'L\'observateur'],
+  temps: true, pas: 1,
+  curseur: {
+    max: a => a.tab === 0 ? 3 : a.tab === 2 && a.p.lumiere === 'mono' && a.p.balayage ? 300 : a.tab === 3 ? (a.p.vue === 'ciel' && a.p.polar ? 180 : 360) : XMAX,
+    get: a => a.tab === 0 ? st.phase : a.tab === 2 && a.p.lumiere === 'mono' && a.p.balayage ? a.p.lambda - 400 : a.tab === 3 ? (a.p.vue === 'ciel' && a.p.polar ? a.p.polAngle : a.p.phi) : a.p.x,
+    set: (a, v) => {
+      if (a.tab === 0) st.phase = Math.round(v);
+      else if (a.tab === 2 && a.p.lumiere === 'mono' && a.p.balayage) a.set('lambda', Math.round(400 + v), { silent: true });
+      else if (a.tab === 3) {
+        if (a.p.vue === 'ciel' && a.p.polar) a.set('polAngle', Math.round(v), { silent: true });
+        else a.set('phi', Math.round(v), { silent: true });
+      } else {
+        a.set('minima', false, { silent: true });
+        if ((a.tab === 1 || (a.tab === 2 && a.p.lumiere !== 'dm')) && !a.p.sonde) a.set('sonde', true, { silent: true });
+        a.set('x', +clampX(v).toFixed(4), { silent: true });
+      }
+    }
+  },
+  panneaux: [
+    { id: 'goutte', titre: 'Coupe d\'une goutte', poids: 3, onglets: [0, 2], si: a => a.tab === 0 || (a.tab === 2 && a.p.lumiere === 'dm'), zoom: true, ratioTel: .8 },
+    { id: 'optique', type: 'canvas', titre: 'Caustique lumineuse dans la goutte', poids: 3, onglets: [1, 2], si: a => a.tab === 1 || (a.tab === 2 && a.p.lumiere !== 'dm'), zoom: true, ratioTel: .82 },
+    { id: 'decomp', titre: 'Les trois changements de direction', poids: 2, onglets: [0], si: a => a.p.res && a.p.decomp, ratioTel: 1.5 },
+    { id: 'graphe', titre: 'Angle avec le point antisolaire', poids: 2, onglets: [1, 2], ratioTel: .85 },
+    { id: 'ciel', type: 'canvas', titre: 'L\'arc-en-ciel dans le ciel', poids: 3, onglets: [3], si: a => a.p.vue === 'ciel', zoom: true, ratioTel: .85 },
+    { id: 'obs', titre: 'Directions d\'observation', poids: 3, onglets: [3], si: a => a.p.vue === 'cone', zoom: true, ratioTel: .95 },
+    { id: 'loupe', titre: 'Loupe au sommet', poids: 1, onglets: [3], si: a => a.p.spectre, ratioTel: .55 }
   ],
-  aide:{
-    voit:'Une goutte d\'eau sphérique de rayon <i class="m">R</i> éclairée par des rayons solaires parallèles. On suit la lumière qui entre en A, se réfléchit partiellement en B et ressort en C : c\'est elle qui forme l\'arc primaire. Quatre étapes : un rayon, le faisceau et sa déviation minimale, la dispersion (rouge et bleu du DM), puis les directions d\'observation autour du point antisolaire.',
-    faire:'<ul><li>Glisser le rayon incident (poignée à gauche) ou le point de la courbe pour régler <i class="m">x</i> = <i class="m">b</i>/<i class="m">R</i>.</li><li>Un rayon : « Pas » (ou <kbd>→</kbd>) construit le trajet étape par étape (A, puis B, puis C) ; la lecture enchaîne les étapes ; « Recommencer » revient au début.</li><li>Caustique et couleurs : la lecture balaie l\'impact de l\'axe au rayon rasant, aller et retour ; « Au minimum » place le rayon de déviation minimale.</li><li>Observateur : glisser pour faire tourner la perspective ; dans le ciel, glisser autour du point antisolaire ; la lecture fait tourner le plan du trajet.</li><li>Cocher « Résultats et formules » après avoir fait prévoir.</li><li>Couleurs : l\'écart entre les indices rouge et bleu est exagéré dans le dessin (× 10 par défaut, réglable) ; les mesures restent celles du DM.</li></ul>',
-    modele:'Goutte sphérique, eau homogène, isotrope et transparente, air d\'indice 1, rayons solaires parallèles (taille apparente du Soleil négligée). Une seule branche suivie : deux réfractions et une réflexion interne <b>partielle</b> (en B, <i class="m">r</i> &lt; arcsin(1/<i class="m">n</i>)). Les épaisseurs de trait ne codent pas la puissance. La répartition angulaire est intégrée par classes de 0.5° : éclairage uniforme de la section (24 000 surfaces d\'entrée égales), lumière non polarisée, coefficients de Fresnel aux trois interfaces ; elle reste finie à cause de la largeur des classes alors que le modèle ponctuel diverge à la caustique. Spectre continu : loi de Cauchy <i class="m">n</i> = <i class="m">A</i> + <i class="m">B</i>/λ<sub>0</sub><sup>2</sup> illustrative, ajustée à <i class="m">n</i>(440 nm) = 1.337 et <i class="m">n</i>(650 nm) = 1.331 ; teintes conventionnelles. Carte du ciel : projection azimutale équidistante centrée sur le point antisolaire. Diffraction, interférences et arc secondaire ne sont pas modélisés.',
-    cours:'OP1 Propagation de la lumière : lois de Snell-Descartes, réflexion partielle et totale, dispersion (loi de Cauchy, repères 440 nm et 650 nm), et DM4 « Les couleurs de l\'arc-en-ciel ». Angles géométriques positifs, comme dans le DM (et non les angles algébriques de l\'animation Snell-Descartes) : <i class="m">D</i> = π + 2<i class="m">i</i> − 4<i class="m">r</i>, minimum pour cos² <i class="m">i</i> = (<i class="m">n</i><sup>2</sup> − 1)/3, θ<sub>0</sub> = π − <i class="m">D</i><sub>0</sub> ≈ 42°.',
-    touches:'onglet 1 : <kbd>→</kbd> ou « Pas » construit le trajet étape par étape, <kbd>R</kbd> le recommence'
+  reglages: [
+    {
+      titre: 'Situations', presets: [
+        { label: 'Axial', valeurs: { x: 0, minima: false }, action: a => { st.phase = 3; if (a.tab === 1 || a.tab === 2) a.set('sonde', true, { silent: true }); }, onglets: [0, 1, 2] },
+        {
+          label: 'Au minimum', onglets: [0, 1, 2], titre: 'Place le rayon sonde sur le rayon de Descartes',
+          action: a => {
+            const k = (a.tab === 1 || (a.tab === 2 && a.p.lumiere !== 'dm')) && a.p.ordre === '2' ? 2 : 1;
+            const n = a.tab === 2 ? (a.p.lumiere === 'dm' ? nR(a) : a.p.lumiere === 'mono' ? RP.nEau(a.p.lambda) : RP.nEau(580)) : a.p.n;
+            a.set('minima', false, { silent: true });
+            if (a.tab === 1 || a.tab === 2) a.set('sonde', true, { silent: true });
+            a.set('x', +RP.minimumK(n, k).x.toFixed(4));
+            st.phase = 3;
+          }
+        },
+        { label: 'Presque rasant', valeurs: { x: XMAX, minima: false }, action: a => { st.phase = 3; if (a.tab === 1 || a.tab === 2) a.set('sonde', true, { silent: true }); }, onglets: [0, 1, 2] },
+        { label: 'Arcs primaire + secondaire', valeurs: { lumiere: 'blanche', ordre: '12', descartes: true }, onglets: [2], titre: 'Faisceaux à 1 et 2 réflexions internes simultanément' },
+        { label: 'Soleil à l\'horizon', valeurs: { h: 0, polar: false }, onglets: [3] },
+        { label: 'Soleil à 15°', valeurs: { h: 15, polar: false }, onglets: [3] },
+        { label: 'Lunettes polarisantes', valeurs: { vue: 'ciel', h: 12, ordreCiel: '12', polar: true, polAngle: 0 }, onglets: [3], titre: 'Polariseur vertical : le sommet de l\'arc disparaît' },
+        { label: 'Soleil haut (45°)', valeurs: { h: 45, polar: false }, onglets: [3] }
+      ]
+    },
+    {
+      titre: 'Faisceau et rayon', onglets: [0, 1, 2], items: [
+        { id: 'ordre', type: 'seg', label: 'Réflexions internes', options: [['1', '1 (primaire)'], ['2', '2 (secondaire)'], ['12', 'Les deux']], value: '1', onglets: [1, 2], si: a => !(a.tab === 2 && a.p.lumiere === 'dm') },
+        { id: 'lumiere', type: 'seg', label: 'Lumière', options: [['blanche', 'Blanche'], ['mono', 'Mono (λ)'], ['dm', 'Rouge / bleu (DM4)']], value: 'blanche', onglets: [2] },
+        { id: 'lambda', label: 'Longueur d\'onde λ', min: 400, max: 700, step: 1, value: 580, unit: 'nm', dec: 0, onglets: [2], si: a => a.p.lumiere === 'mono' },
+        { id: 'balayage', type: 'check', label: 'Balayer le spectre à la lecture', value: true, onglets: [2], si: a => a.p.lumiere === 'mono' },
+        { id: 'nRayons', label: 'Nombre de rayons', min: 40, max: 300, step: 10, value: 140, dec: 0, onglets: [1, 2], si: a => a.tab === 1 || a.p.lumiere !== 'dm' },
+        { id: 'sonde', type: 'check', label: 'Rayon sonde interactif', value: true, onglets: [1, 2], si: a => a.tab === 1 || a.p.lumiere !== 'dm' },
+        { id: 'x', label: `Impact ${M.v('x')} = ${M.frac(M.v('b'), M.v('R'))}`, min: 0, max: XMAX, step: 0.001, value: .65, dec: 3, si: a => a.tab === 0 || (a.tab === 2 && a.p.lumiere === 'dm' ? !a.p.minima : a.p.sonde) },
+        { id: 'dispersion', type: 'check', label: 'Dispersion de l\'eau', value: true, onglets: [2], si: a => a.p.lumiere === 'dm' },
+        { id: 'minima', type: 'check', label: 'Chaque couleur à son minimum', value: false, onglets: [2], si: a => a.p.lumiere === 'dm' },
+        { id: 'exag', type: 'seg', label: 'Écart rouge–bleu dans le dessin', options: [[1, 'réel'], [5, '× 5'], [10, '× 10']], value: 10, onglets: [2], si: a => a.p.lumiere === 'dm' && a.p.dispersion },
+        { type: 'note', onglets: [2], si: a => a.p.lumiere === 'dm' && a.p.minima, html: a => `${M.v('x', 'R')} = ${a.fmt.fix(RM.minimum(nR(a)).x, 4)} · ${M.v('x', 'B')} = ${a.fmt.fix(RM.minimum(nB(a)).x, 4)}` }
+      ]
+    },
+    {
+      titre: 'La goutte d\'eau', onglets: [0, 1], items: [
+        { id: 'mat', type: 'select', label: 'Indice de l\'eau', options: MATERIAUX, value: 4 / 3 },
+        { id: 'n', label: `Indice ${M.v('n')}`, min: 1.3, max: 1.4, step: 0.001, value: 4 / 3, dec: 3 },
+        { type: 'note', html: 'Air d\'indice 1. En mode faisceau, l\'éclat des rayons est pondéré par les coefficients de Fresnel.' }
+      ]
+    },
+    {
+      titre: 'Le Soleil et l\'observateur', onglets: [3], items: [
+        { id: 'vue', type: 'seg', label: 'Représentation', options: [['ciel', 'Ciel réaliste'], ['cone', 'Cône en 3D']], value: 'ciel' },
+        { id: 'ordreCiel', type: 'seg', label: 'Arcs modélisés', options: [['1', 'Primaire'], ['2', 'Secondaire'], ['12', 'Les deux']], value: '12' },
+        { id: 'h', label: `Hauteur du Soleil ${M.v('h', 'S')}`, min: 0, max: 60, step: 0.5, value: 15, unit: '°', dec: 1 },
+        { id: 'polar', type: 'check', label: 'Filtre polariseur (lunettes)', value: false, si: a => a.p.vue === 'ciel' },
+        { id: 'polAngle', label: 'Axe du polariseur', min: 0, max: 180, step: 1, value: 0, unit: '°', dec: 0, si: a => a.p.vue === 'ciel' && a.p.polar },
+        { type: 'note', si: a => a.p.vue === 'ciel' && a.p.polar, html: '0° = axe vertical (lunettes polarisantes) : la lumière de l\'arc, polarisée à ≈ 96 % tangentiellement, s\'éteint au sommet. Lancer « Lecture » pour faire tourner le filtre.' },
+        { id: 'phi', label: 'Azimut sur l\'arc', min: 0, max: 360, step: 1, value: 0, unit: '°' },
+        { id: 'horizon', type: 'check', label: 'Horizon terrestre', value: true },
+        { id: 'plan', type: 'check', label: 'Plan du trajet sélectionné', value: true, si: a => a.p.vue === 'cone' },
+        { id: 'rayons', type: 'check', label: 'Rayons vers l\'œil', value: true, si: a => a.p.vue === 'cone' },
+        { id: 'spectre', type: 'check', label: 'Loupe spectrale au sommet', value: false },
+        { type: 'note', si: a => a.p.spectre, html: 'Coupe radiale dilatée au sommet de l\'arc primaire (graduations en vrais degrés depuis le point antisolaire).' },
+        { type: 'boutons', si: a => a.p.vue === 'cone', items: [{ label: 'Vue initiale', titre: 'Rétablit l\'orientation de la caméra', action: a => { st.yaw = CAM0.yaw; st.pitch = CAM0.pitch; a.cadrer('obs'); } }] }
+      ]
+    },
+    {
+      titre: 'Affichage', items: [
+        { id: 'normales', type: 'check', label: 'Normales', value: true, onglets: [0] },
+        { id: 'angles', type: 'check', label: 'Angles', value: true, onglets: [0, 3], si: a => a.tab === 0 || a.p.vue === 'cone' },
+        { id: 'branches', type: 'check', label: 'Autres branches (réflexions et transmissions partielles)', value: false, onglets: [0] },
+        { id: 'descartes', type: 'check', label: 'Rayon de Descartes (extrémum)', value: true, onglets: [1, 2], si: a => a.tab === 1 || a.p.lumiere !== 'dm' },
+        { id: 'graphe', type: 'seg', label: 'Graphe', options: [['theta', 'Angle θ(b/R)'], ['D', 'Déviation D(x)'], ['hist', 'Intensité (Fresnel)']], value: 'theta', onglets: [1] },
+        { id: 'grapheC', type: 'seg', label: 'Graphe', options: [['theta', 'Angle θ(b/R)'], ['D', 'Déviation D(x)']], value: 'theta', onglets: [2], si: a => a.p.lumiere !== 'dm' },
+        { id: 'detail', type: 'check', label: 'Agrandir autour des extrema', value: false, onglets: [2] },
+        { id: 'res', type: 'check', label: 'Résultats et repères (masqués au départ)', value: false },
+        { id: 'decomp', type: 'check', label: 'Décomposer la déviation', value: false, onglets: [0], si: a => a.p.res }
+      ]
+    },
+    { titre: 'Résultats', si: a => a.p.res, items: [{ type: 'note', html: resultats }] }
+  ],
+  aide: {
+    voit: 'Une goutte d\'eau sphérique de rayon <i class="m">R</i> éclairée par des rayons solaires parallèles. Quatre étapes progressives : construction pas à pas d\'un rayon (DM4), formation de la caustique lumineuse pour 1 ou 2 réflexions internes (arcs primaire et secondaire), dispersion réelle en lumière blanche ou balayage spectral, puis rendu photométrique du ciel vu dos au Soleil (bande sombre d\'Alexandre, polarisation et cône 3D).',
+    faire: '<ul><li>Glisser le rayon incident (poignée à gauche) ou le point sur le graphe pour régler <i class="m">x</i> = <i class="m">b</i>/<i class="m">R</i> et voir le rayon sonde rejoindre la caustique.</li><li>Onglet 1 (Un rayon) : « Pas » (ou <kbd>→</kbd>) construit A → B → C étape par étape.</li><li>Onglets 2–3 : comparer 1 réflexion interne (arc primaire, au-dessus de l\'axe), 2 réflexions (arc secondaire, tracé au-dessous pour lisibilité) ou les deux ensemble ; en lumière monochromatique, « Lecture » balaie tout le spectre visible.</li><li>Onglet 4 (L\'observateur) : varier la hauteur du Soleil, activer les <b>lunettes polarisantes</b> puis lancer « Lecture » pour voir l\'extinction tourner autour de l\'arc ; basculer en <b>Cône en 3D</b> et glisser pour tourner la perspective.</li></ul>',
+    modele: 'Goutte sphérique, air d\'indice 1, rayons solaires parallèles. Tracé exact pour <i class="m">k</i> = 1 ou 2 réflexions internes : <i class="m">D</i><sub><i class="m">k</i></sub> = <i class="m">k</i>π + 2<i class="m">i</i> − 2(<i class="m">k</i> + 1)<i class="m">r</i>, angle antisolaire θ = arccos(−cos <i class="m">D</i><sub><i class="m">k</i></sub>). Puissances de Fresnel exactes calculées séparément pour les polarisations <i class="m">s</i> (tangentielle à l\'arc) et <i class="m">p</i> (radiale) : <i class="m">I</i><sub><i class="m">s,p</i></sub> = (1 − <i class="m">R</i><sub><i class="m">s,p</i></sub>)<sup>2</sup><i class="m">R</i><sub><i class="m">s,p</i></sub><sup><i class="m">k</i></sup>. Rendu en lumière blanche et ciel réaliste : loi de Cauchy de l\'eau liquide <i class="m">n</i>(λ) = 1.3251 + 2945/λ<sup>2</sup> (<i class="m">n</i>(400 nm) = 1.3435, <i class="m">n</i>(700 nm) = 1.3311), balance des blancs solaire et convolution par le disque solaire (rayon apparent 0.27°). Mode « Rouge / bleu (DM4) » : repères exacts du DM (<i class="m">n</i><sub>R</sub> = 1.331, <i class="m">n</i><sub>B</sub> = 1.337). Diffraction et arcs surnuméraires non modélisés.',
+    cours: 'OP1 Propagation de la lumière : lois de Snell-Descartes, réflexion partielle (en B, <i class="m">r</i> &lt; arcsin(1/<i class="m">n</i>)), dispersion (Cauchy) et DM4 « Les couleurs de l\'arc-en-ciel ». Extremum de déviation en cos² <i class="m">i</i> = (<i class="m">n</i><sup>2</sup> − 1)/(<i class="m">k</i>(<i class="m">k</i> + 2)) : θ<sub>1</sub> ≈ 42° (rouge à l\'extérieur), θ<sub>2</sub> ≈ 51° (couleurs inversées), aucun rayon entre les deux (bande sombre d\'Alexandre). Proche de l\'incidence interne de Brewster, l\'arc primaire est polarisé à ≈ 96 % tangentiellement.',
+    touches: 'onglet 1 : <kbd>→</kbd> construit le trajet étape par étape, <kbd>R</kbd> recommence'
   },
-  change(a,id,v){
-    if(id==='mat'&&v!=='perso')a.set('n',v,{silent:true});
-    if(id==='n')a.set('mat',MATERIAUX.some(m=>m[0]===v)?v:'perso',{silent:true});
-    if(id==='x'&&a.tab===2&&a.p.minima)a.set('minima',false,{silent:true});
-    if(id==='detail'&&v)a.set('minima',true,{silent:true});
-    if(id==='res'&&!v)a.p.decomp=false;
-    if(id==='minima'&&v&&a.running)a.play(false);
+  change(a, id, v) {
+    if (id === 'mat' && v !== 'perso') a.set('n', v, { silent: true });
+    if (id === 'n') a.set('mat', MATERIAUX.some(m => m[0] === v) ? v : 'perso', { silent: true });
+    if (id === 'x' && a.tab === 2 && a.p.lumiere === 'dm' && a.p.minima) a.set('minima', false, { silent: true });
+    if (id === 'detail' && v && a.p.lumiere === 'dm') a.set('minima', true, { silent: true });
+    if (id === 'res' && !v) a.p.decomp = false;
+    if (id === 'minima' && v && a.running) a.play(false);
+    if (id === 'ordre' || id === 'n') histCache = null;
   },
-  onglet(a){a.play(false);st.acc=0;if(a.tab!==0)st.phase=3;else st.phase=a.p.res?3:0;a.panels.goutte.zoom=1;a.panels.obs.zoom=1},
-  peutLire(a){
-    if(a.tab===0){if(st.phase>=3)st.phase=0;st.acc=0}
-    if(a.tab===2&&a.p.minima)a.set('minima',false,{silent:true});
-    if((a.tab===1||a.tab===2)&&!st.sens)st.sens=1;
-    return true},
-  /* « Recommencer » (bouton ou R) : retour à l'état de départ de l'onglet ; les situations toutes prêtes appellent aussi reset, sans ce retour */
-  reset(a){st.acc=0;if(a.tab===0)st.phase=0;
-    if(st.recommencer){st.recommencer=false;st.sens=1;
-      if(a.tab===1||a.tab===2){a.set('minima',false,{silent:true});a.set('x',.65,{silent:true})}
-      if(a.tab===3){a.set('phi',0,{silent:true});st.yaw=CAM0.yaw;st.pitch=CAM0.pitch}}},
-  touches:{r:a=>{st.recommencer=true;a.reset()}},
-  init(a){const b=a.root.querySelector('[data-act=reset]');if(b)b.addEventListener('click',()=>{st.recommencer=true},true)},
-  step(a,dt){
-    const pas=dt>=.99; a.t+=dt;
-    if(a.tab===0){st.acc=(st.acc||0)+dt;if(pas||st.acc>=1.1){st.acc=0;st.phase=Math.min(3,st.phase+1)}if(st.phase>=3&&a.running)a.play(false)}
-    else if(a.tab===3)a.set('phi',Math.round((a.p.phi+(pas?10:dt*24))%360*10)/10,{silent:true});
-    else{/* balayage aller-retour de l'axe (x = 0) au rayon rasant (x → 1) */
-      let x=a.p.x+st.sens*(pas?.02:dt*.16); if(x>=XMAX){x=XMAX;st.sens=-1} if(x<=0){x=0;st.sens=1}
-      a.set('x',+x.toFixed(4),{silent:true})}
+  onglet(a) {
+    a.play(false); st.acc = 0;
+    if (a.tab !== 0) st.phase = 3; else st.phase = a.p.res ? 3 : 0;
+    for (const P of Object.values(a.panels)) P.zoom = 1;
   },
-  draw(a){
-    if(a.tab<=2)goutte(a);
-    if(a.tab===0&&a.panelVisible('decomp'))decomposition(a);
-    if(a.tab===1||a.tab===2){if(a.tab===1&&a.p.graphe==='hist')histogramme(a);else grapheD(a)}
-    if(a.tab===3){if(a.p.vue==='ciel')ciel(a);else cone(a); if(a.p.spectre)loupe(a)}
+  peutLire(a) {
+    if (a.tab === 0) { if (st.phase >= 3) st.phase = 0; st.acc = 0; }
+    if (a.tab === 2 && a.p.lumiere === 'dm' && a.p.minima) a.set('minima', false, { silent: true });
+    if ((a.tab === 1 || (a.tab === 2 && a.p.lumiere === 'blanche')) && !a.p.sonde) a.set('sonde', true, { silent: true });
+    if ((a.tab === 1 || a.tab === 2) && !st.sens) st.sens = 1;
+    return true;
+  },
+  reset(a) {
+    st.acc = 0;
+    if (a.tab === 0) st.phase = 0;
+    if (st.recommencer) {
+      st.recommencer = false; st.sens = 1; st.sensL = 1;
+      if (a.tab === 1 || a.tab === 2) { a.set('minima', false, { silent: true }); a.set('x', .65, { silent: true }); a.set('lambda', 580, { silent: true }); }
+      if (a.tab === 3) { a.set('phi', 0, { silent: true }); a.set('polAngle', 0, { silent: true }); st.yaw = CAM0.yaw; st.pitch = CAM0.pitch; }
+    }
+  },
+  touches: { r: a => { st.recommencer = true; a.reset(); } },
+  init(a) {
+    const b = a.root && a.root.querySelector ? a.root.querySelector('[data-act=reset]') : null;
+    if (b) b.addEventListener('click', () => { st.recommencer = true; }, true);
+  },
+  step(a, dt) {
+    const pas = dt >= .99; a.t += dt;
+    if (a.tab === 0) {
+      st.acc = (st.acc || 0) + dt;
+      if (pas || st.acc >= 1.1) { st.acc = 0; st.phase = Math.min(3, st.phase + 1); }
+      if (st.phase >= 3 && a.running) a.play(false);
+    } else if (a.tab === 2 && a.p.lumiere === 'mono' && a.p.balayage) {
+      let l = a.p.lambda + st.sensL * (pas ? 10 : dt * 55);
+      if (l >= 700) { l = 700; st.sensL = -1; }
+      if (l <= 400) { l = 400; st.sensL = 1; }
+      a.set('lambda', Math.round(l), { silent: true });
+    } else if (a.tab === 3) {
+      if (a.p.vue === 'ciel' && a.p.polar) {
+        a.set('polAngle', Math.round((a.p.polAngle + (pas ? 10 : dt * 28)) % 180), { silent: true });
+      } else {
+        a.set('phi', Math.round((a.p.phi + (pas ? 10 : dt * 24)) % 360 * 10) / 10, { silent: true });
+      }
+    } else {
+      let x = a.p.x + st.sens * (pas ? .02 : dt * .16);
+      if (x >= XMAX) { x = XMAX; st.sens = -1; }
+      if (x <= 0) { x = 0; st.sens = 1; }
+      a.set('x', +x.toFixed(4), { silent: true });
+    }
+  },
+  draw(a) {
+    if (a.tab === 0 || (a.tab === 2 && a.p.lumiere === 'dm')) goutteSVG(a);
+    if (a.tab === 1 || (a.tab === 2 && a.p.lumiere !== 'dm')) goutteOptique(a);
+    if (a.tab === 0 && panelVis(a, 'decomp')) decomposition(a);
+    if (a.tab === 1 || a.tab === 2) {
+      if (a.tab === 1 && a.p.graphe === 'hist') histogramme(a);
+      else grapheCourbes(a);
+    }
+    if (a.tab === 3) {
+      if (a.p.vue === 'ciel') cielRealiste(a);
+      else cone3D(a);
+      if (a.p.spectre && panelVis(a, 'loupe')) loupe(a);
+    }
     infos(a);
   }
 });
 
-/* ===================== textes ===================== */
-function resultats(a){
-  const f=a.fmt, v=M.v, deg=x=>f.fix(x*R2D,1)+'°';
-  if(a.tab===0)return`sin ${v('r')} = ${M.frac('sin '+v('i'),v('n'))}<br>${v('D')} = (${v('i')} − ${v('r')}) + (π − 2${v('r')}) + (${v('i')} − ${v('r')}) = π + 2${v('i')} − 4${v('r')}<br>En B : ${v('r')} &lt; arcsin ${M.frac('1',v('n'))} : la réflexion interne est partielle, jamais totale.`;
-  if(a.tab===1){const m=RM.minimum(a.p.n);return`${v('x')} = sin ${v('i')} et ${v('D')}(${v('x')}) = π + 2 arcsin ${v('x')} − 4 arcsin ${M.frac(v('x'),v('n'))}<br>${M.frac('d'+v('D'),'d'+v('x'))} = 0 pour ${v('x','0')} = ${M.sqrt(M.frac('4 − '+v('n')+'<sup>2</sup>','3'))} = ${f.fix(m.x,4)}<br>${v('D','0')} = ${deg(m.D)} : au voisinage du minimum, des impacts différents ressortent dans presque la même direction.`}
-  if(a.tab===2){const r=RM.minimum(nR(a)),b=RM.minimum(nB(a));return`<span style="color:var(--q-F)">Rouge : ${v('D','R,0')} = ${deg(r.D)}, θ<sub>R,0</sub> = ${deg(r.theta)}</span><br><span style="color:var(--q-B)">Bleu : ${v('D','B,0')} = ${deg(b.D)}, θ<sub>B,0</sub> = ${deg(b.theta)}</span><br>θ<sub>0</sub> = π − ${v('D','0')} : le rouge, moins dévié, borde l'extérieur de l'arc.`}
-  return`θ<sub>0</sub> = π − ${v('D','0')} : rouge ${f.fix(RM.minimum(NR).theta*R2D,1)}°, bleu ${f.fix(RM.minimum(NB).theta*R2D,1)}°.<br>Hauteur du sommet : ${v('h')}<sub>sommet</sub> = θ<sub>0</sub> − ${v('h','S')}.<br>À distance égale de l'œil, les gouttes qui renvoient la lumière vers lui dessinent un cercle centré sur le point antisolaire.`;
-}
-function infos(a){
-  const f=a.fmt, v=M.v, deg=(x,d=1)=>f.fix(x*R2D,d), res=a.p.res;
-  let met=[],msg='';
-  if(a.tab===0){const m=RM.solve(a.p.n,a.p.x);
-    met=[{label:`Incidence ${v('i')}`,value:deg(m.i),unit:'°'},{label:`Réfraction ${v('r')}`,value:deg(m.r),unit:'°'},{label:`Déviation ${v('D')}`,value:st.phase===3||a.p.decomp?deg(m.D):'—',unit:st.phase===3||a.p.decomp?'°':'',hint:st.phase<3&&!a.p.decomp?'trajet à terminer':''}];
-    msg=res?['En A, une partie de la lumière est réfléchie, l\'autre entre dans l\'eau.','De A à B, propagation rectiligne dans l\'eau homogène.','En B, la réflexion est partielle : une partie de la lumière sort de la goutte.','En C, la lumière ressort avec l\'angle i : la déviation totale vaut D = π + 2i − 4r.'][st.phase]
-           :['Comment se partage la lumière au point A ?','Quel angle fait le rayon avec la normale en B ?','La réflexion en B peut-elle être totale ?','Comment varie la direction émergente quand on déplace le rayon ?'][st.phase];}
-  else if(a.tab===1){const m=RM.solve(a.p.n,a.p.x),d=RM.derivative(a.p.n,a.p.x);
-    met=[{label:`Impact ${v('x')}`,value:f.fix(a.p.x,3)},{label:`Déviation ${v('D')}`,value:deg(m.D),unit:'°'},{label:`Pente ${M.frac('d'+v('D'),'d'+v('x'))}`,value:Math.abs(d)<5e-3?'0':f.sig(d,2),unit:'rad'}];
-    msg=res?'Au minimum de D(x), des impacts voisins ressortent presque dans la même direction : la lumière s\'y concentre (caustique).':'Que deviennent les directions émergentes là où la courbe D(x) devient horizontale ?';}
-  else if(a.tab===2){const[r,b]=couleurs(a,false);
-    met=[{label:`Déviation rouge ${v('D','R')}`,value:deg(r.D,2),unit:'°'},{label:`Déviation bleue ${v('D','B')}`,value:deg(b.D,2),unit:'°'},{label:`Écart ${v('D','B')} − ${v('D','R')}`,value:deg(b.D-r.D,2),unit:'°'}];
-    msg=res?(a.p.dispersion?'Le bleu (n plus grand) est plus dévié : D<sub>B,0</sub> &gt; D<sub>R,0</sub>, donc θ<sub>R,0</sub> &gt; θ<sub>B,0</sub> : le rouge borde l\'extérieur de l\'arc primaire.':'Même indice : les deux tracés coïncident, aucune séparation des couleurs.')
-           :'Les deux couleurs ressortent-elles dans la même direction ? Laquelle est la plus déviée ?';}
-  else{const top=(a.p.spectre?SPEC.at(-1).theta:RM.minimum(NR).theta)*R2D-a.p.h;
-    met=[{label:`Hauteur du Soleil ${v('h','S')}`,value:f.fix(a.p.h,1),unit:'°'},{label:'Rayon angulaire rouge θ<sub>R</sub>',value:res?f.fix(RM.minimum(NR).theta*R2D,1):'?',unit:res?'°':'',hint:res?'':'cocher Résultats'},{label:a.p.spectre?'Sommet de l\'arc (700 nm)':'Sommet de l\'arc rouge',value:res?f.fix(top,1):'?',unit:res?'°':'',hint:res?(top<0?'sous l\'horizon':'au-dessus de l\'horizon'):''}];
-    msg=res?(a.p.horizon&&top<0?'Soleil trop haut : pour un observateur au sol, l\'arc primaire est entièrement sous l\'horizon.':'L\'observateur tourne le dos au Soleil ; l\'arc est un cercle de rayon angulaire 42° centré sur le point antisolaire.')
-           :'Pourquoi les gouttes qui renvoient la lumière vers l\'œil dessinent-elles un cercle ? Où est son centre ?';}
-  a.metrics(met); a.insight(msg);
-  const C=a.C;
-  if(a.tab===2)a.legend([{c:C.F,label:`Rouge · ${v('n','R')} = ${a.p.dispersion?'1.331':'4/3'}`},{c:C.B,dash:true,label:`Bleu · ${v('n','B')} = ${a.p.dispersion?'1.337':'4/3'}`},a.p.dispersion&&a.p.exag>1?{c:'transparent',label:`<b>écart des indices exagéré × ${a.p.exag} dans le dessin</b>`}:null]);
-  else if(a.tab===3)a.legend(a.p.spectre?[{c:C.E,label:'Lumière solaire'},{c:'linear-gradient(90deg,#8a63ff,#3f8cff,#2fc6a0,#f4d03f,#ff8a3d,#ff5a64)',label:'Spectre 400 à 700 nm'}]:[{c:C.E,label:'Lumière solaire'},{c:C.F,label:'Rouge (θ<sub>R</sub>)'},{c:C.B,dash:true,label:'Bleu (θ<sub>B</sub>)'}]);
-  else a.legend([{c:C.E,label:'Rayon suivi'},a.tab===0&&a.p.branches?{c:C.ink2,dash:true,label:'Autres branches'}:null,a.tab===0&&a.p.angles?{c:C.cInk,label:'Angles'}:null]);
-  a.panels.obs.head.textContent=a.p.vue==='ciel'?'Le ciel vu depuis l\'œil (carte angulaire)':'Cône de directions autour de l\'axe antisolaire';
-  a.panels.graphe.head.textContent=a.tab===1&&a.p.graphe==='hist'?'Répartition angulaire (classes de 0.5°, Fresnel inclus)':a.tab===2?'Déviation des deux couleurs':'Déviation D en fonction de l\'impact';
-  a.panels.goutte.head.textContent=a.tab===2?'Rouge et bleu dans la goutte':a.tab===1?'Faisceau parallèle et rayon sélectionné':'Coupe d\'une goutte';
-  a.clock(a.tab===0?`étape ${st.phase+1}/4 · ${ETAPES[st.phase]}`:a.tab===3?'tour '+f.fix(a.p.phi,0)+'°':'');
+/* ===================== textes et mesures ===================== */
+function resultats(a) {
+  const f = a.fmt, v = M.v, deg = x => f.fix(x * R2D, 1) + '°';
+  if (a.tab === 0) return `sin ${v('r')} = ${M.frac('sin ' + v('i'), v('n'))}<br>${v('D')} = (${v('i')} − ${v('r')}) + (π − 2${v('r')}) + (${v('i')} − ${v('r')}) = π + 2${v('i')} − 4${v('r')}<br>En B : ${v('r')} &lt; arcsin ${M.frac('1', v('n'))} : la réflexion interne est partielle, jamais totale.`;
+  if (a.tab === 1) {
+    const m1 = RP.minimumK(a.p.n, 1), m2 = RP.minimumK(a.p.n, 2);
+    if (a.p.ordre === '1') return `${v('x', '0')} = ${M.sqrt(M.frac('4 − ' + v('n') + '<sup>2</sup>', '3'))} = ${f.fix(m1.x, 4)} · θ<sub>1,0</sub> = ${deg(m1.theta)} (${v('D', '1,0')} = ${deg(m1.D)})<br>Au voisinage de l'extremum, des rayons d'impacts voisins ressortent presque parallèles : ils s'accumulent sur une <b>caustique</b>.`;
+    return `Arc primaire (${v('k')} = 1) : ${v('x', '1,0')} = ${f.fix(m1.x, 4)}, θ<sub>1,0</sub> = ${deg(m1.theta)}<br>Arc secondaire (${v('k')} = 2) : ${v('x', '2,0')} = ${f.fix(m2.x, 4)}, θ<sub>2,0</sub> = ${deg(m2.theta)}<br>Aucun rayon ne revient entre ${deg(m1.theta)} et ${deg(m2.theta)} : c'est la <b>bande sombre d'Alexandre</b>.`;
+  }
+  if (a.tab === 2) {
+    if (a.p.lumiere === 'dm') {
+      const r = RM.minimum(nR(a)), b = RM.minimum(nB(a));
+      return `<span style="color:var(--q-F)">Rouge : ${v('D', 'R,0')} = ${deg(r.D)}, θ<sub>R,0</sub> = ${deg(r.theta)}</span><br><span style="color:var(--q-B)">Bleu : ${v('D', 'B,0')} = ${deg(b.D)}, θ<sub>B,0</sub> = ${deg(b.theta)}</span><br>θ<sub>0</sub> = π − ${v('D', '0')} : le rouge, moins dévié, borde l'extérieur de l'arc primaire.`;
+    }
+    const r1 = RP.minimumK(RP.nEau(700), 1), v1 = RP.minimumK(RP.nEau(400), 1);
+    const r2 = RP.minimumK(RP.nEau(700), 2), v2 = RP.minimumK(RP.nEau(400), 2);
+    return `Arc primaire : rouge 700 nm à <b>${deg(r1.theta)}</b>, violet 400 nm à <b>${deg(v1.theta)}</b> (rouge à l'extérieur).<br>Arc secondaire : rouge à <b>${deg(r2.theta)}</b>, violet à <b>${deg(v2.theta)}</b> (couleurs <b>inversées</b>, largeur angulaire quasi doublée).`;
+  }
+  const m1 = RP.minimumK(RP.nEau(580), 1);
+  return `Arc primaire ≈ 42.3° (rouge) à 40.6° (violet) · Arc secondaire ≈ 50.4° (rouge) à 53.6° (violet).<br>Hauteur du sommet : ${v('h')}<sub>sommet</sub> = θ<sub>0</sub> − ${v('h', 'S')}.<br>Polarisation tangentielle de l'arc primaire : <b>${f.fix(100 * m1.Is / (m1.Is + m1.Ip), 0)} %</b> (réflexion interne proche de l'angle de Brewster).`;
 }
 
-/* ===================== outils de dessin ===================== */
-function midArrow(S,p,q,c,w,k,t=.5){const mx=p[0]+(q[0]-p[0])*t,my=p[1]+(q[1]-p[1])*t,an=Math.atan2(q[1]-p[1],q[0]-p[0]),hl=(7+w*1.6)*k;
-  if(Math.hypot(q[0]-p[0],q[1]-p[1])<hl*1.5)return'';
-  return S.path(`M${mx+hl*.5*Math.cos(an)},${my+hl*.5*Math.sin(an)}L${mx-hl*.5*Math.cos(an)-hl*.45*Math.sin(an)},${my-hl*.5*Math.sin(an)+hl*.45*Math.cos(an)}L${mx-hl*.5*Math.cos(an)+hl*.45*Math.sin(an)},${my-hl*.5*Math.sin(an)-hl*.45*Math.cos(an)}Z`,{c:'none',fill:c})}
-function ray(S,k,p,q,c,w,o={}){return S.line(p[0],p[1],q[0],q[1],{c,w,...o})+(o.noArrow?'':midArrow(S,p,q,c,w,k,o.at??.5))}
-/** fraction empilée dans un texte SVG ; (x, y) = début, milieu de la barre */
-function fracS(S,k,x,y,num,den,o={}){const size=o.size??14, fs=size*k, w=(o.len??1)*.62*fs+5*k, c=o.c;
-  return S.text(x+w/2,y-.62*fs,num,{anchor:'middle',size,c,halo:o.halo})+S.line(x,y,x+w,y,{c:c||A.C.ink2,w:1})+S.text(x+w/2,y+.66*fs,den,{anchor:'middle',size,c,halo:o.halo})}
-function eauOp(n){return .06+.22*(n-1.3)/.1}
-/** distance du point (x, y) au bord du cadre dans la direction (dx, dy) écran */
-function bord(x,y,dx,dy,W,H,mg){return Math.min(dx>1e-9?(W-mg-x)/dx:dx<-1e-9?(x-mg)/-dx:1e9,dy>1e-9?(H-mg-y)/dy:dy<-1e-9?(y-mg)/-dy:1e9)}
+function infos(a) {
+  const f = a.fmt, v = M.v, deg = (x, d = 1) => f.fix(x * R2D, d), res = a.p.res;
+  let met = [];
+  if (a.tab === 0) {
+    const m = RM.solve(a.p.n, a.p.x);
+    met = [
+      { label: `Incidence ${v('i')}`, value: deg(m.i), unit: '°' },
+      { label: `Réfraction ${v('r')}`, value: deg(m.r), unit: '°' },
+      { label: `Déviation ${v('D')}`, value: st.phase === 3 || a.p.decomp ? deg(m.D) : '—', unit: st.phase === 3 || a.p.decomp ? '°' : '', hint: st.phase < 3 && !a.p.decomp ? 'trajet à terminer' : '' }
+    ];
+  } else if (a.tab === 1) {
+    const kRef = a.p.ordre === '2' ? 2 : 1;
+    const m = RP.solveK(a.p.n, a.p.x, kRef), d = RP.derivativeK(a.p.n, a.p.x, kRef);
+    const md = RP.minimumK(a.p.n, kRef);
+    met = [
+      { label: `Impact ${v('x')}`, value: a.p.sonde ? f.fix(a.p.x, 3) : f.fix(md.x, 3), hint: a.p.sonde ? '' : 'Descartes' },
+      { label: `Angle antisolaire θ${kRef === 2 ? '<sub>2</sub>' : '<sub>1</sub>'}`, value: a.p.sonde ? deg(m.theta) : deg(md.theta), unit: '°' },
+      { label: a.p.sonde ? `Pente ${M.frac('d' + v('D'), 'd' + v('x'))}` : 'Puissance Fresnel', value: a.p.sonde ? (Math.abs(d) < 5e-3 ? '0' : f.sig(d, 2)) : f.fix(md.I * 100, 2), unit: a.p.sonde ? 'rad' : '%' }
+    ];
+  } else if (a.tab === 2) {
+    if (a.p.lumiere === 'dm') {
+      const [r, b] = couleurs(a, false);
+      met = [
+        { label: `Déviation rouge ${v('D', 'R')}`, value: deg(r.D, 2), unit: '°' },
+        { label: `Déviation bleue ${v('D', 'B')}`, value: deg(b.D, 2), unit: '°' },
+        { label: `Écart ${v('D', 'B')} − ${v('D', 'R')}`, value: deg(b.D - r.D, 2), unit: '°' }
+      ];
+    } else if (a.p.lumiere === 'mono') {
+      const n = RP.nEau(a.p.lambda), kRef = a.p.ordre === '2' ? 2 : 1, m = RP.minimumK(n, kRef);
+      met = [
+        { label: 'Longueur d\'onde λ', value: f.fix(a.p.lambda, 0), unit: 'nm' },
+        { label: `Indice de l'eau ${v('n')}`, value: f.fix(n, 4) },
+        { label: `Descartes θ<sub>${kRef},0</sub>`, value: deg(m.theta, 2), unit: '°' }
+      ];
+    } else {
+      const r1 = RP.minimumK(RP.nEau(700), 1), v1 = RP.minimumK(RP.nEau(400), 1);
+      const r2 = RP.minimumK(RP.nEau(700), 2), v2 = RP.minimumK(RP.nEau(400), 2);
+      met = a.p.ordre === '2' ? [
+        { label: 'Rouge 700 nm (int.)', value: deg(r2.theta, 1), unit: '°' },
+        { label: 'Violet 400 nm (ext.)', value: deg(v2.theta, 1), unit: '°' },
+        { label: 'Largeur angulaire', value: deg(v2.theta - r2.theta, 2), unit: '°' }
+      ] : [
+        { label: 'Arc primaire (700–400)', value: `${deg(r1.theta, 1)}°–${deg(v1.theta, 1)}`, unit: '°' },
+        { label: a.p.ordre === '12' ? 'Arc secondaire (700–400)' : 'Largeur primaire', value: a.p.ordre === '12' ? `${deg(r2.theta, 1)}°–${deg(v2.theta, 1)}` : deg(r1.theta - v1.theta, 2), unit: '°' },
+        { label: a.p.ordre === '12' ? 'Bande d\'Alexandre' : `Sonde ${v('x')}`, value: a.p.ordre === '12' ? deg(r2.theta - r1.theta, 1) : (a.p.sonde ? f.fix(a.p.x, 3) : '—'), unit: a.p.ordre === '12' ? '°' : '' }
+      ];
+    }
+  } else {
+    const thR1 = RP.minimumK(RP.nEau(700), 1).theta * R2D;
+    const thV2 = RP.minimumK(RP.nEau(400), 2).theta * R2D;
+    const top1 = thR1 - a.p.h, top2 = thV2 - a.p.h;
+    if (a.p.vue === 'ciel' && a.p.polar) {
+      const m1 = RP.minimumK(RP.nEau(580), 1);
+      const s2 = Math.sin(a.p.polAngle * DEG) ** 2;
+      const transTop = (m1.Is * s2 + m1.Ip * (1 - s2)) / (m1.Is + m1.Ip);
+      met = [
+        { label: `Hauteur Soleil ${v('h', 'S')}`, value: f.fix(a.p.h, 1), unit: '°' },
+        { label: 'Axe du polariseur', value: f.fix(a.p.polAngle, 0), unit: '°', hint: a.p.polAngle < 12 || a.p.polAngle > 168 ? 'vertical (lunettes)' : Math.abs(a.p.polAngle - 90) < 12 ? 'horizontal' : '' },
+        { label: 'Transmission au sommet', value: f.fix(transTop * 100, 0), unit: '%', hint: transTop < .15 ? 'quasi éteint' : transTop > .85 ? 'maximum' : '' }
+      ];
+    } else {
+      met = [
+        { label: `Hauteur du Soleil ${v('h', 'S')}`, value: f.fix(a.p.h, 1), unit: '°' },
+        { label: 'Sommet arc primaire', value: res ? f.fix(top1, 1) : '?', unit: res ? '°' : '', hint: res ? (top1 < 0 ? 'sous l\'horizon' : 'au-dessus') : 'cocher Résultats' },
+        { label: a.p.ordreCiel !== '1' ? 'Sommet arc secondaire' : 'Rayon rouge θ<sub>1</sub>', value: res ? f.fix(a.p.ordreCiel !== '1' ? top2 : thR1, 1) : '?', unit: res ? '°' : '', hint: res && a.p.ordreCiel !== '1' ? (top2 < 0 ? 'sous l\'horizon' : 'au-dessus') : '' }
+      ];
+    }
+  }
+  a.metrics(met);
+  const C = a.C;
+  if (a.tab === 2 && a.p.lumiere === 'dm') {
+    a.legend([
+      { c: C.F, label: `Rouge · ${v('n', 'R')} = ${a.p.dispersion ? '1.331' : '4/3'}` },
+      { c: C.B, dash: true, label: `Bleu · ${v('n', 'B')} = ${a.p.dispersion ? '1.337' : '4/3'}` },
+      a.p.dispersion && a.p.exag > 1 ? { c: 'transparent', label: `<b>écart des indices exagéré × ${a.p.exag} dans le dessin</b>` } : null
+    ]);
+  } else if (a.tab === 1 || a.tab === 2) {
+    a.legend([
+      a.tab === 2 && a.p.lumiere === 'blanche'
+        ? { c: 'linear-gradient(90deg,#7c4dff,#29b6f6,#4caf50,#ffeb3b,#ff7043,#ef5350)', label: 'Lumière blanche (dispersion réelle)' }
+        : { c: a.tab === 2 ? `rgb(${RP.rgb255(a.p.lambda).join(',')})` : '#ffc95c', label: a.tab === 2 ? `Faisceau λ = ${Math.round(a.p.lambda)} nm` : 'Faisceau parallèle (Fresnel)' },
+      a.p.descartes ? { c: '#ffffff', dash: true, label: 'Rayon de Descartes' } : null,
+      a.p.sonde ? { c: '#00e5ff', label: 'Rayon sonde (glisser)' } : null,
+      a.p.ordre !== '1' ? { c: 'transparent', label: '<i>k = 2 tracé sous l\'axe</i>' } : null
+    ]);
+  } else if (a.tab === 3) {
+    a.legend(a.p.vue === 'ciel' ? [
+      { c: 'linear-gradient(90deg,#7c4dff,#29b6f6,#4caf50,#ffeb3b,#ff7043,#ef5350)', label: a.p.ordreCiel === '1' ? 'Arc primaire (≈ 42°)' : a.p.ordreCiel === '2' ? 'Arc secondaire (≈ 51°)' : 'Primaire (42°), bande sombre, secondaire (51°)' },
+      a.p.polar ? { c: '#ffd54f', label: `Polariseur ${Math.round(a.p.polAngle)}°` } : null
+    ] : [
+      { c: C.E, label: 'Lumière solaire' },
+      { c: C.F, label: 'Arc primaire (42°)' },
+      a.p.ordreCiel !== '1' ? { c: C.B, dash: true, label: 'Arc secondaire (51°)' } : { c: C.B, dash: true, label: 'Bleu (θ<sub>B</sub>)' }
+    ]);
+  } else {
+    a.legend([
+      { c: C.E, label: 'Rayon suivi' },
+      a.p.branches ? { c: C.ink2, dash: true, label: 'Autres branches' } : null,
+      a.p.angles ? { c: C.cInk, label: 'Angles' } : null
+    ]);
+  }
+  setHead(a, 'obs', 'Cône de directions autour de l\'axe antisolaire');
+  setHead(a, 'ciel', a.p.polar ? `Ciel vu dos au Soleil · filtre polariseur (${Math.round(a.p.polAngle)}°)` : 'Le ciel vu dos au Soleil (rendu photométrique Fresnel)');
+  setHead(a, 'optique', a.tab === 2 ? (a.p.lumiere === 'blanche' ? 'Dispersion réelle en lumière blanche' : `Caustique monochromatique · λ = ${Math.round(a.p.lambda)} nm`) : 'Caustique lumineuse dans une goutte');
+  const gMode = a.tab === 1 ? a.p.graphe : (a.p.lumiere === 'dm' ? 'D' : a.p.grapheC);
+  setHead(a, 'graphe', gMode === 'hist' ? 'Intensité diffusée par stéradian (Fresnel)' : gMode === 'theta' ? 'Angle θ avec le point antisolaire' : 'Déviation D en fonction de l\'impact');
+  setHead(a, 'goutte', a.tab === 2 ? 'Rouge et bleu dans la goutte (DM4)' : 'Coupe d\'une goutte');
+  a.clock(
+    a.tab === 0 ? `étape ${st.phase + 1}/4 · ${ETAPES[st.phase]}`
+      : a.tab === 2 && a.p.lumiere === 'mono' ? `λ = ${Math.round(a.p.lambda)} nm`
+        : a.tab === 3 ? (a.p.vue === 'ciel' && a.p.polar ? `polariseur ${Math.round(a.p.polAngle)}°` : `azimut ${f.fix(a.p.phi, 0)}°`)
+          : `x = ${f.fix(a.p.x, 3)}`
+  );
+}
 
-/* ===================== la goutte ===================== */
-function goutte(a){
-  const P=a.panels.goutte,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h, tab=a.tab;
-  const models=tab===2?couleurs(a):[RM.solve(a.p.n,a.p.x)], n=tab===2?4/3:a.p.n, m=models[0];
-  const sc=Math.min(W/5,(H-40*k)/2.6)*P.zoom, cx=W*.5, cy=H*.46;
-  const Pm=p=>[cx+sc*p[0],cy-sc*p[1]], xl=-cx/sc+.02;
-  geo.goutte={cx,cy,sc};
-  let s='';
-  s+=S.circle(cx,cy,sc,{fill:C.c,op:1,style:`fill-opacity:${eauOp(n).toFixed(3)}`})+S.circle(cx,cy,sc,{c:C.c,w:2});
-  s+=S.line(0,cy,W,cy,{c:C.ink2,w:1,dash:`${4*k} ${6*k}`,op:.7});
-  // faisceau parallèle (étape 2)
-  if(tab===1&&a.p.faisceau){for(let j=0;j<28;j++){const q=RM.solve(a.p.n,.02+j*.979/27),e=q.C,d=[q.out[0],-q.out[1]],E0=Pm(e),L=bord(E0[0],E0[1],d[0],d[1],W,H,2);
-      s+=S.poly([Pm([xl,q.x]),Pm(q.A),Pm(q.B),E0,[E0[0]+d[0]*L,E0[1]+d[1]*L]],{c:C.E,w:1.2,op:.22})}}
-  const count=tab===0?Math.min(st.phase+1,4):4;
-  models.forEach((q,j)=>{
-    const col=models.length===1?C.E:j===0?C.F:C.B, w=models.length===2?(j===0?3.4:2.4):2.8, dash=models.length===2&&j===1?`${9*k} ${5*k}`:undefined;
-    const E0=Pm(q.C), d=[q.out[0],-q.out[1]], L=bord(E0[0],E0[1],d[0],d[1],W,H,4*k);
-    const pts=[Pm([xl,q.x]),Pm(q.A),Pm(q.B),E0,[E0[0]+d[0]*L,E0[1]+d[1]*L]];
-    for(let i=0;i<count;i++)s+=ray(S,k,pts[i],pts[i+1],col,w,{dash,at:i===3?.35:.5});
-    if(tab===0&&a.p.normales)for(const p of[q.A,q.B,q.C].slice(0,count===1?1:count===2?2:3)){const Q=Pm([p[0]*1.32,p[1]*1.32]);s+=S.line(cx,cy,Q[0],Q[1],{c:C.ink2,w:1.1,dash:`${5*k} ${5*k}`,op:.85})}
-    if(tab===0&&a.p.branches){const o={dash:`${5*k} ${4*k}`,op:.7};
-      s+=ray(S,k,Pm(q.A),Pm([q.A[0]+q.reflectA[0]*1.1,q.A[1]+q.reflectA[1]*1.1]),C.ink2,1.6,o);
-      if(count>2)s+=ray(S,k,Pm(q.B),Pm([q.B[0]+q.transmitB[0]*1.2,q.B[1]+q.transmitB[1]*1.2]),C.ink2,1.6,o);
-      if(count>3)s+=ray(S,k,Pm(q.C),Pm([q.C[0]+q.reflectC[0]*.8,q.C[1]+q.reflectC[1]*.8]),C.ink2,1.6,o)}
-    if(tab===0&&a.p.angles)s+=angles(a,q,Pm,sc,count);
+/* ===================== outils SVG ===================== */
+function midArrow(S, p, q, c, w, k, t = .5) {
+  const mx = p[0] + (q[0] - p[0]) * t, my = p[1] + (q[1] - p[1]) * t, an = Math.atan2(q[1] - p[1], q[0] - p[0]), hl = (7 + w * 1.6) * k;
+  if (Math.hypot(q[0] - p[0], q[1] - p[1]) < hl * 1.5) return '';
+  return S.path(`M${mx + hl * .5 * Math.cos(an)},${my + hl * .5 * Math.sin(an)}L${mx - hl * .5 * Math.cos(an) - hl * .45 * Math.sin(an)},${my - hl * .5 * Math.sin(an) + hl * .45 * Math.cos(an)}L${mx - hl * .5 * Math.cos(an) + hl * .45 * Math.sin(an)},${my - hl * .5 * Math.sin(an) - hl * .45 * Math.cos(an)}Z`, { c: 'none', fill: c });
+}
+function ray(S, k, p, q, c, w, o = {}) { return S.line(p[0], p[1], q[0], q[1], { c, w, ...o }) + (o.noArrow ? '' : midArrow(S, p, q, c, w, k, o.at ?? .5)); }
+function fracS(S, k, x, y, num, den, o = {}) {
+  const size = o.size ?? 14, fs = size * k, w = (o.len ?? 1) * .62 * fs + 5 * k, c = o.c;
+  return S.text(x + w / 2, y - .62 * fs, num, { anchor: 'middle', size, c, halo: o.halo }) + S.line(x, y, x + w, y, { c: c || A.C.ink2, w: 1 }) + S.text(x + w / 2, y + .66 * fs, den, { anchor: 'middle', size, c, halo: o.halo });
+}
+function eauOp(n) { return .06 + .22 * (n - 1.3) / .1; }
+function bord(x, y, dx, dy, W, H, mg) { return Math.min(dx > 1e-9 ? (W - mg - x) / dx : dx < -1e-9 ? (x - mg) / -dx : 1e9, dy > 1e-9 ? (H - mg - y) / dy : dy < -1e-9 ? (y - mg) / -dy : 1e9); }
+
+/* ===================== 1. Goutte SVG (onglet 1 et mode DM4) ===================== */
+function goutteSVG(a) {
+  const P = a.panels.goutte, S = a.S, C = a.C, k = a.k, W = P.w, H = P.h, tab = a.tab;
+  const models = tab === 2 ? couleurs(a) : [RM.solve(a.p.n, a.p.x)], n = tab === 2 ? 4 / 3 : a.p.n, m = models[0];
+  const sc = Math.min(W / 5, (H - 40 * k) / 2.6) * P.zoom, cx = W * .5, cy = H * .46;
+  const Pm = p => [cx + sc * p[0], cy - sc * p[1]], xl = -cx / sc + .02;
+  geo.goutte = { cx, cy, sc };
+  let s = '';
+  s += S.circle(cx, cy, sc, { fill: C.c, op: 1, style: `fill-opacity:${eauOp(n).toFixed(3)}` }) + S.circle(cx, cy, sc, { c: C.c, w: 2 });
+  s += S.line(0, cy, W, cy, { c: C.ink2, w: 1, dash: `${4 * k} ${6 * k}`, op: .7 });
+  const count = tab === 0 ? Math.min(st.phase + 1, 4) : 4;
+  models.forEach((q, j) => {
+    const col = models.length === 1 ? C.E : j === 0 ? C.F : C.B, w = models.length === 2 ? (j === 0 ? 3.4 : 2.4) : 2.8, dash = models.length === 2 && j === 1 ? `${9 * k} ${5 * k}` : undefined;
+    const E0 = Pm(q.C), d = [q.out[0], -q.out[1]], L = bord(E0[0], E0[1], d[0], d[1], W, H, 4 * k);
+    const pts = [Pm([xl, q.x]), Pm(q.A), Pm(q.B), E0, [E0[0] + d[0] * L, E0[1] + d[1] * L]];
+    for (let i = 0; i < count; i++) s += ray(S, k, pts[i], pts[i + 1], col, w, { dash, at: i === 3 ? .35 : .5 });
+    if (tab === 0 && a.p.normales) for (const p of [q.A, q.B, q.C].slice(0, count === 1 ? 1 : count === 2 ? 2 : 3)) { const Q = Pm([p[0] * 1.32, p[1] * 1.32]); s += S.line(cx, cy, Q[0], Q[1], { c: C.ink2, w: 1.1, dash: `${5 * k} ${5 * k}`, op: .85 }); }
+    if (tab === 0 && a.p.branches) {
+      const o = { dash: `${5 * k} ${4 * k}`, op: .7 };
+      s += ray(S, k, Pm(q.A), Pm([q.A[0] + q.reflectA[0] * 1.1, q.A[1] + q.reflectA[1] * 1.1]), C.ink2, 1.6, o);
+      if (count > 2) s += ray(S, k, Pm(q.B), Pm([q.B[0] + q.transmitB[0] * 1.2, q.B[1] + q.transmitB[1] * 1.2]), C.ink2, 1.6, o);
+      if (count > 3) s += ray(S, k, Pm(q.C), Pm([q.C[0] + q.reflectC[0] * .8, q.C[1] + q.reflectC[1] * .8]), C.ink2, 1.6, o);
+    }
+    if (tab === 0 && a.p.angles) s += anglesSVG(a, q, Pm, sc, count);
   });
-  // points et cote b
-  if(models.length===1){const q=m;
-    for(const[name,p,dx,dy]of[['A',q.A,10,-16],['B',q.B,16,-12],['C',q.C,16,12],['O',[0,0],-13,14]]){if(q.x<1e-6&&name==='C')continue;const Q=Pm(p);s+=S.circle(Q[0],Q[1],3*k,{fill:C.ink})+S.text(Q[0]+dx*k,Q[1]+dy*k,q.x<1e-6&&name==='A'?'A = C':name,{anchor:'middle',size:15,c:C.ink})}
-    const xb=Math.max(xl+.22,-2.45)+.42;if(q.x>.06){const p0=Pm([xb,0]),p1=Pm([xb,q.x]);s+=S.arrow(p0[0],(p0[1]+p1[1])/2,p0[0],p1[1],{c:C.ink2,w:1.2,head:6*k})+S.arrow(p0[0],(p0[1]+p1[1])/2,p0[0],p0[1],{c:C.ink2,w:1.2,head:6*k})+S.text(p0[0]-7*k,(p0[1]+p1[1])/2,S.v('b'),{anchor:'end',size:16})}}
-  // poignée du rayon incident (impact commun en tab 2 hors minima)
-  if(!(tab===2&&a.p.minima)){const hx=Math.max(xl+.22,-2.45),Hh=Pm([hx,a.p.x]);geo.goutte.hx=Hh[0];
-    s+=S.circle(Hh[0],Hh[1],14*k,{fill:C.E,op:.14})+S.circle(Hh[0],Hh[1],14*k,{c:C.E,w:1.3,dash:`${3*k} ${3*k}`});}else geo.goutte.hx=null;
-  s+=S.text(W-10*k,H-10*k,tab===2?'goutte d\'eau · air d\'indice 1':`eau : ${S.v('n')} = ${a.fmt.fix(n,3)} · air : 1`,{base:'bottom',anchor:'end',size:14});
-  a.svg('goutte',s);
+  if (models.length === 1) {
+    const q = m;
+    for (const [name, p, dx, dy] of [['A', q.A, 10, -16], ['B', q.B, 16, -12], ['C', q.C, 16, 12], ['O', [0, 0], -13, 14]]) {
+      if (q.x < 1e-6 && name === 'C') continue;
+      const Q = Pm(p);
+      s += S.circle(Q[0], Q[1], 3 * k, { fill: C.ink }) + S.text(Q[0] + dx * k, Q[1] + dy * k, q.x < 1e-6 && name === 'A' ? 'A = C' : name, { anchor: 'middle', size: 15, c: C.ink });
+    }
+    const xb = Math.max(xl + .22, -2.45) + .42;
+    if (q.x > .06) {
+      const p0 = Pm([xb, 0]), p1 = Pm([xb, q.x]);
+      s += S.arrow(p0[0], (p0[1] + p1[1]) / 2, p0[0], p1[1], { c: C.ink2, w: 1.2, head: 6 * k }) + S.arrow(p0[0], (p0[1] + p1[1]) / 2, p0[0], p0[1], { c: C.ink2, w: 1.2, head: 6 * k }) + S.text(p0[0] - 7 * k, (p0[1] + p1[1]) / 2, S.v('b'), { anchor: 'end', size: 16 });
+    }
+  }
+  if (!(tab === 2 && a.p.minima)) {
+    const hx = Math.max(xl + .22, -2.45), Hh = Pm([hx, a.p.x]);
+    geo.goutte.hx = Hh[0];
+    s += S.circle(Hh[0], Hh[1], 14 * k, { fill: C.E, op: .14 }) + S.circle(Hh[0], Hh[1], 14 * k, { c: C.E, w: 1.3, dash: `${3 * k} ${3 * k}` });
+  } else geo.goutte.hx = null;
+  s += S.text(W - 10 * k, H - 10 * k, tab === 2 ? 'goutte d\'eau · repères du DM4' : `eau : ${S.v('n')} = ${a.fmt.fix(n, 3)} · air : 1`, { base: 'bottom', anchor: 'end', size: 14 });
+  a.svg('goutte', s);
 }
-function angles(a,q,Pm,sc,count){
-  const S=a.S,C=a.C,k=a.k,c=C.cInk; let s='';
-  const lab=(o,r,t,txt)=>S.text(o[0]+r*Math.cos(t),o[1]-r*Math.sin(t),txt,{anchor:'middle',size:16,c});
-  const arc=(o,a1,a2,r,txt)=>{if(Math.abs(a2-a1)<.015)return'';return S.arc(o[0],o[1],r,a1,a2,{c,w:1.6})+lab(o,r+13*k,(a1+a2)/2,txt)};
-  const PA=Pm(q.A),PB=Pm(q.B),PC=Pm(q.C);
-  const aa=Math.atan2(q.A[1],q.A[0]),ab=Math.atan2(q.u[1],q.u[0]),bang=Math.atan2(q.B[1],q.B[0]);
-  s+=arc(PA,aa,Math.PI,Math.min(34*k,sc*.27),S.v('i'));
-  if(count>1)s+=arc(PA,-q.i,ab,Math.min(48*k,sc*.38),S.v('r'));
-  if(count>2){let u=ab+Math.PI,v=bang+Math.PI;if(v>u+Math.PI)v-=2*Math.PI;s+=arc(PB,u,v,Math.min(36*k,sc*.3),S.v('r'))}
-  if(count>3){const E=Pm([q.C[0]+1.2,q.C[1]]);s+=S.line(PC[0],PC[1],E[0],E[1],{c:C.ink2,w:1,dash:`${4*k} ${5*k}`});s+=arc(PC,0,-q.D,Math.min(44*k,sc*.34),S.v('D'))}
+
+function anglesSVG(a, q, Pm, sc, count) {
+  const S = a.S, C = a.C, k = a.k, c = C.cInk; let s = '';
+  const lab = (o, r, t, txt) => S.text(o[0] + r * Math.cos(t), o[1] - r * Math.sin(t), txt, { anchor: 'middle', size: 16, c });
+  const arc = (o, a1, a2, r, txt) => { if (Math.abs(a2 - a1) < .015) return ''; return S.arc(o[0], o[1], r, a1, a2, { c, w: 1.6 }) + lab(o, r + 13 * k, (a1 + a2) / 2, txt); };
+  const PA = Pm(q.A), PB = Pm(q.B), PC = Pm(q.C);
+  const aa = Math.atan2(q.A[1], q.A[0]), ab = Math.atan2(q.u[1], q.u[0]), bang = Math.atan2(q.B[1], q.B[0]);
+  s += arc(PA, aa, Math.PI, Math.min(34 * k, sc * .27), S.v('i'));
+  if (count > 1) s += arc(PA, -q.i, ab, Math.min(48 * k, sc * .38), S.v('r'));
+  if (count > 2) { let u = ab + Math.PI, v = bang + Math.PI; if (v > u + Math.PI) v -= 2 * Math.PI; s += arc(PB, u, v, Math.min(36 * k, sc * .3), S.v('r')); }
+  if (count > 3) { const E = Pm([q.C[0] + 1.2, q.C[1]]); s += S.line(PC[0], PC[1], E[0], E[1], { c: C.ink2, w: 1, dash: `${4 * k} ${5 * k}` }); s += arc(PC, 0, -q.D, Math.min(44 * k, sc * .34), S.v('D')); }
   return s;
 }
-/* ---------- décomposition D = D1 + D2 + D3 ---------- */
-function decomposition(a){
-  const P=a.panels.decomp,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h,m=RM.solve(a.p.n,a.p.x),f=a.fmt;
-  const rows=[['A · réfraction',m.i-m.r,`${S.v('D','1')} = ${S.v('i')} − ${S.v('r')}`],['B · réflexion',Math.PI-2*m.r,`${S.v('D','2')} = π − 2${S.v('r')}`],['C · réfraction',m.i-m.r,`${S.v('D','3')} = ${S.v('i')} − ${S.v('r')}`]];
-  let s='';
-  rows.forEach(([nom,ang,form],j)=>{
-    const h=H/3,y0=j*h,c=[W*.42,y0+h*.52],R=Math.min(W*.3,h*.36);
-    if(j)s+=S.line(8*k,y0,W-8*k,y0,{c:C.rule,w:1});
-    s+=S.text(8*k,y0+8*k,nom,{base:'top',size:14,c:C.cInk,weight:600});
-    // interface verticale ; eau à droite en A, à gauche en B et C
-    const eauD=j===0; // eau à droite en A, à gauche en B et C
-    s+=S.rect(eauD?c[0]:c[0]-R*1.25,c[1]-R*1.05,R*1.25,R*2.1,{fill:C.c,fop:eauOp(a.p.n)});
-    s+=S.line(c[0],c[1]-R*1.05,c[0],c[1]+R*1.05,{c:C.c,w:1.6});
-    s+=S.line(c[0]-R*1.15,c[1],c[0]+R*1.15,c[1],{c:C.ink2,w:1,dash:`${4*k} ${4*k}`});
-    let p0,p1;
-    if(j===1){p0=[c[0]-R*Math.cos(m.r),c[1]-R*Math.sin(m.r)];p1=[c[0]-R*Math.cos(m.r),c[1]+R*Math.sin(m.r)]}
-    else if(j===0){p0=[c[0]-R*Math.cos(m.i),c[1]+R*Math.sin(m.i)];p1=[c[0]+R*Math.cos(m.r),c[1]-R*Math.sin(m.r)]}
-    else{p0=[c[0]-R*Math.cos(m.r),c[1]-R*Math.sin(m.r)];p1=[c[0]+R*Math.cos(m.i),c[1]+R*Math.sin(m.i)]}
-    s+=ray(S,k,p0,c,C.E,2.4)+ray(S,k,c,p1,C.E,2.4);
-    // prolongement du rayon incident et angle de déviation
-    const u=[c[0]-p0[0],c[1]-p0[1]],L=Math.hypot(...u),pe=[c[0]+u[0]/L*R*.95,c[1]+u[1]/L*R*.95];
-    s+=S.line(c[0],c[1],pe[0],pe[1],{c:C.ink2,w:1,dash:`${3*k} ${4*k}`});
-    const t1=Math.atan2(-(u[1]),u[0]),t2=Math.atan2(-(p1[1]-c[1]),p1[0]-c[0]);let d=t2-t1;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
-    s+=S.arc(c[0],c[1],R*.55,t1,t1+d,{c:C.cInk,w:1.6,arrow:true});
-    s+=S.text(W-8*k,c[1]-.75*14*k,form,{anchor:'end',size:15,c:C.cInk});
-    s+=S.text(W-8*k,c[1]+.85*14*k,f.fix(ang*R2D,1)+'°',{anchor:'end',size:16,c:C.ink,weight:600});
-  });
-  a.svg('decomp',s);
+
+/* ===================== 2. Goutte Canvas additive (onglets 2 et 3) ===================== */
+function goutteOptique(a) {
+  const P = a.panels.optique;
+  if (!P || !P.ctx) return;
+  const ctx = P.ctx, W = P.w, H = P.h, k = a.k;
+  const R = Math.min(W * .27, H * .34) * P.zoom;
+  const cx = W * .56, cy = H * (a.p.ordre === '2' ? .55 : a.p.ordre === '12' ? .50 : .46);
+  geo.optique = { cx, cy, R };
+
+  // Fond « chambre noire optique » (indispensable au rendu additif, même en thème clair)
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  const bg = gradSafe(
+    ctx.createRadialGradient(cx, cy, R * .1, cx, cy, Math.max(W, H) * .85),
+    [[0, '#0a1224'], [0.6, '#050812'], [1, '#02040a']],
+    '#050812'
+  );
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Axe optique discret
+  ctx.strokeStyle = 'rgba(148,180,220,0.20)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 6]);
+  ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Goutte d'eau (volume translucide + reflet spéculaire)
+  const dropG = gradSafe(
+    ctx.createRadialGradient(cx - R * .32, cy - R * .32, R * .06, cx, cy, R),
+    [[0, 'rgba(135,205,255,0.22)'], [0.7, 'rgba(55,125,235,0.09)'], [1, 'rgba(40,95,210,0.16)']],
+    'rgba(80,150,240,0.12)'
+  );
+  ctx.fillStyle = dropG;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.fill();
+
+  // Faisceau lumineux en fusion additive
+  ctx.globalCompositeOperation = 'lighter';
+  const ordres = ordresActifs(a.p.ordre);
+  const nR = Math.round(a.p.nRayons);
+  const isWhite = a.tab === 2 && a.p.lumiere === 'blanche';
+  const isMono = a.tab === 2 && a.p.lumiere === 'mono';
+  const Ls = isWhite
+    ? Array.from({ length: 19 }, (_, idx) => 400 + idx * (300 / 18))
+    : [isMono ? a.p.lambda : 580];
+  const Lfar = Math.max(W, H) * 1.65;
+  const densityScale = Math.pow(120 / nR, 0.85);
+  const lw = Math.max(0.85, 1.15 * Math.min(1.25, k));
+
+  for (const ord of ordres) {
+    const s = ord === 2 ? -1 : 1; // k=1 au-dessus de l'axe, k=2 au-dessous pour une lecture limpide
+    const boostOrd = ord === 2 ? 2.6 : 1.0;
+    for (const l of Ls) {
+      const n = a.tab === 1 ? a.p.n : RP.nEau(l);
+      const col = isWhite ? RP.rgbAdd255(l) : (isMono ? RP.rgb255(l) : [255, 200, 95]);
+      const incAlpha = (isWhite ? 0.016 : 0.13) * densityScale;
+      const outFactor = (isWhite ? 0.78 : 8.5) * densityScale * boostOrd;
+      ctx.lineWidth = lw;
+      for (let j = 0; j < nR; j++) {
+        const b = (j + 0.5) / nR;
+        const tr = RP.solveK(n, b, ord);
+        const p0 = tr.pts[0];
+        const y0 = cy - s * p0[1] * R, x0 = cx + p0[0] * R;
+        // Rayon incident (depuis la gauche)
+        ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${Math.min(0.65, incAlpha).toFixed(4)})`;
+        ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(x0, y0); ctx.stroke();
+        // Trajet interne + émergent pondéré par Fresnel
+        const alpha = Math.min(1, tr.I * outFactor);
+        if (alpha < 0.002) continue;
+        ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${alpha.toFixed(4)})`;
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        for (let m = 1; m < tr.pts.length; m++) {
+          ctx.lineTo(cx + tr.pts[m][0] * R, cy - s * tr.pts[m][1] * R);
+        }
+        const pe = tr.pts[tr.pts.length - 1];
+        ctx.lineTo(cx + pe[0] * R + tr.out[0] * Lfar, cy - s * (pe[1] * R + tr.out[1] * Lfar));
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Contour net de la goutte par-dessus les rayons
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = 'rgba(155,215,255,0.78)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.stroke();
+  // Petit éclat spéculaire sur le bord supérieur gauche
+  ctx.strokeStyle = 'rgba(220,242,255,0.35)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(cx, cy, R - 3, -Math.PI * 0.82, -Math.PI * 0.58); ctx.stroke();
+
+  // Rayon(s) de Descartes (extrémum)
+  if (a.p.descartes) {
+    for (const ord of ordres) {
+      const s = ord === 2 ? -1 : 1;
+      const nRef = a.tab === 1 ? a.p.n : RP.nEau(isMono ? a.p.lambda : 580);
+      const tr = RP.minimumK(nRef, ord);
+      const p0 = tr.pts[0], pe = tr.pts[tr.pts.length - 1];
+      ctx.setLineDash([7, 5]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 1.6 * Math.min(1.25, k);
+      ctx.beginPath();
+      ctx.moveTo(0, cy - s * p0[1] * R);
+      ctx.lineTo(cx + p0[0] * R, cy - s * p0[1] * R);
+      for (let m = 1; m < tr.pts.length; m++) ctx.lineTo(cx + tr.pts[m][0] * R, cy - s * tr.pts[m][1] * R);
+      ctx.lineTo(cx + pe[0] * R + tr.out[0] * Lfar, cy - s * (pe[1] * R + tr.out[1] * Lfar));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Étiquette pilule lisible
+      const ang = tr.theta * R2D;
+      const ex = cx + pe[0] * R + tr.out[0] * R * 1.18;
+      const ey = cy - s * (pe[1] * R + tr.out[1] * R * 1.18);
+      const txt = `Descartes (${ord === 1 ? 'primaire' : 'secondaire'}) : ${a.fmt.fix(ang, 1)}°`;
+      drawPill(ctx, Math.max(12, Math.min(W - 220 * k, ex - 95 * k)), Math.max(36, Math.min(H - 36, ey + (s > 0 ? 18 : -18))), txt, k, 'rgba(10,16,32,0.84)', '#ffffff');
+    }
+  }
+
+  // Rayon sonde interactif (glissable à la souris + synchronisé au graphe)
+  if (a.p.sonde) {
+    const ord = a.p.ordre === '2' ? 2 : 1, s = ord === 2 ? -1 : 1;
+    const nProbe = a.tab === 1 ? a.p.n : RP.nEau(isMono ? a.p.lambda : 580);
+    const tr = RP.solveK(nProbe, a.p.x, ord);
+    const p0 = tr.pts[0], pe = tr.pts[tr.pts.length - 1];
+    const yIn = cy - s * p0[1] * R;
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 2.2 * Math.min(1.2, k);
+    ctx.beginPath();
+    ctx.moveTo(0, yIn);
+    ctx.lineTo(cx + p0[0] * R, yIn);
+    for (let m = 1; m < tr.pts.length; m++) ctx.lineTo(cx + tr.pts[m][0] * R, cy - s * tr.pts[m][1] * R);
+    ctx.lineTo(cx + pe[0] * R + tr.out[0] * Lfar, cy - s * (pe[1] * R + tr.out[1] * Lfar));
+    ctx.stroke();
+    // Poignée circulaire lumineuse à gauche
+    const hx = Math.max(28 * k, cx - R * 1.55);
+    geo.optique.hx = hx; geo.optique.s = s;
+    ctx.fillStyle = 'rgba(0,229,255,0.22)';
+    ctx.beginPath(); ctx.arc(hx, yIn, 13 * k, 0, 2 * Math.PI); ctx.fill();
+    ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 1.6;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(hx, yIn, 13 * k, 0, 2 * Math.PI); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#00e5ff';
+    ctx.beginPath(); ctx.arc(hx, yIn, 3.8 * k, 0, 2 * Math.PI); ctx.fill();
+  } else {
+    geo.optique.hx = null;
+  }
+
+  // Bandeaux discrets
+  ctx.font = `600 ${Math.round(13 * k)}px system-ui,-apple-system,sans-serif`;
+  ctx.fillStyle = '#ffd95e';
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.fillText('Lumière du Soleil →', 12 * k, 10 * k);
+
+  ctx.font = `${Math.round(12.5 * k)}px system-ui,-apple-system,sans-serif`;
+  ctx.fillStyle = 'rgba(210,225,245,0.82)';
+  ctx.textBaseline = 'bottom'; ctx.textAlign = 'right';
+  const infoBot = isWhite
+    ? 'lumière blanche · dispersion réelle de l\'eau (Cauchy)'
+    : isMono
+      ? `λ = ${Math.round(a.p.lambda)} nm · n = ${a.fmt.fix(RP.nEau(a.p.lambda), 4)}`
+      : `eau : n = ${a.fmt.fix(a.p.n, 3)} · ${nR} rayons`;
+  ctx.fillText(infoBot, W - 12 * k, H - 10 * k);
+  ctx.restore();
 }
 
-/* ===================== courbe D(x) ===================== */
-function grapheD(a){
-  const P=a.panels.graphe,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h,f=a.fmt;
-  const models=a.tab===1?[RM.solve(a.p.n,a.p.x)]:couleurs(a,false), ns=models.map(q=>q.n), mins=ns.map(n=>RM.minimum(n)), det=a.tab===2&&a.p.detail;
-  const Dm=mins.map(q=>q.D*R2D);
-  const ymin=det?Math.min(...Dm)-.35:Math.floor(Math.min(...Dm)-2), ymax=det?Math.max(...Dm)+1.4:181, xmin=det?.8:0, xmax=det?.92:1;
-  const G=S.graph({x:0,y:0,w:W,h:H,xmin,xmax,ymin,ymax,padB:52*k,padL:46*k,padT:26*k,ylab:`${S.v('D')} (°)`,yfmt:(v,st)=>f.fix(v,st<1?1:0)+'°'});
-  geo.graphe=G; let s=S.clip('clipD',G)+G.svg;
-  s+=`<g data-ak-hors-graphe>${S.text(G.x0+G.w-30*k,G.y0+G.h+32*k,`${S.v('x')} =`,{anchor:'end',size:14})+fracS(S,k,G.x0+G.w-26*k,G.y0+G.h+32*k,S.v('b'),S.v('R'),{size:14})}</g>`;
-  models.forEach((q,j)=>{
-    const col=models.length===1?C.E:j===0?C.F:C.B, n=q.n, pts=[];
-    for(let i=0;i<=500;i++){const x=Math.min(XMAX,xmin+(xmax-xmin)*i/500);pts.push([x,RM.solve(n,x).D*R2D])}
-    s+=S.curve(pts,G,{c:col,w:2.5,dash:models.length===2&&j===1?`${8*k} ${4*k}`:undefined});
-    if(a.p.res){const mn=mins[j],X=G.X(mn.x),Y=G.Y(mn.D*R2D);if(mn.x>=xmin&&mn.x<=xmax)s+=S.line(X,G.y0+G.h,X,Y,{c:col,w:1,dash:`${3*k} ${4*k}`})+S.circle(X,Y,7*k,{c:col,w:1.8})}
-    if(q.x>=xmin&&q.x<=xmax)s+=S.circle(G.X(q.x),G.Y(q.D*R2D),5.5*k,{fill:col});
-  });
-  const q=models[0];if(!(a.tab===2&&a.p.minima)&&q.x>=xmin&&q.x<=xmax)s+=S.line(G.X(q.x),G.y0+G.h,G.X(q.x),G.Y(q.D*R2D),{c:C.ink2,w:1,dash:`${3*k} ${5*k}`});
-  a.svg('graphe',s);
-}
-function histogramme(a){
-  const P=a.panels.graphe,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h,f=a.fmt;
-  if(!histCache||histCache.n!==a.p.n)histCache={n:a.p.n,...RM.histogram(a.p.n)};
-  const peak=Math.max(...histCache.bins.map(b=>b.density)), top=peak*1.12;
-  const G=S.graph({x:0,y:0,w:W,h:H,xmin:0,xmax:50,ymin:0,ymax:top,padB:42*k,padL:52*k,padT:26*k,ylab:'puissance par stéradian (relative)',xfmt:v=>f.fix(v,0)+'°',yfmt:(v,s)=>f.fix(v,s<.01?3:2)});
-  geo.graphe=null; let s=G.svg;
-  for(const b of histCache.bins)if(b.density>0)s+=S.rect(G.X(b.lo),G.Y(b.density),Math.max(.5,G.X(b.hi)-G.X(b.lo)-.6),G.y0+G.h-G.Y(b.density),{fill:C.E,fop:.75});
-  const th=RM.solve(a.p.n,a.p.x).theta*R2D;s+=S.line(G.X(th),G.y0,G.X(th),G.y0+G.h,{c:C.cInk,w:2,dash:`${5*k} ${4*k}`})+S.text(G.X(th)+5*k,G.y0+10*k,'rayon sélectionné',{size:13,c:C.cInk,base:'top',anchor:G.X(th)>G.x0+G.w*.7?'end':'start'});
-  s+=`<g data-ak-hors-graphe>${S.text(G.x0+G.w,G.y0+G.h+30*k,`θ = 180° − ${S.v('D')}`,{anchor:'end',size:14})}</g>`;
-  a.svg('graphe',s);
+function drawPill(ctx, x, y, txt, k, bg, fg) {
+  ctx.save();
+  const fs = Math.round(12.5 * k);
+  ctx.font = `500 ${fs}px system-ui,-apple-system,sans-serif`;
+  const tw = ctx.measureText(txt).width, padX = 8 * k, padY = 4 * k, h = fs + padY * 2, w = tw + padX * 2;
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x, y - h / 2, w, h, 5 * k);
+  else ctx.rect(x, y - h / 2, w, h);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = fg; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillText(txt, x + padX, y + 0.5);
+  ctx.restore();
 }
 
-/* ===================== l'observateur ===================== */
-function couleurSpectre(a,l){
-  const keys=[400,440,490,530,580,610,650,700];
-  const cols=a.C.dark?[[184,135,255],[133,165,255],[78,210,230],[115,212,120],[255,224,103],[255,171,88],[255,135,145],[241,113,126]]:[[123,57,190],[45,85,211],[0,150,174],[37,151,67],[207,170,0],[229,119,20],[198,43,52],[167,28,42]];
-  let j=0;while(j<keys.length-2&&l>keys[j+1])j++;const t=(l-keys[j])/(keys[j+1]-keys[j]);
-  return'rgb('+cols[j].map((v,i)=>Math.round(v+(cols[j+1][i]-v)*t)).join(',')+')';
+/* ===================== 3. Décomposition D = D1 + D2 + D3 (onglet 1) ===================== */
+function decomposition(a) {
+  const P = a.panels.decomp, S = a.S, C = a.C, k = a.k, W = P.w, H = P.h, m = RM.solve(a.p.n, a.p.x), f = a.fmt;
+  const rows = [
+    ['A · réfraction', m.i - m.r, `${S.v('D', '1')} = ${S.v('i')} − ${S.v('r')}`],
+    ['B · réflexion', Math.PI - 2 * m.r, `${S.v('D', '2')} = π − 2${S.v('r')}`],
+    ['C · réfraction', m.i - m.r, `${S.v('D', '3')} = ${S.v('i')} − ${S.v('r')}`]
+  ];
+  let s = '';
+  rows.forEach(([nom, ang, form], j) => {
+    const h = H / 3, y0 = j * h, c = [W * .42, y0 + h * .52], R = Math.min(W * .3, h * .36);
+    if (j) s += S.line(8 * k, y0, W - 8 * k, y0, { c: C.rule, w: 1 });
+    s += S.text(8 * k, y0 + 8 * k, nom, { base: 'top', size: 14, c: C.cInk, weight: 600 });
+    const eauD = j === 0;
+    s += S.rect(eauD ? c[0] : c[0] - R * 1.25, c[1] - R * 1.05, R * 1.25, R * 2.1, { fill: C.c, fop: eauOp(a.p.n) });
+    s += S.line(c[0], c[1] - R * 1.05, c[0], c[1] + R * 1.05, { c: C.c, w: 1.6 });
+    s += S.line(c[0] - R * 1.15, c[1], c[0] + R * 1.15, c[1], { c: C.ink2, w: 1, dash: `${4 * k} ${4 * k}` });
+    let p0, p1;
+    if (j === 1) { p0 = [c[0] - R * Math.cos(m.r), c[1] - R * Math.sin(m.r)]; p1 = [c[0] - R * Math.cos(m.r), c[1] + R * Math.sin(m.r)]; }
+    else if (j === 0) { p0 = [c[0] - R * Math.cos(m.i), c[1] + R * Math.sin(m.i)]; p1 = [c[0] + R * Math.cos(m.r), c[1] - R * Math.sin(m.r)]; }
+    else { p0 = [c[0] - R * Math.cos(m.r), c[1] - R * Math.sin(m.r)]; p1 = [c[0] + R * Math.cos(m.i), c[1] + R * Math.sin(m.i)]; }
+    s += ray(S, k, p0, c, C.E, 2.4) + ray(S, k, c, p1, C.E, 2.4);
+    const u = [c[0] - p0[0], c[1] - p0[1]], L = Math.hypot(...u), pe = [c[0] + u[0] / L * R * .95, c[1] + u[1] / L * R * .95];
+    s += S.line(c[0], c[1], pe[0], pe[1], { c: C.ink2, w: 1, dash: `${3 * k} ${4 * k}` });
+    const t1 = Math.atan2(-(u[1]), u[0]), t2 = Math.atan2(-(p1[1] - c[1]), p1[0] - c[0]);
+    let d = t2 - t1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    s += S.arc(c[0], c[1], R * .55, t1, t1 + d, { c: C.cInk, w: 1.6, arrow: true });
+    s += S.text(W - 8 * k, c[1] - .75 * 14 * k, form, { anchor: 'end', size: 15, c: C.cInk });
+    s += S.text(W - 8 * k, c[1] + .85 * 14 * k, f.fix(ang * R2D, 1) + '°', { anchor: 'end', size: 16, c: C.ink, weight: 600 });
+  });
+  a.svg('decomp', s);
 }
-function bande(inner,outer,proj,h,clip){
-  if(clip&&h>=outer)return'';
-  const al=clip?Math.acos(Math.max(-1,Math.min(1,Math.tan(h)/Math.tan(outer)))):Math.PI,up=[],lo=[];
-  for(let j=0;j<=120;j++){const phi=-al+2*al*j/120,edge=clip?Math.max(inner,Math.atan2(Math.sin(h),Math.cos(h)*Math.cos(phi))):inner;up.push(proj(outer,phi));lo.push(proj(Math.min(edge,outer),phi))}
-  return'M'+up.concat(lo.reverse()).map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')+'Z';
+
+/* ===================== 4. Graphes θ(b/R), D(x) et Histogramme Fresnel ===================== */
+function grapheCourbes(a) {
+  const P = a.panels.graphe, S = a.S, C = a.C, k = a.k, W = P.w, H = P.h, f = a.fmt;
+  const isDM = a.tab === 2 && a.p.lumiere === 'dm';
+  const mode = isDM ? 'D' : (a.tab === 1 ? a.p.graphe : a.p.grapheC);
+  const ordres = isDM ? [1] : ordresActifs(a.p.ordre);
+  const det = a.tab === 2 && a.p.detail;
+
+  // Construction des séries à tracer : [{n, k, col, dash, lw}]
+  const series = [];
+  if (isDM) {
+    series.push({ n: nR(a), k: 1, col: C.F, lw: 2.5 });
+    series.push({ n: nB(a), k: 1, col: C.B, lw: 2.5, dash: `${8 * k} ${4 * k}` });
+  } else if (a.tab === 1) {
+    for (const ord of ordres) series.push({ n: a.p.n, k: ord, col: ord === 1 ? C.E : C.B, lw: 2.5, dash: ord === 2 ? `${7 * k} ${4 * k}` : undefined });
+  } else if (a.p.lumiere === 'mono') {
+    const col = `rgb(${RP.rgb255(a.p.lambda).join(',')})`;
+    for (const ord of ordres) series.push({ n: RP.nEau(a.p.lambda), k: ord, col, lw: 2.5, dash: ord === 2 ? `${7 * k} ${4 * k}` : undefined });
+  } else {
+    // Lumière blanche : 6 radiations réparties sur le spectre
+    for (const ord of ordres) {
+      for (const l of [410, 465, 520, 575, 635, 700]) {
+        const c = RP.rgb255(l);
+        series.push({ n: RP.nEau(l), k: ord, col: `rgb(${c[0]},${c[1]},${c[2]})`, lw: 1.7 });
+      }
+    }
+  }
+
+  let xmin = 0, xmax = 1, ymin, ymax;
+  if (mode === 'theta') {
+    if (det) {
+      const kZ = a.p.ordre === '2' ? 2 : 1;
+      xmin = kZ === 2 ? .90 : .78; xmax = kZ === 2 ? .99 : .94;
+      ymin = kZ === 2 ? 49.5 : 39.5; ymax = kZ === 2 ? 55.5 : 43.2;
+    } else {
+      ymin = 0; ymax = ordres.includes(2) ? 68 : 48;
+    }
+  } else {
+    if (det) {
+      const kZ = !isDM && a.p.ordre === '2' ? 2 : 1;
+      xmin = kZ === 2 ? .90 : .80; xmax = kZ === 2 ? .99 : .92;
+      const mins = series.filter(q => q.k === kZ).map(q => RP.minimumK(q.n, q.k).D * R2D);
+      ymin = Math.min(...mins) - .45; ymax = Math.max(...mins) + 1.6;
+    } else {
+      ymin = ordres.includes(1) ? 132 : 225;
+      ymax = ordres.includes(2) ? 268 : 182;
+    }
+  }
+
+  const ylab = mode === 'theta' ? 'θ (°)' : `${S.v('D')} (°)`;
+  const G = S.graph({ x: 0, y: 0, w: W, h: H, xmin, xmax, ymin, ymax, padB: 50 * k, padL: 48 * k, padT: 26 * k, ylab, yfmt: (v, stp) => f.fix(v, stp < 1 ? 1 : 0) + '°' });
+  geo.graphe = G;
+  let s = S.clip('clipD', G) + G.svg;
+  s += `<g data-ak-hors-graphe>${S.text(G.x0 + G.w - 30 * k, G.y0 + G.h + 32 * k, `${S.v('x')} =`, { anchor: 'end', size: 14 }) + fracS(S, k, G.x0 + G.w - 26 * k, G.y0 + G.h + 32 * k, S.v('b'), S.v('R'), { size: 14 })}</g>`;
+
+  // Bande sombre d'Alexandre en arrière-plan sur θ(b/R) quand les deux ordres sont actifs
+  if (mode === 'theta' && ordres.includes(1) && ordres.includes(2) && !det) {
+    const yTop = G.Y(50.4), yBot = G.Y(42.35);
+    s += S.rect(G.x0, yTop, G.w, Math.max(0, yBot - yTop), { fill: C.ink2, fop: .10 });
+    s += S.text(G.x0 + 8 * k, (yTop + yBot) / 2, 'bande sombre d\'Alexandre', { size: 13, c: C.ink2 });
+  }
+
+  for (const sr of series) {
+    const pts = [];
+    for (let i = 0; i <= 320; i++) {
+      const x = Math.min(XMAX, xmin + (xmax - xmin) * i / 320);
+      const m = RP.solveK(sr.n, x, sr.k);
+      const y = (mode === 'theta' ? m.theta : m.D) * R2D;
+      if (y <= ymax + 25 && y >= ymin - 25) pts.push([x, y]);
+    }
+    if (pts.length > 1) s += S.curve(pts, G, { c: sr.col, w: sr.lw, dash: sr.dash });
+    if (a.p.res && series.length <= 2) {
+      const mn = RP.minimumK(sr.n, sr.k), yv = (mode === 'theta' ? mn.theta : mn.D) * R2D;
+      if (mn.x >= xmin && mn.x <= xmax && yv >= ymin && yv <= ymax) {
+        const X = G.X(mn.x), Y = G.Y(yv);
+        s += S.line(X, G.y0 + G.h, X, Y, { c: sr.col, w: 1, dash: `${3 * k} ${4 * k}` }) + S.circle(X, Y, 6.5 * k, { c: sr.col, w: 1.8 });
+      }
+    }
+  }
+
+  // Point interactif du rayon sonde (ou des deux couleurs DM4)
+  if (isDM) {
+    const [r, b] = couleurs(a, false);
+    [[r, C.F], [b, C.B]].forEach(([q, col]) => {
+      const yv = q.D * R2D;
+      if (q.x >= xmin && q.x <= xmax && yv >= ymin && yv <= ymax) s += S.circle(G.X(q.x), G.Y(yv), 5.5 * k, { fill: col });
+    });
+    if (!a.p.minima && r.x >= xmin && r.x <= xmax) s += S.line(G.X(r.x), G.y0 + G.h, G.X(r.x), G.Y(r.D * R2D), { c: C.ink2, w: 1, dash: `${3 * k} ${5 * k}` });
+  } else if (a.p.sonde) {
+    const kRef = a.p.ordre === '2' ? 2 : 1;
+    const nRef = a.tab === 1 ? a.p.n : RP.nEau(a.p.lumiere === 'mono' ? a.p.lambda : 580);
+    const q = RP.solveK(nRef, a.p.x, kRef);
+    const yv = (mode === 'theta' ? q.theta : q.D) * R2D;
+    if (q.x >= xmin && q.x <= xmax && yv >= ymin && yv <= ymax) {
+      const X = G.X(q.x), Y = G.Y(yv);
+      s += S.line(X, G.y0 + G.h, X, Y, { c: '#00bcd4', w: 1.2, dash: `${3 * k} ${4 * k}` });
+      s += S.circle(X, Y, 6 * k, { fill: '#00e5ff', c: C.ink, w: 1.2 });
+    }
+  }
+  a.svg('graphe', s);
 }
-function anneau(a,proj,h,ghost){let s='';for(let j=0;j<SPEC.length-1;j++){const u=SPEC[j],v=SPEC[j+1],d=bande(u.theta,v.theta,proj,h,a.p.horizon&&!ghost);if(d)s+=`<path d="${d}" fill="${couleurSpectre(a,(u.lambda+v.lambda)/2)}"${ghost?' opacity=".14"':''}/>`}return s}
-function cone(a){
-  const P=a.panels.obs,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h,h=a.p.h*DEG,phi=a.p.phi*DEG,thR=RM.minimum(NR).theta,thB=RM.minimum(NB).theta;
-  const cyw=Math.cos(st.yaw),syw=Math.sin(st.yaw),cp=Math.cos(st.pitch),sp=Math.sin(st.pitch);
-  const raw=p=>{const u=p[0]*cyw-p[1]*syw,v=p[0]*syw+p[1]*cyw;return[u,-(p[2]*cp-v*sp)]};
-  const add=(p,q,t=1)=>p.map((v,i)=>v+q[i]*t), mul=(p,t)=>p.map(v=>v*t);
-  const outer=a.p.spectre?SPEC.at(-1).theta:thR, axis=RM.direction(h,0,0), sun=mul(axis,-1.35);
-  const B=[];for(let j=0;j<=72;j++)B.push(raw(mul(RM.direction(h,outer,j*5*DEG),2.5)));
-  B.push(raw([0,0,0]),raw(mul(axis,3.1)),raw(sun));
-  if(a.p.horizon)for(const p of[[-1.6,-1.7,0],[3.3,-1.7,0],[3.3,1.7,0],[-1.6,1.7,0]])B.push(raw(p));
-  const xs=B.map(p=>p[0]),ys=B.map(p=>p[1]),lo=[Math.min(...xs),Math.min(...ys)],hi=[Math.max(...xs),Math.max(...ys)];
-  const sc=Math.min((W-50*k)/(hi[0]-lo[0]),(H-56*k)/(hi[1]-lo[1]))*P.zoom;
-  const Pp=p=>{const q=raw(p);return[W/2+sc*(q[0]-(lo[0]+hi[0])/2),H/2+8*k+sc*(q[1]-(lo[1]+hi[1])/2)]};
-  let s='';
-  if(a.p.horizon){s+=S.poly([[-1.6,-1.7,0],[3.3,-1.7,0],[3.3,1.7,0],[-1.6,1.7,0]].map(Pp),{close:true,fill:'#6f8f4f',fop:C.dark?.28:.22,c:C.rule,w:1});
-    const g=[[-1.6,-1.7,0],[3.3,-1.7,0],[3.3,1.7,0],[-1.6,1.7,0]].map(Pp).sort((u,v)=>v[1]-u[1])[0];s+=S.text(Math.max(8*k,Math.min(W-8*k,g[0])),Math.min(H-8*k,g[1]+4*k),'plan horizontal de l\'observateur',{anchor:g[0]>W/2?'end':'start',base:'top',size:13})}
-  const eye=Pp([0,0,0]),anti=Pp(mul(axis,3.1));
-  s+=S.line(eye[0],eye[1],anti[0],anti[1],{c:C.ink2,w:1.4,dash:`${6*k} ${6*k}`});
-  if(a.p.plan){const v=mul(RM.direction(h,thR,phi),2.5),u=mul(RM.direction(h,thR,phi+Math.PI),2.5);s+=S.poly([eye,Pp(v),Pp(u)],{close:true,fill:C.c,fop:.08,c:C.c,w:1,dash:`${5*k} ${5*k}`,op:.7})}
-  const proj=(t,f)=>Pp(mul(RM.direction(h,t,f),2.5));
-  if(a.p.spectre){if(a.p.horizon)s+=anneau(a,proj,h,true);s+=anneau(a,proj,h,false)}
-  else for(const[th,col,dash]of[[thB,C.B,true],[thR,C.F,false]]){
-    const pts=Array.from({length:181},(_,j)=>mul(RM.direction(h,th,j*2*DEG),2.5));
-    for(let j=0;j<12;j++){const v=mul(RM.direction(h,th,j*30*DEG),2.5),q=Pp(v);s+=S.line(eye[0],eye[1],q[0],q[1],{c:col,w:1,op:(!a.p.horizon||v[2]>=0)?.16:.05})}
-    for(let j=0;j<180;j++){const vis=!a.p.horizon||(pts[j][2]+pts[j+1][2])>=0,p0=Pp(pts[j]),p1=Pp(pts[j+1]);s+=S.line(p0[0],p0[1],p1[0],p1[1],{c:col,w:vis?3.2:1.4,op:vis?1:.25,dash:dash||!vis?`${4*k} ${3*k}`:undefined,cap:'butt'})}}
-  const sel=mul(RM.direction(h,thR,phi),2.5),selB=mul(RM.direction(h,thB,phi),2.5),vis=!a.p.horizon||sel[2]>=0;
-  if(a.p.rayons){const R=a.p.spectre?[400,440,490,530,580,610,650,700].map(l=>[mul(RM.direction(h,RM.minimum(RM.spectrumIndex(l)).theta,phi),2.5),couleurSpectre(a,l)]):[[selB,C.B],[sel,C.F]];
-    for(const[p,col]of R){if(a.p.horizon&&p[2]<0)continue;s+=ray(S,k,Pp(add(p,axis,-1.35)),Pp(p),C.E,1.8)+ray(S,k,Pp(p),eye,col,a.p.spectre?1.5:2.4)}}
-  const ps=Pp(sel),pb=Pp(selB);
-  s+=S.circle(ps[0],ps[1],6*k,{fill:vis?C.F:C.ink2})+S.circle(pb[0],pb[1],4*k,{fill:vis?C.B:C.ink2});
-  s+=S.text(ps[0]+10*k,ps[1]-12*k,vis?'gouttes sélectionnées':'sous l\'horizon',{size:14,c:vis?C.ink:C.ink2});
-  if(a.p.angles){const mid=Pp(mul(add(mul(axis,.55),mul(RM.direction(h,thR,phi),.55)),1));s+=S.text(mid[0],mid[1],'θ'+'<tspan font-size="72%" dy="0.42em">R</tspan>',{anchor:'middle',size:16,c:C.F,math:true})}
-  s+=S.circle(eye[0],eye[1],6*k,{fill:C.ink})+S.text(eye[0]-10*k,eye[1]+14*k,'œil',{anchor:'end',size:15,c:C.ink});
-  const sp2=Pp(sun);s+=S.circle(sp2[0],sp2[1],11*k,{fill:'#f6c343'})+S.text(sp2[0],sp2[1]-18*k,'Soleil',{anchor:'middle',size:15,c:C.E});
-  s+=S.arrow(...Pp(add(sun,axis,.2)),...Pp(add(sun,axis,.75)),{c:C.E,w:2.2});
-  const ap=[Math.max(12*k,Math.min(W-12*k,anti[0])),Math.max(16*k,Math.min(H-16*k,anti[1]+16*k))];
-  s+=S.text(ap[0],ap[1],'direction antisolaire',{size:14,anchor:ap[0]>W*.6?'end':'start'});
-  s+=S.text(10*k,10*k,'glisser pour tourner',{size:13,base:'top'});
-  a.svg('obs',s);
+
+function histogramme(a) {
+  const P = a.panels.graphe, S = a.S, C = a.C, k = a.k, W = P.w, H = P.h, f = a.fmt;
+  const ordres = ordresActifs(a.p.ordre);
+  const key = `${a.p.n.toFixed(4)}_${a.p.ordre}`;
+  if (!histCache || histCache.key !== key) histCache = { key, ...RP.histogramK(a.p.n, ordres, 18000, .5, 68) };
+  const xmax = ordres.includes(2) ? 66 : 48;
+  const peak = Math.max(1e-6, ...histCache.bins.map(b => b.density));
+  const G = S.graph({ x: 0, y: 0, w: W, h: H, xmin: 0, xmax, ymin: 0, ymax: peak * 1.12, padB: 42 * k, padL: 52 * k, padT: 26 * k, ylab: 'puissance / stéradian (rel.)', xfmt: v => f.fix(v, 0) + '°', yfmt: (v, stp) => f.fix(v, stp < .01 ? 3 : 2) });
+  geo.graphe = null;
+  let s = G.svg;
+  if (ordres.includes(1) && ordres.includes(2)) {
+    const m1 = RP.minimumK(a.p.n, 1).theta * R2D, m2 = RP.minimumK(a.p.n, 2).theta * R2D;
+    s += S.rect(G.X(m1), G.y0, Math.max(0, G.X(m2) - G.X(m1)), G.h, { fill: C.ink2, fop: .10 });
+    s += S.text((G.X(m1) + G.X(m2)) / 2, G.y0 + 16 * k, 'Alexandre', { anchor: 'middle', size: 13, c: C.ink2 });
+  }
+  for (const b of histCache.bins) {
+    if (b.lo >= xmax) continue;
+    const x0 = G.X(b.lo), bw = Math.max(.5, G.X(b.hi) - x0 - .5);
+    if (b.d1 > 0) s += S.rect(x0, G.Y(b.d1), bw, G.y0 + G.h - G.Y(b.d1), { fill: C.E, fop: .78 });
+    if (b.d2 > 0) s += S.rect(x0, G.Y(b.d1 + b.d2), bw, G.Y(b.d1) - G.Y(b.d1 + b.d2), { fill: C.B, fop: .85 });
+  }
+  if (a.p.sonde) {
+    const kRef = a.p.ordre === '2' ? 2 : 1;
+    const th = RP.solveK(a.p.n, a.p.x, kRef).theta * R2D;
+    if (th <= xmax) {
+      s += S.line(G.X(th), G.y0, G.X(th), G.y0 + G.h, { c: '#00bcd4', w: 2, dash: `${5 * k} ${4 * k}` });
+      s += S.text(G.X(th) + (G.X(th) > G.x0 + G.w * .7 ? -6 : 6) * k, G.y0 + 10 * k, 'rayon sonde', { size: 13, c: '#00bcd4', base: 'top', anchor: G.X(th) > G.x0 + G.w * .7 ? 'end' : 'start' });
+    }
+  }
+  s += `<g data-ak-hors-graphe>${S.text(G.x0 + G.w, G.y0 + G.h + 30 * k, 'θ (angle antisolaire)', { anchor: 'end', size: 14 })}</g>`;
+  a.svg('graphe', s);
 }
-function ciel(a){
-  const P=a.panels.obs,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h,h=a.p.h*DEG,phi=a.p.phi*DEG,thR=RM.minimum(NR).theta,thB=RM.minimum(NB).theta,f=a.fmt;
-  const sc=Math.min(W/130,(H-20*k)/118)*P.zoom,c=[W/2,H*.53],Pp=p=>[c[0]+p[0]*R2D*sc,c[1]-p[1]*R2D*sc];
-  geo.ciel={c,sc};
-  let s='';
-  const hor=Array.from({length:181},(_,j)=>RM.sky(h,[Math.cos((-85+j*170/180)*DEG),Math.sin((-85+j*170/180)*DEG),0]));
-  if(a.p.horizon){s+=S.poly([[W+100,H+100],[-100,H+100],...hor.map(Pp)],{close:true,fill:'#6f8f4f',fop:C.dark?.28:.22,c:'none'})+S.poly(hor.map(Pp),{c:C.ink2,w:1.4});
-    const hp=Pp(RM.sky(h,[1,0,0]));s+=S.text(W-10*k,Math.max(20*k,Math.min(H-14*k,hp[1]-12*k)),'horizon',{anchor:'end',size:14})}
-  for(const t of[20,40,60]){s+=S.circle(c[0],c[1],t*sc,{c:C.ink2,w:.8,dash:`${3*k} ${6*k}`,op:.7});if(c[0]+t*sc+40*k<W)s+=S.text(c[0]+t*sc+4*k,c[1]+12*k,t+'°',{size:13})}
-  if(a.p.spectre)s+=anneau(a,(t,p)=>Pp([t*Math.sin(p),t*Math.cos(p)]),h,false);
-  else for(const[th,col,dash]of[[thB,C.B,true],[thR,C.F,false]]){let d='',pen=false;
-    for(let j=0;j<=360;j++){const v=RM.direction(h,th,j*DEG),ok=!a.p.horizon||v[2]>=0,q=Pp(RM.sky(h,v));if(ok){d+=(pen?'L':'M')+q[0].toFixed(1)+','+q[1].toFixed(1);pen=true}else pen=false}
-    s+=S.path(d,{c:col,w:3.6,dash:dash?`${3*k} ${2*k}`:undefined})}
-  s+=S.circle(c[0],c[1],4*k,{fill:C.ink})+S.text(c[0],c[1]+12*k,'point antisolaire',{anchor:'middle',base:'top',size:14});
-  const v=RM.direction(h,thR,phi),p=Pp(RM.sky(h,v));
-  if(!a.p.horizon||v[2]>=0){if(a.p.angles){s+=S.line(c[0],c[1],p[0],p[1],{c:C.F,w:1.4,dash:`${5*k} ${5*k}`});const m=[(c[0]+p[0])/2,(c[1]+p[1])/2];s+=S.text(m[0]+8*k,m[1],'θ<tspan font-size="72%" dy="0.42em">R</tspan>',{size:16,c:C.F,math:true})}
-    s+=S.circle(p[0],p[1],9*k,{fill:C.card,c:C.F,w:2.6})}
-  s+=S.text(10*k,H-8*k,'distances au centre = angles depuis le point antisolaire',{base:'bottom',size:13});
-  a.svg('obs',s);
+
+/* ===================== 5. Ciel réaliste photométrique (onglet 4, Canvas) ===================== */
+function cielRealiste(a) {
+  const P = a.panels.ciel;
+  if (!P || !P.ctx) return;
+  const ctx = P.ctx, W = P.w, H = P.h, k = a.k;
+  const sky = RP.skyProfile();
+  const hor = a.p.horizon ? H * .79 : H + 20;
+  const pxPerDeg = (Math.min(W * .5, H * .79) / 60) * P.zoom;
+  const ax = W * .5, ay = (a.p.horizon ? hor : H * .55) + a.p.h * pxPerDeg;
+  geo.ciel = { ax, ay, pxPerDeg, hor };
+
+  // Clé de cache pour la texture ciel + arc-en-ciel (recalcul < 2 ms via table LIN_SRGB)
+  const w2 = Math.max(40, Math.round(W * .55)), h2 = Math.max(40, Math.round(H * .55));
+  const key = `${w2}x${h2}_${a.p.h.toFixed(1)}_${a.p.ordreCiel}_${a.p.polar ? 1 : 0}_${Math.round(a.p.polAngle)}_${P.zoom.toFixed(2)}_${a.p.horizon ? 1 : 0}`;
+
+  if (!skyTex || skyKey !== key) {
+    skyKey = key;
+    if (!skyTex || skyTex.width !== w2 || skyTex.height !== h2) {
+      skyTex = document.createElement('canvas');
+      skyTex.width = w2; skyTex.height = h2;
+    }
+    const c2 = skyTex.getContext('2d');
+    if (c2 && c2.createImageData) {
+      const im = c2.createImageData(w2, h2), data = im.data;
+      const sx = W / w2, sy = H / h2;
+      const use1 = a.p.ordreCiel !== '2', use2 = a.p.ordreCiel !== '1';
+      const usePol = !!a.p.polar, alpha = a.p.polAngle * DEG;
+      const ca = Math.cos(alpha), sa = Math.sin(alpha);
+      const { s1, p1, s2, p2, NB, dth } = sky;
+      const invDth = 1 / dth, exp1 = 1.15, exp2 = 1.55;
+
+      for (let j = 0; j < h2; j++) {
+        const Y = j * sy;
+        const dy = ay - Y; // positif vers le haut (sommet de l'arc)
+        const vNorm = Math.max(0, Math.min(1, Y / H));
+        // Ciel d'orage sombre en luminance linéaire (plus sombre en haut, brumeux vers l'horizon)
+        const cloud = 0.003 * Math.sin(vNorm * 14 + 0.8);
+        const bgR = 0.012 + 0.020 * vNorm + cloud;
+        const bgG = 0.018 + 0.028 * vNorm + cloud;
+        const bgB = 0.036 + 0.044 * vNorm + cloud * 1.2;
+
+        for (let i = 0; i < w2; i++) {
+          const X = i * sx;
+          const dx = X - ax;
+          const dist = Math.hypot(dx, dy);
+          const th = dist / pxPerDeg;
+          const m = (th * invDth) | 0;
+          let r = bgR, g = bgG, b = bgB;
+          if (m >= 0 && m < NB) {
+            const m3 = 3 * m;
+            let s2w = 0.5, c2w = 0.5;
+            if (usePol && dist > 1e-3) {
+              // sin(phi - alpha) = (dx*cos(alpha) - dy*sin(alpha)) / dist
+              const sVal = (dx * ca - dy * sa) / dist;
+              s2w = sVal * sVal;
+              c2w = 1 - s2w;
+            }
+            const gainPol = usePol ? 0.92 : 1.0;
+            if (use1) {
+              const g1 = exp1 * gainPol;
+              r += (s1[m3] * s2w + p1[m3] * c2w) * g1;
+              g += (s1[m3 + 1] * s2w + p1[m3 + 1] * c2w) * g1;
+              b += (s1[m3 + 2] * s2w + p1[m3 + 2] * c2w) * g1;
+            }
+            if (use2) {
+              const g2 = exp2 * gainPol;
+              r += (s2[m3] * s2w + p2[m3] * c2w) * g2;
+              g += (s2[m3 + 1] * s2w + p2[m3 + 1] * c2w) * g2;
+              b += (s2[m3 + 2] * s2w + p2[m3 + 2] * c2w) * g2;
+            }
+          }
+          // Compression tonale douce (évite de brûler les couleurs saturées de l'arc primaire)
+          const pIdx = 4 * (j * w2 + i);
+          data[pIdx] = toSrgb(r / (1 + 0.25 * r));
+          data[pIdx + 1] = toSrgb(g / (1 + 0.25 * g));
+          data[pIdx + 2] = toSrgb(b / (1 + 0.25 * b));
+          data[pIdx + 3] = 255;
+        }
+      }
+      c2.putImageData(im, 0, 0);
+    }
+  }
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(skyTex, 0, 0, W, H);
+
+  // Paysage et collines en silhouette sous l'horizon
+  if (a.p.horizon) {
+    // Crête lointaine bleutée
+    ctx.fillStyle = '#14212e';
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 8; x += 8) {
+      const y = hor - 16 * Math.sin(x / 130 + .4) - 8 * Math.sin(x / 53 + 2.1) - 6;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+    // Premier plan sombre
+    const grd = gradSafe(ctx.createLinearGradient(0, hor - 12, 0, H), [[0, '#0d1a14'], [1, '#050b08']], '#09140f');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W + 8; x += 8) {
+      const y = hor - 8 * Math.sin(x / 85 + 1.2) - 4 * Math.sin(x / 31);
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+
+    // Ligne d'horizon subtile
+    ctx.strokeStyle = 'rgba(180,210,235,0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, hor); ctx.lineTo(W, hor); ctx.stroke();
+  }
+
+  // Marqueur azimutal φ interactif sur l'arc primaire (glissable)
+  const thR = RP.minimumK(RP.nEau(700), 1).theta * R2D;
+  const phiRad = a.p.phi * DEG;
+  const mx = ax + thR * pxPerDeg * Math.sin(phiRad);
+  const my = ay - thR * pxPerDeg * Math.cos(phiRad);
+  if ((!a.p.horizon || my <= hor) && mx > 8 && mx < W - 8 && my > 8 && my < H - 8) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mx, my, 7 * k, 0, 2 * Math.PI); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.arc(mx, my, 5 * k, 0, 2 * Math.PI); ctx.fill();
+  }
+
+  // Boussole du filtre polariseur (coin supérieur gauche)
+  if (a.p.polar) {
+    const bx = 42 * k, by = 44 * k, br = 24 * k, al = a.p.polAngle * DEG;
+    ctx.fillStyle = 'rgba(8,14,28,0.78)';
+    ctx.strokeStyle = 'rgba(255,213,79,0.75)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(bx, by, br, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+    // Stries du polariseur + double flèche de l'axe passant
+    const ux = Math.sin(al), uy = -Math.cos(al);
+    ctx.strokeStyle = '#ffd54f'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(bx - ux * br * .74, by - uy * br * .74); ctx.lineTo(bx + ux * br * .74, by + uy * br * .74); ctx.stroke();
+    // Petites lignes parallèles indicatives
+    ctx.strokeStyle = 'rgba(255,213,79,0.32)'; ctx.lineWidth = 1;
+    const nx = -uy, ny = ux;
+    for (const off of [-9 * k, 9 * k]) {
+      ctx.beginPath();
+      ctx.moveTo(bx + nx * off - ux * br * .52, by + ny * off - uy * br * .52);
+      ctx.lineTo(bx + nx * off + ux * br * .52, by + ny * off + uy * br * .52);
+      ctx.stroke();
+    }
+    drawPill(ctx, bx + br + 8 * k, by, `Polariseur : ${Math.round(a.p.polAngle)}°`, k, 'rgba(8,14,28,0.82)', '#ffd54f');
+  }
+
+  // Repères et annotations (affichés quand « Résultats et repères » est coché)
+  if (a.p.res) {
+    const lab = (degAng, txt, fg, side = 1) => {
+      const y = ay - degAng * pxPerDeg;
+      if (y > 22 && y < (a.p.horizon ? hor - 16 : H - 24)) {
+        const x = side > 0 ? Math.min(W - 220 * k, ax + 14 * k) : Math.max(12 * k, ax - 210 * k);
+        drawPill(ctx, x, y, txt, k, 'rgba(8,14,28,0.82)', fg);
+      }
+    };
+    if (a.p.ordreCiel !== '2') lab(42.2, 'arc primaire (≈ 42°) : rouge à l\'extérieur', '#ffffff', 1);
+    if (a.p.ordreCiel !== '1') lab(51.5, 'arc secondaire (≈ 51°) : couleurs inversées', '#ffffff', 1);
+    if (a.p.ordreCiel === '12') lab(46.5, 'bande sombre d\'Alexandre', '#ffd54f', -1);
+
+    // Point antisolaire
+    const yAnti = Math.min(H - 26 * k, ay);
+    ctx.strokeStyle = 'rgba(255,213,79,0.55)';
+    ctx.setLineDash([4, 4]); ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(ax, Math.min(hor, H - 40 * k)); ctx.lineTo(ax, yAnti); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ffd54f';
+    ctx.beginPath(); ctx.arc(ax, yAnti, 4 * k, 0, 2 * Math.PI); ctx.fill();
+    ctx.font = `500 ${Math.round(12.5 * k)}px system-ui,-apple-system,sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    ctx.fillText(ay > H - 10 ? 'point antisolaire (sous l\'horizon) ↓' : 'point antisolaire (ombre de l\'œil)', ax, H - 8 * k);
+  }
+
+  // Message si le Soleil est trop haut pour voir l'arc primaire
+  if (a.p.horizon && a.p.h > 42.4 && a.p.ordreCiel === '1') {
+    drawPill(ctx, W * .5 - 155 * k, hor * .5, 'Soleil > 42° : l\'arc primaire est sous l\'horizon', k, 'rgba(8,14,28,0.88)', '#ffd54f');
+  }
+  ctx.restore();
 }
-function loupe(a){
-  /* coupe radiale au sommet de l'arc : angle depuis le point antisolaire en ordonnée (échelle dilatée, graduée en vrais degrés) */
-  const P=a.panels.loupe,S=a.S,C=a.C,k=a.k,W=P.w,H=P.h,h=a.p.h, f=a.fmt;
-  const t0=SPEC[0].theta*R2D, t1=SPEC.at(-1).theta*R2D, top=30*k, bot=H-30*k, span=bot-top;
-  const R0=2.5*span, cx=W*.42, cy=bot+R0, al=Math.asin(Math.min(.9,W*.3/(R0+span)));
-  const r=t=>R0+(t-t0)/(t1-t0)*span, pt=(t,f)=>[cx+r(t)*Math.sin(f),cy-r(t)*Math.cos(f)];
-  const sect=(u,v,op)=>{const up=[],lo=[];for(let i=0;i<=30;i++){const f=-al+2*al*i/30;up.push(pt(v,f));lo.push(pt(u,f))}
-    return`<path d="M${up.concat(lo.reverse()).map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join('L')}Z"${op}/>`};
-  let s='';
-  for(let j=0;j<SPEC.length-1;j++){const u=SPEC[j].theta*R2D,v=SPEC[j+1].theta*R2D,col=couleurSpectre(a,(SPEC[j].lambda+SPEC[j+1].lambda)/2);
-    const inner=a.p.horizon?Math.max(u,h):u;
-    if(a.p.horizon&&inner>u)s+=sect(u,Math.min(v,inner),` fill="${col}" stroke="${col}" stroke-width=".8" opacity=".13"`);
-    if(inner<v)s+=sect(inner,v,` fill="${col}" stroke="${col}" stroke-width=".8"`)}
-  const xr=pt(t1,al)[0]+6*k;
-  for(let t=41.25;t<=t1+1e-9;t+=.25){if(t<t0)continue;const p=pt(t,al);s+=S.line(p[0],p[1],p[0]+5*k,p[1],{c:C.ink2,w:1})+S.text(xr+2*k,p[1],f.fix(t,2)+'°',{size:13})}
-  if(a.p.horizon&&h>t0-.05&&h<t1+.05){const p=pt(h,-al),q=pt(h,al),m=pt(h,0);s+=S.path(`M${p[0]},${p[1]}A${r(h)},${r(h)} 0 0 1 ${q[0]},${q[1]}`,{c:C.ink,w:1.6,dash:`${5*k} ${3*k}`})+S.text(m[0],m[1]+4*k,'horizon',{anchor:'middle',base:'top',size:13,c:C.ink})}
-  const o=pt(t1,0),i0=pt(t0,0);s+=S.text(o[0],o[1]-5*k,'rouge (extérieur)',{anchor:'middle',base:'bottom',size:13})+S.text(i0[0],i0[1]+5*k,'violet (intérieur)',{anchor:'middle',base:'top',size:13});
-  if(a.p.horizon&&h>=t1)s+=S.text(W/2,(top+bot)/2,'sous l\'horizon',{anchor:'middle',size:14,c:C.ink});
-  a.svg('loupe',s);
+
+/* ===================== 6. Cône en perspective 3D et Loupe (onglet 4, SVG) ===================== */
+function couleurSpectre(a, l) {
+  const c = RP.rgb255(l);
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
+function bande(inner, outer, proj, h, clip) {
+  if (clip && h >= outer) return '';
+  const al = clip ? Math.acos(Math.max(-1, Math.min(1, Math.tan(h) / Math.tan(outer)))) : Math.PI, up = [], lo = [];
+  for (let j = 0; j <= 120; j++) {
+    const phi = -al + 2 * al * j / 120;
+    const edge = clip ? Math.max(inner, Math.atan2(Math.sin(h), Math.cos(h) * Math.cos(phi))) : inner;
+    up.push(proj(outer, phi)); lo.push(proj(Math.min(edge, outer), phi));
+  }
+  return 'M' + up.concat(lo.reverse()).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z';
+}
+function anneau(a, proj, h, ghost) {
+  let s = '';
+  for (let j = 0; j < SPEC.length - 1; j++) {
+    const u = SPEC[j], v = SPEC[j + 1], d = bande(u.theta, v.theta, proj, h, a.p.horizon && !ghost);
+    if (d) s += `<path d="${d}" fill="${couleurSpectre(a, (u.lambda + v.lambda) / 2)}"${ghost ? ' opacity=".14"' : ''}/>`;
+  }
+  return s;
+}
+
+function cone3D(a) {
+  const P = a.panels.obs, S = a.S, C = a.C, k = a.k, W = P.w, H = P.h;
+  const h = a.p.h * DEG, phi = a.p.phi * DEG;
+  const thR1 = RP.minimumK(RP.nEau(700), 1).theta, thV1 = RP.minimumK(RP.nEau(400), 1).theta;
+  const thR2 = RP.minimumK(RP.nEau(700), 2).theta, thV2 = RP.minimumK(RP.nEau(400), 2).theta;
+  const show1 = a.p.ordreCiel !== '2', show2 = a.p.ordreCiel !== '1';
+  const cyw = Math.cos(st.yaw), syw = Math.sin(st.yaw), cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+  const raw = p => { const u = p[0] * cyw - p[1] * syw, v = p[0] * syw + p[1] * cyw; return [u, -(p[2] * cp - v * sp)]; };
+  const add = (p, q, t = 1) => p.map((v, i) => v + q[i] * t), mul = (p, t) => p.map(v => v * t);
+  const outer = show2 ? thV2 : thR1, axis = RM.direction(h, 0, 0), sun = mul(axis, -1.35);
+  const B = [];
+  for (let j = 0; j <= 72; j++) B.push(raw(mul(RM.direction(h, outer, j * 5 * DEG), 2.5)));
+  B.push(raw([0, 0, 0]), raw(mul(axis, 3.1)), raw(sun));
+  if (a.p.horizon) for (const p of [[-1.6, -1.8, 0], [3.3, -1.8, 0], [3.3, 1.8, 0], [-1.6, 1.8, 0]]) B.push(raw(p));
+  const xs = B.map(p => p[0]), ys = B.map(p => p[1]), lo = [Math.min(...xs), Math.min(...ys)], hi = [Math.max(...xs), Math.max(...ys)];
+  const sc = Math.min((W - 50 * k) / (hi[0] - lo[0]), (H - 56 * k) / (hi[1] - lo[1])) * P.zoom;
+  const Pp = p => { const q = raw(p); return [W / 2 + sc * (q[0] - (lo[0] + hi[0]) / 2), H / 2 + 8 * k + sc * (q[1] - (lo[1] + hi[1]) / 2)]; };
+  let s = '';
+
+  if (a.p.horizon) {
+    s += S.poly([[-1.6, -1.8, 0], [3.3, -1.8, 0], [3.3, 1.8, 0], [-1.6, 1.8, 0]].map(Pp), { close: true, fill: '#6f8f4f', fop: C.dark ? .28 : .22, c: C.rule, w: 1 });
+    const g = [[-1.6, -1.8, 0], [3.3, -1.8, 0], [3.3, 1.8, 0], [-1.6, 1.8, 0]].map(Pp).sort((u, v) => v[1] - u[1])[0];
+    s += S.text(Math.max(8 * k, Math.min(W - 8 * k, g[0])), Math.min(H - 8 * k, g[1] + 4 * k), 'plan horizontal de l\'observateur', { anchor: g[0] > W / 2 ? 'end' : 'start', base: 'top', size: 13 });
+  }
+  const eye = Pp([0, 0, 0]), anti = Pp(mul(axis, 3.1));
+  s += S.line(eye[0], eye[1], anti[0], anti[1], { c: C.ink2, w: 1.4, dash: `${6 * k} ${6 * k}` });
+  if (a.p.plan) {
+    const thP = show2 ? thV2 : thR1;
+    const v = mul(RM.direction(h, thP, phi), 2.5), u = mul(RM.direction(h, thP, phi + Math.PI), 2.5);
+    s += S.poly([eye, Pp(v), Pp(u)], { close: true, fill: C.c, fop: .08, c: C.c, w: 1, dash: `${5 * k} ${5 * k}`, op: .7 });
+  }
+
+  const drawConeRing = (th, col, dash, wVis) => {
+    const pts = Array.from({ length: 181 }, (_, j) => mul(RM.direction(h, th, j * 2 * DEG), 2.5));
+    for (let j = 0; j < 12; j++) {
+      const v = mul(RM.direction(h, th, j * 30 * DEG), 2.5), q = Pp(v);
+      s += S.line(eye[0], eye[1], q[0], q[1], { c: col, w: 1, op: (!a.p.horizon || v[2] >= 0) ? .15 : .05 });
+    }
+    for (let j = 0; j < 180; j++) {
+      const vis = !a.p.horizon || (pts[j][2] + pts[j + 1][2]) >= 0, p0 = Pp(pts[j]), p1 = Pp(pts[j + 1]);
+      s += S.line(p0[0], p0[1], p1[0], p1[1], { c: col, w: vis ? wVis : 1.3, op: vis ? 1 : .24, dash: dash || !vis ? `${4 * k} ${3 * k}` : undefined, cap: 'butt' });
+    }
+  };
+
+  if (show1) {
+    if (a.p.spectre) {
+      const proj = (t, f) => Pp(mul(RM.direction(h, t, f), 2.5));
+      if (a.p.horizon) s += anneau(a, proj, h, true);
+      s += anneau(a, proj, h, false);
+    } else {
+      drawConeRing(thV1, C.B, true, 2.6);
+      drawConeRing(thR1, C.F, false, 3.2);
+    }
+  }
+  if (show2) {
+    drawConeRing(thR2, C.F, true, 2.2);
+    drawConeRing(thV2, C.B, true, 2.5);
+  }
+
+  const sel = mul(RM.direction(h, show1 ? thR1 : thV2, phi), 2.5), vis = !a.p.horizon || sel[2] >= 0;
+  if (a.p.rayons) {
+    const list = [];
+    if (show1) { list.push([mul(RM.direction(h, thV1, phi), 2.5), C.B], [mul(RM.direction(h, thR1, phi), 2.5), C.F]); }
+    if (show2) { list.push([mul(RM.direction(h, thV2, phi), 2.5), C.B]); }
+    for (const [p, col] of list) {
+      if (a.p.horizon && p[2] < 0) continue;
+      s += ray(S, k, Pp(add(p, axis, -1.35)), Pp(p), C.E, 1.8) + ray(S, k, Pp(p), eye, col, 2.2);
+    }
+  }
+  const ps = Pp(sel);
+  s += S.circle(ps[0], ps[1], 6 * k, { fill: vis ? C.F : C.ink2 });
+  s += S.text(ps[0] + 10 * k, ps[1] - 12 * k, vis ? 'goutte sélectionnée' : 'sous l\'horizon', { size: 14, c: vis ? C.ink : C.ink2 });
+  if (a.p.angles) {
+    const mid = Pp(add(mul(axis, .55), mul(RM.direction(h, show1 ? thR1 : thV2, phi), .55)));
+    s += S.text(mid[0], mid[1], show1 ? '42°' : '51°', { anchor: 'middle', size: 15, c: C.F, weight: 600 });
+  }
+  s += S.circle(eye[0], eye[1], 6 * k, { fill: C.ink }) + S.text(eye[0] - 10 * k, eye[1] + 14 * k, 'œil', { anchor: 'end', size: 15, c: C.ink });
+  const sp2 = Pp(sun);
+  s += S.circle(sp2[0], sp2[1], 11 * k, { fill: '#f6c343' }) + S.text(sp2[0], sp2[1] - 18 * k, 'Soleil', { anchor: 'middle', size: 15, c: C.E });
+  s += S.arrow(...Pp(add(sun, axis, .2)), ...Pp(add(sun, axis, .75)), { c: C.E, w: 2.2 });
+  const ap = [Math.max(12 * k, Math.min(W - 12 * k, anti[0])), Math.max(16 * k, Math.min(H - 16 * k, anti[1] + 16 * k))];
+  s += S.text(ap[0], ap[1], 'direction antisolaire', { size: 14, anchor: ap[0] > W * .6 ? 'end' : 'start' });
+  s += S.text(10 * k, 10 * k, 'glisser pour tourner', { size: 13, base: 'top' });
+  a.svg('obs', s);
+}
+
+function loupe(a) {
+  const P = a.panels.loupe, S = a.S, C = a.C, k = a.k, W = P.w, H = P.h, h = a.p.h, f = a.fmt;
+  const specReal = Array.from({ length: 31 }, (_, j) => { const lambda = 400 + j * 10; return { lambda, theta: RP.minimumK(RP.nEau(lambda), 1).theta }; });
+  const t0 = specReal[0].theta * R2D, t1 = specReal[specReal.length - 1].theta * R2D;
+  const top = 30 * k, bot = H - 30 * k, span = bot - top;
+  const R0 = 2.5 * span, cx = W * .42, cy = bot + R0, al = Math.asin(Math.min(.9, W * .3 / (R0 + span)));
+  const r = t => R0 + (t - t0) / (t1 - t0) * span, pt = (t, ang) => [cx + r(t) * Math.sin(ang), cy - r(t) * Math.cos(ang)];
+  const sect = (u, v, op) => {
+    const up = [], lo = [];
+    for (let i = 0; i <= 30; i++) { const ang = -al + 2 * al * i / 30; up.push(pt(v, ang)); lo.push(pt(u, ang)); }
+    return `<path d="M${up.concat(lo.reverse()).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L')}Z"${op}/>`;
+  };
+  let s = '';
+  for (let j = 0; j < specReal.length - 1; j++) {
+    const u = specReal[j].theta * R2D, v = specReal[j + 1].theta * R2D, col = couleurSpectre(a, (specReal[j].lambda + specReal[j + 1].lambda) / 2);
+    const inner = a.p.horizon ? Math.max(u, h) : u;
+    if (a.p.horizon && inner > u) s += sect(u, Math.min(v, inner), ` fill="${col}" stroke="${col}" stroke-width=".8" opacity=".13"`);
+    if (inner < v) s += sect(inner, v, ` fill="${col}" stroke="${col}" stroke-width=".8"`);
+  }
+  const xr = pt(t1, al)[0] + 6 * k;
+  for (let t = 40.75; t <= t1 + 1e-9; t += .5) {
+    if (t < t0) continue;
+    const p = pt(t, al);
+    s += S.line(p[0], p[1], p[0] + 5 * k, p[1], { c: C.ink2, w: 1 }) + S.text(xr + 2 * k, p[1], f.fix(t, 2) + '°', { size: 13 });
+  }
+  if (a.p.horizon && h > t0 - .05 && h < t1 + .05) {
+    const p = pt(h, -al), q = pt(h, al), m = pt(h, 0);
+    s += S.path(`M${p[0]},${p[1]}A${r(h)},${r(h)} 0 0 1 ${q[0]},${q[1]}`, { c: C.ink, w: 1.6, dash: `${5 * k} ${3 * k}` }) + S.text(m[0], m[1] + 4 * k, 'horizon', { anchor: 'middle', base: 'top', size: 13, c: C.ink });
+  }
+  const o = pt(t1, 0), i0 = pt(t0, 0);
+  s += S.text(o[0], o[1] - 5 * k, 'rouge (42.3°)', { anchor: 'middle', base: 'bottom', size: 13 }) + S.text(i0[0], i0[1] + 5 * k, 'violet (40.6°)', { anchor: 'middle', base: 'top', size: 13 });
+  if (a.p.horizon && h >= t1) s += S.text(W / 2, (top + bot) / 2, 'sous l\'horizon', { anchor: 'middle', size: 14, c: C.ink });
+  a.svg('loupe', s);
+}
+
 /* ===================== interactions ===================== */
-let dragCam=null;
-A.drag('goutte',{
-  hit:(x,y)=>{const g=geo.goutte;if(!g||g.hx===null||g.hx===undefined)return false;return x<g.cx-g.sc*.95&&Math.abs(y-(g.cy-g.sc*A.p.x))<26*A.k},
-  move(x,y){const g=geo.goutte;A.play(false);if(A.tab===2)A.set('minima',false,{silent:true});A.set('x',+clampX((g.cy-y)/g.sc).toFixed(3))}
+let dragCam = null;
+A.drag('goutte', {
+  hit: (x, y) => { const g = geo.goutte; if (!g || g.hx === null || g.hx === undefined) return false; return x < g.cx - g.sc * .95 && Math.abs(y - (g.cy - g.sc * A.p.x)) < 26 * A.k; },
+  move(x, y) { const g = geo.goutte; A.play(false); if (A.tab === 2) A.set('minima', false, { silent: true }); A.set('x', +clampX((g.cy - y) / g.sc).toFixed(3)); }
 });
-A.drag('graphe',{
-  hit:(x,y)=>{const G=geo.graphe;return!!G&&x>=G.x0-6&&x<=G.x0+G.w+6&&y>=G.y0-6&&y<=G.y0+G.h+6},
-  move(x){const G=geo.graphe;A.play(false);if(A.tab===2)A.set('minima',false,{silent:true});A.set('x',+clampX(G.xv(x)).toFixed(3))},
-  start(x){this.move(x)}
+A.drag('optique', {
+  hit: (x, y) => { const g = geo.optique; if (!g || g.hx === null || g.hx === undefined) return false; const yIn = g.cy - g.s * g.R * A.p.x; return x < g.cx - g.R * .92 && Math.abs(y - yIn) < 28 * A.k; },
+  move(x, y) { const g = geo.optique; if (!g) return; A.play(false); A.set('x', +clampX((g.cy - y) / (g.s * g.R)).toFixed(3)); }
 });
-A.drag('obs',{
-  start(x,y){A.play(false);dragCam={x,y,yaw:st.yaw,pitch:st.pitch};this.move(x,y)},
-  move(x,y){
-    if(A.p.vue==='ciel'){const g=geo.ciel;if(g)A.set('phi',Math.round((Math.atan2(x-g.c[0],g.c[1]-y)*R2D+360)%360))}
-    else if(dragCam){st.yaw=Math.max(-.9,Math.min(1.1,dragCam.yaw+(x-dragCam.x)*.005));st.pitch=Math.max(.06,Math.min(.75,dragCam.pitch-(y-dragCam.y)*.004))}},
-  end(){dragCam=null}
+A.drag('graphe', {
+  hit: (x, y) => { const G = geo.graphe; return !!G && x >= G.x0 - 6 && x <= G.x0 + G.w + 6 && y >= G.y0 - 6 && y <= G.y0 + G.h + 6; },
+  move(x) { const G = geo.graphe; if (!G) return; A.play(false); if (A.tab === 2) A.set('minima', false, { silent: true }); if (A.tab === 1 || (A.tab === 2 && A.p.lumiere !== 'dm')) A.set('sonde', true, { silent: true }); A.set('x', +clampX(G.xv(x)).toFixed(3)); },
+  start(x) { this.move(x); }
+});
+A.drag('ciel', {
+  start(x, y) { A.play(false); this.move(x, y); },
+  move(x, y) { const g = geo.ciel; if (g) A.set('phi', Math.round((Math.atan2(x - g.ax, g.ay - y) * R2D + 360) % 360)); }
+});
+A.drag('obs', {
+  start(x, y) { A.play(false); dragCam = { x, y, yaw: st.yaw, pitch: st.pitch }; },
+  move(x, y) { if (dragCam) { st.yaw = Math.max(-.9, Math.min(1.1, dragCam.yaw + (x - dragCam.x) * .005)); st.pitch = Math.max(.06, Math.min(.75, dragCam.pitch - (y - dragCam.y) * .004)); } },
+  end() { dragCam = null; }
 });
 
 </script>
