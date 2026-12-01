@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation 2D des équations de réaction-diffusion de Gray-Scott : émergence de taches, rayures, coraux, mitoses cellulaires, spectre spatial (longueur d&#x27;onde sélectionnée) et rôle du rapport D_u / D_v.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Motifs de Turing — Réaction-diffusion de Gray-Scott · TIPE · MPSI</title>
+<title>Motifs de Turing — Réaction-diffusion de Gray-Scott</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Motifs de Turing — Réaction-diffusion de Gray-Scott · TIPE · MPSI
+// @titre Motifs de Turing — Réaction-diffusion de Gray-Scott
 // @sortie ../TIPE_Turing.html
 // @description Simulation 2D des équations de réaction-diffusion de Gray-Scott : émergence de taches, rayures, coraux, mitoses cellulaires, spectre spatial (longueur d'onde sélectionnée) et rôle du rapport D_u / D_v.
 'use strict';
@@ -1313,16 +1313,17 @@ const REGIMES = [
 ];
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'TurquoiseLagon',
   menuCommun: true,
-  chapitre: 'TIPE · Physique-chimie & simulation',
+  chapitre: 'Physique-chimie & simulation',
   titre: 'Motifs de Turing : réaction–diffusion',
   sousTitre: 'Modèle de Gray–Scott, morphogenèse, spectre spatial (longueur d\'onde λ*) et asymétrie de diffusion D<sub>u</sub> / D<sub>v</sub>',
   onglets: ['Morphogenèse & spectre', 'Carte des régimes (F, k)', 'Rapport de diffusion D<sub>u</sub> / D<sub>v</sub>'],
   temps: true,
   pas: 0.05,
-  fichier: 'TIPE_Turing',
+  fichier: 'Turing',
   panneaux: [
     { id: 'scene', titre: 'Milieu 2D (cliquer : ensemencer V · molette : zoom · Maj+glisser ou Vue : déplacer)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Coupe 1D, spectre spatial & carte (F, k)', poids: 1.05, ratioTel: 0.85 }
@@ -1361,7 +1362,7 @@ const A = AnimKit.app({
     voit: 'La concentration v(x, y) de l\'espèce activatrice sur une grille périodique 104 × 104. La ligne pointillée horizontale indique la coupe 1D analysée par transformée de Fourier dans l\'onglet 1.',
     faire: '<ul><li>Onglet 1 : tester les presets (corail, mitoses, taches, rayures), cliquer sur le milieu pour ensemencer de nouveaux germes et lire la longueur d\'onde dominante λ* sur le spectre de Fourier.</li><li>Onglet 2 : repérer les familles de motifs de Pearson (1993) dans le plan (F, k) et suivre la croissance du contraste spatial σ<sub>v</sub>(t).</li><li>Onglet 3 : comparer D<sub>u</sub> = D<sub>v</sub> (le milieu s\'homogénéise) à D<sub>u</sub> / D<sub>v</sub> ≥ 2 (instabilité de Turing) et observer la diminution de λ* lorsque D<sub>v</sub> baisse.</li></ul>',
     modele: '<p>Système de Gray–Scott : ∂u/∂t = D<sub>u</sub>Δu − uv² + F(1 − u) et ∂v/∂t = D<sub>v</sub>Δv + uv² − (F + k)v (réaction autocatalytique U + 2V → 3V). Une diffusion plus rapide de l\'espèce U que de V déstabilise l\'état homogène pour une bande finie de nombres d\'onde.</p>',
-    cours: 'Pistes TIPE : analyse linéaire de stabilité de Turing (relation de dispersion σ(q)), loi d\'échelle λ* ∝ √(D<sub>v</sub>) vérifiée par FFT 2D, cartographie automatique du plan (F, k).'
+    cours: 'Pistes d\'exploration : analyse linéaire de stabilité de Turing (relation de dispersion σ(q)), loi d\'échelle λ* ∝ √(D<sub>v</sub>) vérifiée par FFT 2D, cartographie automatique du plan (F, k).'
   },
   init(a) {
     ensureOffCanvas();

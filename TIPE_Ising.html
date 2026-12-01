@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation de Metropolis du modèle d&#x27;Ising 2D : formation de domaines magnétiques, fluctuations critiques à T_c ≈ 2.269, courbe exacte d&#x27;Onsager, pic de capacité thermique et cycle d&#x27;hystérésis M(B).">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Modèle d&#x27;Ising 2D — Transitions de phase et hystérésis · TIPE · MPSI</title>
+<title>Modèle d&#x27;Ising 2D — Transitions de phase et hystérésis</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Modèle d'Ising 2D — Transitions de phase et hystérésis · TIPE · MPSI
+// @titre Modèle d'Ising 2D — Transitions de phase et hystérésis
 // @sortie ../TIPE_Ising.html
 // @description Simulation de Metropolis du modèle d'Ising 2D : formation de domaines magnétiques, fluctuations critiques à T_c ≈ 2.269, courbe exacte d'Onsager, pic de capacité thermique et cycle d'hystérésis M(B).
 'use strict';
@@ -1360,16 +1360,17 @@ function paintSpin(a, px, py) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'VioletImperial',
   menuCommun: true,
-  chapitre: 'TIPE · Physique statistique',
+  chapitre: 'Physique statistique',
   titre: 'Modèle d\'Ising 2D : transitions & hystérésis',
   sousTitre: 'Algorithme de Metropolis, température de Curie T<sub>c</sub> ≈ 2.269, courbe d\'Onsager et cycle d\'hystérésis M(B)',
   onglets: ['Domaines & équilibre', 'Transition de phase (T<sub>c</sub>)', 'Cycle d\'hystérésis M(B)'],
   temps: true,
   pas: 0.12,
-  fichier: 'TIPE_Ising',
+  fichier: 'Ising',
   panneaux: [
     { id: 'scene', titre: 'Réseau 72 × 72 de spins (molette : zoom · Maj+glisser ou Vue : déplacer)', type: 'canvas', poids: 1.4, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Aimantation, énergie & cycle M(B)', poids: 1, ratioTel: 0.8 }
@@ -1418,7 +1419,7 @@ const A = AnimKit.app({
     voit: 'Un réseau périodique de 72 × 72 spins s<sub>i</sub> ∈ {−1, +1} mis à jour par l\'algorithme de Metropolis (damier noir/blanc). Les spins +1 apparaissent en bleu, les spins −1 en ambre.',
     faire: '<ul><li>Onglet 1 : comparer T = 1.5 (gros domaines qui fusionnent), T = 2.27 (fluctuations à toutes les échelles) et T = 3.8 (bruit thermique). Essayer « Bulle inversée » pour voir le domaine circulaire rétrécir par tension de paroi.</li><li>Onglet 2 : cliquer sur « Balayer T (|M| et C<sub>v</sub>) » pour confronter la simulation à la courbe exacte d\'Onsager et repérer le pic de capacité thermique près de T<sub>c</sub> ≈ 2.269.</li><li>Onglet 3 : observer la boucle d\'hystérésis M(B) sous T<sub>c</sub>, voir son aire dépendre de la vitesse de balayage, puis monter T au-dessus de T<sub>c</sub> pour la voir se refermer.</li></ul>',
     modele: '<p>Énergie : H = −J ∑ s<sub>i</sub>s<sub>j</sub> − B ∑ s<sub>i</sub> (avec J = k<sub>B</sub> = 1). Un retournement s<sub>i</sub> → −s<sub>i</sub> change l\'énergie de ΔE = 2s<sub>i</sub>(∑ s<sub>vois</sub> + B) et est accepté avec la probabilité min(1, exp(−ΔE/T)).</p><p>Résultat exact d\'Onsager (réseau carré infini, B = 0) : T<sub>c</sub> = 2/ln(1 + √2) ≈ 2.269 et |M|(T) = [1 − sinh<sup>−4</sup>(2/T)]<sup>1/8</sup> pour T &lt; T<sub>c</sub>.</p>',
-    cours: 'Pistes TIPE : comparaison Metropolis vs énumération exacte sur petit réseau 3×3, loi d\'échelle de taille finie du maximum de C<sub>v</sub>(T), aire du cycle d\'hystérésis en fonction de la fréquence du champ.'
+    cours: 'Pistes d\'exploration : comparaison Metropolis vs énumération exacte sur petit réseau 3×3, loi d\'échelle de taille finie du maximum de C<sub>v</sub>(T), aire du cycle d\'hystérésis en fonction de la fréquence du champ.'
   },
   init(a) {
     ensureOffCanvas();

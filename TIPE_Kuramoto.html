@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Modèle de Kuramoto sur le cercle unité (paramètre d&#x27;ordre r, transition au couplage critique K_c, accrochage en fréquence) et simulation mécanique de métronomes couplés sur planche mobile (Pantaleone 2002).">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Synchronisation d&#x27;oscillateurs — Kuramoto et métronomes · TIPE · MPSI</title>
+<title>Synchronisation d&#x27;oscillateurs — Kuramoto et métronomes</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Synchronisation d'oscillateurs — Kuramoto et métronomes · TIPE · MPSI
+// @titre Synchronisation d'oscillateurs — Kuramoto et métronomes
 // @sortie ../TIPE_Kuramoto.html
 // @description Modèle de Kuramoto sur le cercle unité (paramètre d'ordre r, transition au couplage critique K_c, accrochage en fréquence) et simulation mécanique de métronomes couplés sur planche mobile (Pantaleone 2002).
 'use strict';
@@ -1371,16 +1371,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'BleuMarine',
   menuCommun: true,
-  chapitre: 'TIPE · Systèmes complexes & mécanique',
+  chapitre: 'Systèmes complexes & mécanique',
   titre: 'Synchronisation : Kuramoto & métronomes',
   sousTitre: 'Paramètre d\'ordre r(K), accrochage en fréquence et métronomes couplés sur planche mobile (Pantaleone)',
   onglets: ['Modèle de Kuramoto', 'Transition critique r(K)', 'Métronomes sur planche'],
   temps: true,
   pas: 1 / 24,
-  fichier: 'TIPE_Kuramoto',
+  fichier: 'Kuramoto',
   panneaux: [
     { id: 'scene', titre: 'Oscillateurs / métronomes (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Paramètre d\'ordre & transition critique', poids: 1.05, ratioTel: 0.8 }
@@ -1424,7 +1425,7 @@ const A = AnimKit.app({
     voit: 'Dans les onglets 1 et 2, N oscillateurs de fréquences propres dispersées tournent sur le cercle unité ; la flèche centrale représente le centroïde complexe r·exp(iψ). Dans l\'onglet 3, des métronomes mécaniques reposent sur une planche posée sur deux cylindres.',
     faire: '<ul><li>Onglet 1 : faire glisser K en direct sous puis au-dessus du seuil critique K<sub>c</sub> ≈ 1.60 σ et observer sur le graphe du bas le plateau horizontal des oscillateurs accrochés à la même fréquence.</li><li>Onglet 2 : cliquer sur « Balayer r(K) » pour révéler la bifurcation continue au seuil K<sub>c</sub>.</li><li>Onglet 3 : comparer « Planche libre » (les balanciers se mettent spontanément en phase grâce au léger recul de la planche) et « Planche bloquée ».</li></ul>',
     modele: '<p>Modèle de Kuramoto : dθ<sub>i</sub>/dt = ω<sub>i</sub> + (K/N) ∑ sin(θ<sub>j</sub> − θ<sub>i</sub>) = ω<sub>i</sub> + K r sin(ψ − θ<sub>i</sub>). Pour une loi gaussienne d\'écart-type σ, la synchronisation apparaît au seuil exact K<sub>c</sub> = √(8/π) σ.</p><p>Métronomes (Pantaleone, AJP 2002) : le recul de la planche couple les équations des pendules entretenus et se ramène en approximation lentement variable au modèle de Kuramoto.</p>',
-    cours: 'Pistes TIPE : expérience filmée de 2 à 5 métronomes sur planche/canettes, mesure de K<sub>c</sub> en fonction de σ et des effets de taille finie 1/√N, application aux réseaux électriques.'
+    cours: 'Pistes d\'exploration : expérience filmée de 2 à 5 métronomes sur planche/canettes, mesure de K<sub>c</sub> en fonction de σ et des effets de taille finie 1/√N, application aux réseaux électriques.'
   },
   init(a) {
     let panLast = null;

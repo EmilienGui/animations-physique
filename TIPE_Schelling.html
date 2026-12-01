@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Modèle multi-agents de Schelling (1971) sur grille 2D : émergence d&#x27;une ségrégation macroscopique malgré des préférences individuelles tolérantes, courbe de transition en fonction du seuil et rôle des cases vacantes.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Modèle de Schelling — Ségrégation émergente · TIPE · MPSI</title>
+<title>Modèle de Schelling — Ségrégation émergente</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Modèle de Schelling — Ségrégation émergente · TIPE · MPSI
+// @titre Modèle de Schelling — Ségrégation émergente
 // @sortie ../TIPE_Schelling.html
 // @description Modèle multi-agents de Schelling (1971) sur grille 2D : émergence d'une ségrégation macroscopique malgré des préférences individuelles tolérantes, courbe de transition en fonction du seuil et rôle des cases vacantes.
 'use strict';
@@ -1363,16 +1363,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'RougeGrenat',
   menuCommun: true,
-  chapitre: 'TIPE · Systèmes multi-agents',
+  chapitre: 'Systèmes multi-agents',
   titre: 'Modèle de Schelling : ségrégation émergente',
   sousTitre: 'Comment des préférences individuelles tolérantes produisent une ségrégation macroscopique brutale',
   onglets: ['Dynamique sur grille', 'Transition en fonction du seuil s', 'Cases vides & 3 groupes'],
   temps: true,
   pas: 0.15,
-  fichier: 'TIPE_Schelling',
+  fichier: 'Schelling',
   panneaux: [
     { id: 'scene', titre: 'Grille 56 × 56 (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Ségrégation & courbe de transition', poids: 1.05, ratioTel: 0.8 }
@@ -1415,7 +1416,7 @@ const A = AnimKit.app({
     voit: 'Une grille 56 × 56 occupée par 2 (ou 3) groupes d\'agents et des cases vides. Les points blancs repèrent les agents insatisfaits qui souhaitent déménager.',
     faire: '<ul><li>Onglet 1 : tester « Tolérant mais ségrégué (s = 38 %) » : chaque agent accepterait jusqu\'à 62 % de voisins différents, et pourtant la ségrégation grimpe au-delà de 80 % ! Tester ensuite s = 80 % où le système ne gèle plus (phase fluide instable).</li><li>Onglet 2 : cliquer sur « Balayer le seuil s » pour tracer la transition brutale autour de s ≈ 0.33 et l\'effondrement de satisfaction au-delà de s ≈ 0.75.</li><li>Onglet 3 : comparer 2 % vs 15 % de cases vides (mobilité) ou passer à 3 groupes.</li></ul>',
     modele: '<p>Modèle de Schelling (1971) : chaque agent observe ses 8 voisins (Moore). Si la proportion de voisins semblables est inférieure à s, il déménage vers une case libre. L\'indice de ségrégation S est la proportion moyenne de voisins semblables parmi les voisins occupés (50 % pour un mélange aléatoire de 2 groupes).</p>',
-    cours: 'Pistes TIPE : diagramme de phase (s, vacance) de Gauvin–Vannimenus–Nadal (2009), analogie avec le modèle d\'Ising à aimantation conservée (dynamique de Kawasaki), taille moyenne des amas.'
+    cours: 'Pistes d\'exploration : diagramme de phase (s, vacance) de Gauvin–Vannimenus–Nadal (2009), analogie avec le modèle d\'Ising à aimantation conservée (dynamique de Kawasaki), taille moyenne des amas.'
   },
   init(a) {
     let panLast = null;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Paradoxe de Braess en théorie des jeux routiers (équilibre de Wardrop/Nash vs optimum social, prix de l&#x27;anarchie) et réalisation mécanique exacte à deux ressorts et trois ficelles (Cohen &amp; Horowitz, Nature 1991).">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Paradoxe de Braess — Réseaux routiers et ressorts · TIPE · MPSI</title>
+<title>Paradoxe de Braess — Réseaux routiers et ressorts</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Paradoxe de Braess — Réseaux routiers et ressorts · TIPE · MPSI
+// @titre Paradoxe de Braess — Réseaux routiers et ressorts
 // @sortie ../TIPE_Braess.html
 // @description Paradoxe de Braess en théorie des jeux routiers (équilibre de Wardrop/Nash vs optimum social, prix de l'anarchie) et réalisation mécanique exacte à deux ressorts et trois ficelles (Cohen & Horowitz, Nature 1991).
 'use strict';
@@ -1390,16 +1390,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'VioletImperial',
   menuCommun: true,
-  chapitre: 'TIPE · Optimisation & mécanique',
+  chapitre: 'Optimisation & mécanique',
   titre: 'Paradoxe de Braess : trafic & ressorts',
   sousTitre: 'Équilibre de Nash vs optimum social sur réseau routier et paradoxe mécanique à deux ressorts (Cohen & Horowitz)',
   onglets: ['Réseau routier (Braess)', 'Maquette ressorts (Nature 1991)', 'Prix de l\'anarchie'],
   temps: true,
   pas: 1 / 24,
-  fichier: 'TIPE_Braess',
+  fichier: 'Braess',
   panneaux: [
     { id: 'scene', titre: 'Schéma interactif (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Temps de trajet / altitude de la masse', poids: 1.05, ratioTel: 0.8 }
@@ -1434,7 +1435,7 @@ const A = AnimKit.app({
     voit: 'Dans l\'onglet 1, un réseau routier en losange où chaque conducteur choisit égoïstement la route la plus courte. Dans l\'onglet 2, la maquette mécanique de Cohen & Horowitz (1991) : deux ressorts identiques reliés par une ficelle centrale tendue et doublés de deux ficelles de sécurité détendues.',
     faire: '<ul><li>Onglet 1 : laisser tourner sans raccourci (65 min), puis cocher « Ouvrir le raccourci rapide A → B » : tous les conducteurs basculent sur S → A → B → E et leur temps de trajet passe de 65 à 80 min !</li><li>Onglet 2 : lancer la lecture puis cliquer sur « Couper la ficelle centrale » : les ressorts passent de série (k/2) à parallèle (2k) et la masse REMONTE de plusieurs centimètres !</li><li>Onglet 3 : lire la fenêtre de temps t<sub>pont</sub> où le paradoxe se produit et voir comment un péage ou la fermeture du pont rétablit l\'optimum.</li></ul>',
     modele: '<p>Trafic : sans pont, 50 % sur chaque branche → T = a/2 + T₀ = 65 min. Avec pont (t<sub>pont</sub> = 0), tout le monde utilise S → A → B → E (unique équilibre de Nash) → T = 2a = 80 min. Le prix de l\'anarchie vaut 80/65 ≈ 1.23.</p><p>Ressorts : en série, chaque ressort porte Mg (allongement total 2Mg/k) ; après coupure, les deux ficelles de sécurité mettent les ressorts en parallèle (chacun porte Mg/2, allongement Mg/(2k)).</p>',
-    cours: 'Pistes TIPE : réalisation concrète de la maquette ressorts/ficelles au lycée, analogie électrique (pont de Wheatstone à diodes), calcul du prix de l\'anarchie et péage optimal (Pigou).'
+    cours: 'Pistes d\'exploration : réalisation concrète de la maquette ressorts/ficelles au lycée, analogie électrique (pont de Wheatstone à diodes), calcul du prix de l\'anarchie et péage optimal (Pigou).'
   },
   init(a) {
     let panLast = null;

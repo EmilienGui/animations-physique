@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation granulaire 2D (DEM avec frottement et chaînes de forces) d&#x27;un sablier : débit constant indépendant de la hauteur, blocage par voûtes, loi de Beverloo Q(D) et saturation de pression par effet Janssen.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Écoulement granulaire et loi de Beverloo · TIPE · MPSI</title>
+<title>Écoulement granulaire et loi de Beverloo</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Écoulement granulaire et loi de Beverloo · TIPE · MPSI
+// @titre Écoulement granulaire et loi de Beverloo
 // @sortie ../TIPE_Sablier.html
 // @description Simulation granulaire 2D (DEM avec frottement et chaînes de forces) d'un sablier : débit constant indépendant de la hauteur, blocage par voûtes, loi de Beverloo Q(D) et saturation de pression par effet Janssen.
 'use strict';
@@ -1823,8 +1823,9 @@ function updateReadout(A) {
 
 /* ---------- Assemblage AnimKit ---------- */
 AnimKit.app({
-  code: 'TIPE',
-  chapitre: 'TIPE · Milieux granulaires',
+  code: '',
+  sommaire: 'divers',
+  chapitre: 'Milieux granulaires',
   titre: 'Écoulement granulaire et loi de Beverloo',
   sousTitre: 'Sablier 2D par éléments discrets (DEM), formation de voûtes et saturation de pression (effet Janssen)',
   partie: 'OrangeBrule',
@@ -1832,7 +1833,7 @@ AnimKit.app({
   temps: true,
   pas: 0.04,
   vitesse: 1,
-  fichier: 'TIPE_Sablier',
+  fichier: 'Sablier',
   onglets: ['Sablier 2D (DEM) et voûtes', 'Loi de Beverloo Q(D)', 'Effet Janssen : pression saturante'],
   panneaux: [
     { id: 'scene', type: 'canvas', titre: 'Silo granulaire 2D (molette : zoom · glisser : déplacer)', poids: 1.05, ratioTel: 0.95, zoom: true },

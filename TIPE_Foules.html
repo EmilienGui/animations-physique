@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Modèle de forces sociales (Helbing) : évacuation par une porte, effet « faster is slower », paradoxe du pilier devant la sortie, double issue et formation spontanée de files en flux croisés.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Mouvements de foules — Évacuation et flux · TIPE · MPSI</title>
+<title>Mouvements de foules — Évacuation et flux</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Mouvements de foules — Évacuation et flux · TIPE · MPSI
+// @titre Mouvements de foules — Évacuation et flux
 // @sortie ../TIPE_Foules.html
 // @description Modèle de forces sociales (Helbing) : évacuation par une porte, effet « faster is slower », paradoxe du pilier devant la sortie, double issue et formation spontanée de files en flux croisés.
 'use strict';
@@ -1537,16 +1537,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'RougeGrenat',
   menuCommun: true,
-  chapitre: 'TIPE · Systèmes multi-agents',
+  chapitre: 'Systèmes multi-agents',
   titre: 'Mouvements de foules : évacuation & flux',
   sousTitre: 'Forces sociales (Helbing), effet « faster is slower », paradoxe du pilier et formation de files',
   onglets: ['Évacuation & obstacle', 'Double sortie', 'Flux croisés (couloir)'],
   temps: true,
   pas: 1 / 24,
-  fichier: 'TIPE_Foules',
+  fichier: 'Foules',
   panneaux: [
     { id: 'scene', titre: 'Salle / couloir (molette : zoom · glisser le pilier ou la vue)', type: 'canvas', poids: 1.4, ratioTel: 0.82, zoom: true },
     { id: 'graphe', titre: 'Évacuation, débit & fluidité', poids: 1, ratioTel: 0.8 }
@@ -1588,7 +1589,7 @@ const A = AnimKit.app({
     voit: 'Des piétons modélisés par des disques soumis au modèle de forces sociales de Helbing. La couleur vire du bleu (fluide) au rouge (compression mécanique forte devant la porte).',
     faire: '<ul><li>Onglet 1 : comparer « Évacuation calme » et « Panique » pour observer l\'effet « faster is slower » (les voûtes de friction bloquent la porte quand chacun pousse trop fort). Activer ensuite le pilier et le glisser devant la sortie.</li><li>Onglet 2 : tester deux sorties de largeurs différentes.</li><li>Onglet 3 : observer comment deux flux opposés (bleu vers la droite, ambre vers la gauche) s\'auto-organisent spontanément en files séparées.</li></ul>',
     modele: '<p>Chaque agent i subit une force motrice m(v<sub>0</sub>e<sub>i</sub> − v<sub>i</sub>)/τ, une répulsion sociale exponentielle A·exp((r<sub>ij</sub> − d<sub>ij</sub>)/B), une réaction élastique de contact et un frottement tangentiel proportionnel à la compression et au glissement relatif.</p>',
-    cours: 'Pistes TIPE : temps d\'évacuation T(v₀) mettant en évidence un minimum optimal, position optimale (d, δ) d\'un obstacle devant une sortie, indice de ségrégation en files en fonction de la densité.'
+    cours: 'Pistes d\'exploration : temps d\'évacuation T(v₀) mettant en évidence un minimum optimal, position optimale (d, δ) d\'un obstacle devant une sortie, indice de ségrégation en files en fonction de la densité.'
   },
   init(a) {
     let panLast = null;

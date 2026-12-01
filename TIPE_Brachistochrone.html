@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Course de 4 glissières (droite, cercle, cycloïde exacte et courbe libre optimisable) avec frottement sec de Coulomb et réaction centrifuge, balayage T(μ), propriété tautochrone et analogie de Fermat.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Courbe brachistochrone avec frottements · TIPE · MPSI</title>
+<title>Courbe brachistochrone avec frottements</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Courbe brachistochrone avec frottements · TIPE · MPSI
+// @titre Courbe brachistochrone avec frottements
 // @sortie ../TIPE_Brachistochrone.html
 // @description Course de 4 glissières (droite, cercle, cycloïde exacte et courbe libre optimisable) avec frottement sec de Coulomb et réaction centrifuge, balayage T(μ), propriété tautochrone et analogie de Fermat.
 'use strict';
@@ -1445,16 +1445,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'OrangeBrule',
   menuCommun: true,
-  chapitre: 'TIPE · Mécanique & optimisation',
+  chapitre: 'Mécanique & optimisation',
   titre: 'Courbe brachistochrone avec frottements',
   sousTitre: 'Course droite / cercle / cycloïde / courbe optimisée avec frottement sec μ, tautochrone et analogie de Fermat',
   onglets: ['Course des 4 courbes', 'Effet du frottement μ', 'Tautochrone & Fermat'],
   temps: true,
   pas: 1 / 48,
-  fichier: 'TIPE_Brachistochrone',
+  fichier: 'Brachistochrone',
   panneaux: [
     { id: 'scene', titre: 'Glissières (glisser les points orange pour modifier la courbe · molette : zoom)', type: 'canvas', poids: 1.4, ratioTel: 0.85, zoom: true },
     { id: 'graphe', titre: 'Vitesses, temps de descente & T(μ)', poids: 1, ratioTel: 0.8 }
@@ -1492,7 +1493,7 @@ const A = AnimKit.app({
     voit: 'Quatre billes lâchées sans vitesse initiale du point A(0, 0) vers B(L, H) sur quatre glissières : droite, arc de cercle, cycloïde exacte et courbe libre (dont les 5 points orange sont déplaçables à la souris).',
     faire: '<ul><li>Onglet 1 : lancer à μ = 0 (la cycloïde gagne, même quand elle descend sous le niveau de B puis remonte !), puis déformer la courbe orange ou cliquer sur « Optimiser la courbe » pour la voir converger vers la cycloïde.</li><li>Onglet 2 : monter le frottement sec μ à 0.22 et cliquer « Optimiser la courbe pour μ » : la courbe optimisée bat désormais la cycloïde pure (qui perd trop d\'énergie par réaction centrifuge au fond du creux).</li><li>Onglet 3 : lancer les 5 billes de 5 hauteurs différentes sur la cycloïde : elles arrivent exactement en même temps en bas (isochronisme de Huygens, T = π√(R/g)).</li></ul>',
     modele: '<p>Avec frottement de Coulomb et courbure κ = −dθ/ds, l\'accélération tangentielle vaut dv/dt = g sin θ − μ max(0, g cos θ + κ v²). À μ = 0, le principe de Fermat dans un milieu d\'indice n(y) = 1/√(2gy) donne sin α / √y = cte, équation exacte de la cycloïde.</p>',
-    cours: 'Pistes TIPE : impression 3D / découpe de 3 rails au lycée et chronométrage vidéo, dérivation par Euler–Lagrange ou Fermat, comparaison numérique de la courbe optimale avec frottement sec (Ashby et al., AJP 1975).'
+    cours: 'Pistes d\'exploration : impression 3D / découpe de 3 rails au lycée et chronométrage vidéo, dérivation par Euler–Lagrange ou Fermat, comparaison numérique de la courbe optimale avec frottement sec (Ashby et al., AJP 1975).'
   },
   init(a) {
     let panLast = null;

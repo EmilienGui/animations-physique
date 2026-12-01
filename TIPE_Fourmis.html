@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation multi-agents en espace continu 2D : deux champs de phéromones (nid/nourriture), capteurs antennaires, obstacles dessinables, sélection du plus court chemin et évitement de congestion.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Colonie de fourmis — Phéromones en 2D · TIPE · MPSI</title>
+<title>Colonie de fourmis — Phéromones en 2D</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Colonie de fourmis — Phéromones en 2D · TIPE · MPSI
+// @titre Colonie de fourmis — Phéromones en 2D
 // @sortie ../TIPE_Fourmis.html
 // @description Simulation multi-agents en espace continu 2D : deux champs de phéromones (nid/nourriture), capteurs antennaires, obstacles dessinables, sélection du plus court chemin et évitement de congestion.
 'use strict';
@@ -1629,16 +1629,17 @@ function applyTool(a, px, py) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'VertEmeraude',
   menuCommun: true,
-  chapitre: 'TIPE · Systèmes multi-agents',
+  chapitre: 'Systèmes multi-agents',
   titre: 'Colonie de fourmis : phéromones en 2D',
   sousTitre: 'Espace continu, double champ de phéromones, capteurs antennaires et gestion de la congestion',
   onglets: ['Exploration & pistes', 'Double chemin 2D', 'Trafic & congestion'],
   temps: true,
   pas: 1 / 24,
-  fichier: 'TIPE_Fourmis',
+  fichier: 'Fourmis',
   panneaux: [
     { id: 'scene', titre: 'Arène 2D (molette : zoom · Maj+glisser ou Vue : déplacer)', type: 'canvas', poids: 1.4, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Mesures collectives', poids: 1, ratioTel: 0.8 }
@@ -1695,7 +1696,7 @@ const A = AnimKit.app({
     voit: 'Une colonie de fourmis en espace continu 2D. Les exploratrices (claires) déposent une phéromone « nid » (cyan) ; celles qui rapportent de la nourriture (ambre) déposent une phéromone « nourriture » (vert).',
     faire: '<ul><li>Onglet 1 : utiliser l\'outil souris pour dessiner des obstacles au milieu d\'une piste ou poser une nouvelle source de nourriture.</li><li>Onglet 2 : laisser la colonie trouver le chemin court, puis cliquer sur « Bloquer / rouvrir le haut » et tester l\'effet du taux d\'évaporation ρ sur le délai de réadaptation.</li><li>Onglet 3 : activer/désactiver « Évitement de congestion » dans un couloir étroit pour comparer embouteillages et auto-organisation en files (approche Pezzza\'s Work).</li></ul>',
     modele: '<p>Chaque fourmi échantillonne le champ de phéromone pertinent devant elle sur trois capteurs (−θ, 0, +θ) et dépose une intensité qui décroît exponentiellement avec le temps écoulé depuis le nid ou la source : exp(−t/τ<sub>d</sub>). Cette décroissance crée un gradient directionnel et favorise spontanément les trajets courts sans aucune géométrie de graphe.</p><p>Sur la grille 160 × 160, chaque champ suit une évaporation exponentielle exp(−ρΔt) et une diffusion isotrope.</p>',
-    cours: 'Pistes TIPE : temps de découverte et débit en fonction de ρ et du bruit, délai de réorientation après blocage d\'un obstacle, comparaison sans/avec règle d\'évitement local dans un goulot d\'étranglement.'
+    cours: 'Pistes d\'exploration : temps de découverte et débit en fonction de ρ et du bruit, délai de réorientation après blocage d\'un obstacle, comparaison sans/avec règle d\'évitement local dans un goulot d\'étranglement.'
   },
   init(a) {
     ensureFieldCanvas();

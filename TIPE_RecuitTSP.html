@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Analogie thermodynamique pour l&#x27;optimisation combinatoire : mouvements 2-opt, acceptation de Boltzmann exp(-ΔL/T), comparaison trempe brutale (T=0) vs recuit progressif et effet de la loi de refroidissement.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Recuit simulé — Voyageur de commerce (TSP) · TIPE · MPSI</title>
+<title>Recuit simulé — Voyageur de commerce (TSP)</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Recuit simulé — Voyageur de commerce (TSP) · TIPE · MPSI
+// @titre Recuit simulé — Voyageur de commerce (TSP)
 // @sortie ../TIPE_RecuitTSP.html
 // @description Analogie thermodynamique pour l'optimisation combinatoire : mouvements 2-opt, acceptation de Boltzmann exp(-ΔL/T), comparaison trempe brutale (T=0) vs recuit progressif et effet de la loi de refroidissement.
 'use strict';
@@ -1371,16 +1371,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'BleuMarine',
   menuCommun: true,
-  chapitre: 'TIPE · Physique statistique & optimisation',
+  chapitre: 'Physique statistique & optimisation',
   titre: 'Recuit simulé : voyageur de commerce',
   sousTitre: 'Mouvements 2-opt, acceptation de Boltzmann exp(−ΔL/T), trempe vs recuit lent et lois de refroidissement',
   onglets: ['Recuit simulé (2-opt)', 'Trempe (T = 0) vs recuit', 'Lois de refroidissement'],
   temps: true,
   pas: 0.08,
-  fichier: 'TIPE_RecuitTSP',
+  fichier: 'RecuitTSP',
   panneaux: [
     { id: 'scene', titre: 'Carte des villes (glisser une ville ou la vue · molette : zoom)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Longueur du trajet & température', poids: 1.05, ratioTel: 0.8 }
@@ -1425,7 +1426,7 @@ const A = AnimKit.app({
     voit: 'Un ensemble de N villes (chacune déplaçable à la souris) reliées par une tournée fermée. Le recuit simulé propose des inversions de segments (2-opt) acceptées avec la probabilité de Boltzmann min(1, exp(−ΔL/T)).',
     faire: '<ul><li>Onglet 1 : tester « Cercle » (où l\'optimum exact est le périmètre) ou « 5 grappes » et observer comment les échanges dégradants acceptés à haute température démêlent les croisements avant que le trajet ne gèle.</li><li>Onglet 2 : lancer la course simultanée entre la trempe brutale (T = 0, en rouge) et le recuit progressif (en bleu) sur exactement les mêmes villes.</li><li>Onglet 3 : cliquer sur « Comparer 5 lois » pour quantifier l\'effet de la vitesse de refroidissement α à budget d\'itérations égal.</li></ul>',
     modele: '<p>Un mouvement 2-opt coupe deux arêtes (a, b) et (c, d) et les remplace par (a, c) et (b, d), ce qui revient à inverser le sous-chemin entre b et c. La variation de longueur vaut ΔL = d(a,c) + d(b,d) − d(a,b) − d(c,d) (calcul en O(1)).</p><p>À haute température T, exp(−ΔL/T) ≈ 1 permet de sortir des vallées locales ; quand T → 0, l\'algorithme converge vers un minimum profond.</p>',
-    cours: 'Pistes TIPE : comparaison quantitative recuit simulé vs 2-opt glouton vs plus proche voisin à budget d\'évaluations fixé, choix de T₀ selon la dispersion initiale des ΔL, analogie avec la physique statistique.'
+    cours: 'Pistes d\'exploration : comparaison quantitative recuit simulé vs 2-opt glouton vs plus proche voisin à budget d\'évaluations fixé, choix de T₀ selon la dispersion initiale des ΔL, analogie avec la physique statistique.'
   },
   init(a) {
     let panLast = null;

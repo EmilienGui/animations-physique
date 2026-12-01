@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Automate cellulaire de feu de forêt : seuil critique de percolation en 2D (p_c ≈ 0.593), propagation anisotrope avec vent, tracé interactif de pare-feux et modèle auto-organisé de Drossel–Schwabl.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Feux de forêt — Percolation, vent et pare-feux · TIPE · MPSI</title>
+<title>Feux de forêt — Percolation, vent et pare-feux</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Feux de forêt — Percolation, vent et pare-feux · TIPE · MPSI
+// @titre Feux de forêt — Percolation, vent et pare-feux
 // @sortie ../TIPE_FeuxForet.html
 // @description Automate cellulaire de feu de forêt : seuil critique de percolation en 2D (p_c ≈ 0.593), propagation anisotrope avec vent, tracé interactif de pare-feux et modèle auto-organisé de Drossel–Schwabl.
 'use strict';
@@ -1403,16 +1403,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'OrangeBrule',
   menuCommun: true,
-  chapitre: 'TIPE · Automates cellulaires',
+  chapitre: 'Automates cellulaires',
   titre: 'Feux de forêt : percolation & pare-feux',
   sousTitre: 'Seuil critique de percolation p<sub>c</sub> ≈ 0.593, vent anisotrope, pare-feux interactifs et modèle Drossel–Schwabl',
   onglets: ['Propagation & pare-feux', 'Seuil de percolation', 'Auto-organisation (Drossel–Schwabl)'],
   temps: true,
   pas: 0.15,
-  fichier: 'TIPE_FeuxForet',
+  fichier: 'FeuxForet',
   panneaux: [
     { id: 'scene', titre: 'Forêt 120 × 120 (molette : zoom · Maj+glisser ou Vue : déplacer)', type: 'canvas', poids: 1.4, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Surface brûlée & transition de percolation', poids: 1, ratioTel: 0.8 }
@@ -1465,7 +1466,7 @@ const A = AnimKit.app({
     voit: 'Une forêt sur grille 120 × 120 (vert = arbre sain, rouge/orange = en feu, gris sombre = cendres, ocre = coupe pare-feu). La mise à jour est strictement synchrone d\'un pas sur l\'autre.',
     faire: '<ul><li>Onglet 1 : tester l\'outil « Pare-feu » pour couper la route au feu en direct, ou ajouter un vent fort d\'ouest sur un départ au centre.</li><li>Onglet 2 : cliquer sur « Balayer la percolation P(p) » pour observer la transition brutale autour du seuil critique p<sub>c</sub> ≈ 0.593 (4 voisins).</li><li>Onglet 3 : laisser tourner le modèle de Drossel–Schwabl (repousse lente + foudre rare) qui s\'auto-organise au voisinage du seuil critique.</li></ul>',
     modele: '<p>En percolation de site sur réseau carré (4 voisins, transmission certaine), un amas infini d\'arbres apparaît au seuil critique p<sub>c</sub> ≈ 0.5927. En dessous, un incendie s\'éteint localement ; au-dessus, il traverse la forêt.</p><p>Avec vent de direction θ<sub>v</sub> et force w, la probabilité de transmission vers un voisin dans la direction u est p<sub>u</sub> = min(1, p<sub>0</sub> exp(1.15 w · u·e<sub>v</sub>)).</p>',
-    cours: 'Pistes TIPE : estimation numérique de p<sub>c</sub> par taille finie, optimisation de la largeur et du placement d\'un pare-feu (thème 2027), loi de puissance des tailles de feux dans Drossel–Schwabl.'
+    cours: 'Pistes d\'exploration : estimation numérique de p<sub>c</sub> par taille finie, optimisation de la largeur et du placement d\'un pare-feu (thème 2027), loi de puissance des tailles de feux dans Drossel–Schwabl.'
   },
   init(a) {
     ensureOffCanvas();

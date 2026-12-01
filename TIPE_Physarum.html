@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Modèle adaptatif de Tero et al. (Science 2010) pour Physarum polycephalum : lois de Kirchhoff sur réseau de tubes, résolution de labyrinthe (Nakagaki 2000), cicatrisation après panne et compromis sobriété / résilience.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Blob Physarum — Réseaux de transport auto-optimisés · TIPE · MPSI</title>
+<title>Blob Physarum — Réseaux de transport auto-optimisés</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Blob Physarum — Réseaux de transport auto-optimisés · TIPE · MPSI
+// @titre Blob Physarum — Réseaux de transport auto-optimisés
 // @sortie ../TIPE_Physarum.html
 // @description Modèle adaptatif de Tero et al. (Science 2010) pour Physarum polycephalum : lois de Kirchhoff sur réseau de tubes, résolution de labyrinthe (Nakagaki 2000), cicatrisation après panne et compromis sobriété / résilience.
 'use strict';
@@ -1536,16 +1536,17 @@ function resetNetwork(a) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'OrangeBrule',
   menuCommun: true,
-  chapitre: 'TIPE · Optimisation & bio-inspiration',
+  chapitre: 'Optimisation & bio-inspiration',
   titre: 'Blob Physarum : réseaux auto-optimisés',
   sousTitre: 'Modèle de Tero (Science 2010), lois de Kirchhoff, résolution de labyrinthe et compromis sobriété / résilience',
   onglets: ['Réseau de transport', 'Labyrinthe (Nakagaki)', 'Sobriété vs résilience (γ)'],
   temps: true,
   pas: 0.15,
-  fichier: 'TIPE_Physarum',
+  fichier: 'Physarum',
   panneaux: [
     { id: 'scene', titre: 'Réseau du blob (cliquer une arête : couper/réparer · molette : zoom)', type: 'canvas', poids: 1.4, ratioTel: 0.86, zoom: true },
     { id: 'graphe', titre: 'Coût, efficacité & résilience', poids: 1, ratioTel: 0.8 }
@@ -1584,7 +1585,7 @@ const A = AnimKit.app({
     voit: 'Un réseau de tubes protoplasmiques reliant des flocons d\'avoine (disques clairs). L\'épaisseur dorée de chaque tube est proportionnelle à sa conductance D<sub>e</sub> ; les tubes qui ne transportent pas assez de flux s\'atrophient.',
     faire: '<ul><li>Onglet 1 : lancer « Type Tokyo », observer le maillage initial s\'élaguer en un réseau quasi-optimal, puis cliquer sur « Couper le plus gros axe » (ou directement sur un tube) pour voir le blob recréer un contournement.</li><li>Onglet 2 : observer l\'élimination automatique des culs-de-sac puis de la branche longue dans le labyrinthe de Nakagaki (2000).</li><li>Onglet 3 : cliquer sur « Balayer γ (front de Pareto) » pour visualiser le compromis entre sobriété (coût L/L<sub>MST</sub> minimal pour γ élevé) et tolérance aux pannes (boucles conservées pour γ ≈ 1.0–1.3).</li></ul>',
     modele: '<p>Modèle de Tero et al. (Science 2010) : à chaque pas, les pressions nodales vérifient la loi des nœuds ∑ (D<sub>ij</sub>/L<sub>ij</sub>)(p<sub>i</sub> − p<sub>j</sub>) = I<sub>i</sub>, et la conductance évolue selon dD<sub>e</sub>/dt = |Q<sub>e</sub>|<sup>γ</sup>/(1 + |Q<sub>e</sub>|<sup>γ</sup>) − μD<sub>e</sub>.</p>',
-    cours: 'Pistes TIPE : comparaison au MST (arbre couvrant minimal) et aux réseaux réels, impact de γ sur le compromis coût / efficacité / résilience (thème 2027), expérience réelle sur culture de Physarum sur gélose.'
+    cours: 'Pistes d\'exploration : comparaison au MST (arbre couvrant minimal) et aux réseaux réels, impact de γ sur le compromis coût / efficacité / résilience (thème 2027), expérience réelle sur culture de Physarum sur gélose.'
   },
   init(a) {
     let panLast = null, moved = false;

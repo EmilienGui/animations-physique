@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Polygones simples déformables, cônes de visibilité exacts, triangulation par découpe d&#x27;oreilles, 3-coloration de Fisk (borne ⌊n/3⌋ de Chvátal) et comparaison au minimum exact.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Problème de la galerie d&#x27;art — Visibilité et preuve de Fisk · TIPE · MPSI</title>
+<title>Problème de la galerie d&#x27;art — Visibilité et preuve de Fisk</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Problème de la galerie d'art — Visibilité et preuve de Fisk · TIPE · MPSI
+// @titre Problème de la galerie d'art — Visibilité et preuve de Fisk
 // @sortie ../TIPE_GalerieArt.html
 // @description Polygones simples déformables, cônes de visibilité exacts, triangulation par découpe d'oreilles, 3-coloration de Fisk (borne ⌊n/3⌋ de Chvátal) et comparaison au minimum exact.
 'use strict';
@@ -1496,15 +1496,16 @@ function getActiveGuards(a, analysis) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'Anthracite',
   menuCommun: true,
-  chapitre: 'TIPE · Géométrie & graphes',
+  chapitre: 'Géométrie & graphes',
   titre: 'Problème de la galerie d\'art',
   sousTitre: 'Visibilité exacte, triangulation, 3-coloration de Fisk (borne ⌊n/3⌋) et minimum exact',
   onglets: ['Visibilité & gardiens', 'Preuve de Fisk (3 couleurs)', 'Peignes & comparaison'],
   temps: false,
-  fichier: 'TIPE_GalerieArt',
+  fichier: 'GalerieArt',
   panneaux: [
     { id: 'scene', titre: 'Plan de la galerie (cliquer un sommet : gardien · glisser un sommet : déformer)', type: 'canvas', poids: 1.45, ratioTel: 0.85, zoom: true },
     { id: 'graphe', titre: 'Couverture & bornes théoriques', poids: 0.95, ratioTel: 0.8 }
@@ -1540,7 +1541,7 @@ const A = AnimKit.app({
     voit: 'Le plan d\'une galerie polygonale simple à n sommets. Les zones éclairées représentent l\'union exacte des polygones de visibilité des gardiens placés aux sommets.',
     faire: '<ul><li>Onglet 1 : cliquer sur un sommet pour poser ou retirer un gardien et tenter de couvrir 100 % de la galerie ; glisser n\'importe quel sommet pour déformer la salle en direct.</li><li>Onglet 2 : observer la preuve de Fisk (1978) : la triangulation découpe la galerie en n − 2 triangles, la 3-coloration garantit que chaque triangle possède les 3 couleurs, donc la classe la moins nombreuse (≤ ⌊n/3⌋) surveille toute la salle !</li><li>Onglet 3 : tester les polygones en peigne (3, 4 ou 5 dents) où la borne ⌊n/3⌋ est exactement atteinte, puis comparer au musée ou à l\'étoile où le minimum exact est bien inférieur.</li></ul>',
     modele: '<p>Théorème de Chvátal (1975) / preuve de Fisk (1978) : tout polygone simple à n sommets peut être surveillé par au plus ⌊n/3⌋ gardiens placés aux sommets, et cette borne est atteinte par les polygones en peigne à k dents (n = 3k).</p>',
-    cours: 'Pistes TIPE : implémentation de la découpe d\'oreilles et de la 3-coloration sur l\'arbre dual, comparaison de l\'écart entre Fisk et l\'optimum exact sur diverses familles de polygones.'
+    cours: 'Pistes d\'exploration : implémentation de la découpe d\'oreilles et de la 3-coloration sur l\'arbre dual, comparaison de l\'écart entre Fisk et l\'optimum exact sur diverses familles de polygones.'
   },
   init(a) {
     let panLast = null;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Automate cellulaire de Nagel–Schreckenberg : embouteillages fantômes se propageant à contre-sens, diagramme espace-temps, diagramme fondamental débit–densité Q(ρ) et voie d&#x27;insertion.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Trafic routier — Bouchons fantômes et diagramme fondamental · TIPE · MPSI</title>
+<title>Trafic routier — Bouchons fantômes et diagramme fondamental</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Trafic routier — Bouchons fantômes et diagramme fondamental · TIPE · MPSI
+// @titre Trafic routier — Bouchons fantômes et diagramme fondamental
 // @sortie ../TIPE_Trafic.html
 // @description Automate cellulaire de Nagel–Schreckenberg : embouteillages fantômes se propageant à contre-sens, diagramme espace-temps, diagramme fondamental débit–densité Q(ρ) et voie d'insertion.
 'use strict';
@@ -1459,16 +1459,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'TurquoiseLagon',
   menuCommun: true,
-  chapitre: 'TIPE · Systèmes multi-agents',
+  chapitre: 'Systèmes multi-agents',
   titre: 'Trafic routier : bouchons fantômes',
   sousTitre: 'Automate cellulaire de Nagel–Schreckenberg, ondes de bouchon, diagramme fondamental Q(ρ) et insertion',
   onglets: ['Bouchons fantômes', 'Diagramme fondamental Q(ρ)', 'Voie d\'insertion'],
   temps: true,
   pas: 0.2,
-  fichier: 'TIPE_Trafic',
+  fichier: 'Trafic',
   panneaux: [
     { id: 'scene', titre: 'Route et diagramme espace-temps (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.4, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Débit, vitesse & diagramme fondamental', poids: 1, ratioTel: 0.8 }
@@ -1520,7 +1521,7 @@ const A = AnimKit.app({
     voit: 'Un anneau routier de 120 cases régi par les 4 règles de Nagel–Schreckenberg. Les véhicules sont colorés selon leur vitesse (vert = fluide, ambre = ralenti, rouge = arrêté). En bas de l\'onglet 1, le diagramme espace-temps (x, t) révèle les ondes de bouchon remontant à contre-sens.',
     faire: '<ul><li>Onglet 1 : lancer « Bouchon fantôme » ou cliquer sur « Coup de frein » pour voir un embouteillage naître sans obstacle et reculer le long du périphérique.</li><li>Onglet 2 : cliquer sur « Balayer Q(ρ) » pour tracer le diagramme fondamental et observer la chute de capacité par rapport au cas déterministe min(v<sub>max</sub>ρ, 1 − ρ).</li><li>Onglet 3 : comparer l\'insertion opportuniste et la fermeture éclair alternée sur le débit total et la file en bretelle.</li></ul>',
     modele: '<p>À chaque pas discret (mise à jour parallèle) : (1) v ← min(v + 1, v<sub>max</sub>) ; (2) v ← min(v, d<sub>libre</sub>) ; (3) avec probabilité p, v ← max(v − 1, 0) ; (4) x ← x + v mod L.</p><p>Sans freinage aléatoire (p = 0), le débit stationnaire vaut exactement Q(ρ) = min(v<sub>max</sub>·ρ, 1 − ρ), avec un maximum Q<sub>max</sub> = v<sub>max</sub>/(v<sub>max</sub> + 1) atteint en ρ<sub>c</sub> = 1/(v<sub>max</sub> + 1).</p>',
-    cours: 'Pistes TIPE : vitesse de propagation de l\'onde de choc (relation de Rankine–Hugoniot ΔQ/Δρ), influence de p sur la capacité maximale, optimisation d\'une voie d\'insertion.'
+    cours: 'Pistes d\'exploration : vitesse de propagation de l\'onde de choc (relation de Rankine–Hugoniot ΔQ/Δρ), influence de p sur la capacité maximale, optimisation d\'une voie d\'insertion.'
   },
   init(a) {
     let panLast = null;

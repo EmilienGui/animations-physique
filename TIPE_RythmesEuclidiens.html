@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Algorithme d&#x27;Euclide / Bjorklund pour générer des rythmes traditionnels sur un cercle, écoute en direct (Web Audio), comparaison de régularité et polyrythmie p contre q (PGCD / PPCM).">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Polyrythmie et rythmes euclidiens · TIPE · MPSI</title>
+<title>Polyrythmie et rythmes euclidiens</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Polyrythmie et rythmes euclidiens · TIPE · MPSI
+// @titre Polyrythmie et rythmes euclidiens
 // @sortie ../TIPE_RythmesEuclidiens.html
 // @description Algorithme d'Euclide / Bjorklund pour générer des rythmes traditionnels sur un cercle, écoute en direct (Web Audio), comparaison de régularité et polyrythmie p contre q (PGCD / PPCM).
 'use strict';
@@ -1329,16 +1329,17 @@ function advance(a, dt) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'TurquoiseLagon',
   menuCommun: true,
-  chapitre: 'TIPE · Arithmétique & acoustique',
+  chapitre: 'Arithmétique & acoustique',
   titre: 'Polyrythmie & rythmes euclidiens',
   sousTitre: 'Algorithme d\'Euclide / Bjorklund, polygones rythmiques, régularité maximale et coïncidences (PGCD)',
   onglets: ['Rythme euclidien E(k, n)', 'Polyrythmie (p contre q)', 'Algorithme d\'Euclide'],
   temps: true,
   pas: 0.08,
-  fichier: 'TIPE_RythmesEuclidiens',
+  fichier: 'RythmesEuclidiens',
   panneaux: [
     { id: 'scene', titre: 'Cercle rythmique (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.3, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Régularité, grille et divisions d\'Euclide', poids: 1.1, ratioTel: 0.85 }
@@ -1378,7 +1379,7 @@ const A = AnimKit.app({
     voit: 'Un cercle divisé en n temps réguliers. Les attaques forment un polygone inscrit ; l\'aiguille parcourt le cycle au tempo choisi et déclenche les percussions synthétisées.',
     faire: '<ul><li>Onglet 1 : tester les rythmes traditionnels (Tresillo, Bossa-nova, Bembé, Aksak 5/13) et observer sur le graphe de droite que le rythme euclidien maximise la somme des cordes (régularité maximale de Demaine 2009) face à 160 répartitions aléatoires.</li><li>Onglet 2 : superposer p et q pulsations sur une mesure de ppcm(p, q) cases ; décaler la phase pour voir les coïncidences disparaître ou se déplacer.</li><li>Onglet 3 : lire le déroulé de l\'algorithme de Bjorklund (division euclidienne) et la plus petite période n / pgcd(k, n).</li></ul>',
     modele: '<p>Un rythme euclidien E(k, n) place une attaque à chaque pas i où ⌊(i+1)k/n⌋ > ⌊ik/n⌋. Les écarts successifs entre attaques ne prennent qu\'au plus deux valeurs consécutives : ⌊n/k⌋ et ⌈n/k⌉.</p><p>En polyrythmie p contre q (sans décalage), deux pulsations régulières coïncident exactement pgcd(p, q) fois par mesure de longueur ppcm(p, q).</p>',
-    cours: 'Pistes TIPE : démonstration par division euclidienne de la propriété des deux écarts, preuve que la plus petite période vaut n / pgcd(k, n), critère de régularité maximale (somme des distances circulaires).'
+    cours: 'Pistes d\'exploration : démonstration par division euclidienne de la propriété des deux écarts, preuve que la plus petite période vaut n / pgcd(k, n), critère de régularité maximale (somme des distances circulaires).'
   },
   init(a) {
     let panLast = null;

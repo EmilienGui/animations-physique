@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation multi-agents (Reynolds, Vicsek) : émergence de l&#x27;ordre collectif, voisinage métrique ou topologique, attaque de prédateur et transition ordre/désordre.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Comportement collectif — Boids et étourneaux · TIPE · MPSI</title>
+<title>Comportement collectif — Boids et étourneaux</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,7 +676,7 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
     const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
@@ -1099,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1128,7 +1128,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Comportement collectif — Boids et étourneaux · TIPE · MPSI
+// @titre Comportement collectif — Boids et étourneaux
 // @sortie ../TIPE_Boids.html
 // @description Simulation multi-agents (Reynolds, Vicsek) : émergence de l'ordre collectif, voisinage métrique ou topologique, attaque de prédateur et transition ordre/désordre.
 'use strict';
@@ -1621,16 +1621,17 @@ function perturbOne(a) {
 }
 
 const A = AnimKit.app({
-  code: 'TIPE',
+  code: '',
+  sommaire: 'divers',
   partie: 'BleuMarine',
   menuCommun: true,
-  chapitre: 'TIPE · Systèmes multi-agents',
+  chapitre: 'Systèmes multi-agents',
   titre: 'Comportement collectif : Boids & étourneaux',
   sousTitre: 'Émergence d\'un ordre collectif, voisinage métrique ou topologique et transition de Vicsek',
   onglets: ['Émergence & règles', 'Métrique vs topologique', 'Transition ordre / désordre'],
   temps: true,
   pas: 1 / 24,
-  fichier: 'TIPE_Boids',
+  fichier: 'Boids',
   panneaux: [
     { id: 'scene', titre: 'Nuée d\'agents (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.4, ratioTel: 0.9, zoom: true },
     { id: 'graphe', titre: 'Observables collectifs', poids: 1, ratioTel: 0.8 }
@@ -1700,7 +1701,7 @@ const A = AnimKit.app({
     voit: 'À gauche, une nuée d\'agents auto-propulsés à vitesse constante. L\'agent n°1 (en surbrillance) montre son rayon d\'interaction ou ses k voisins les plus proches. À droite, les observables collectifs mesurés en direct.',
     faire: '<ul><li>Onglet 1 : couper un à un l\'alignement, la cohésion ou la séparation pour identifier le rôle de chaque règle.</li><li>Onglet 2 : comparer un voisinage métrique et un voisinage topologique (k = 7, étourneaux de Ballerini) lors d\'une attaque de prédateur. Glisser le prédateur rouge à la souris.</li><li>Onglet 3 : faire varier le bruit η ou cliquer sur « Balayer Φ(η) » pour tracer la transition de phase ordre / désordre de Vicsek.</li></ul>',
     modele: '<p>Polarisation (paramètre d\'ordre) : Φ = (1/N) ‖∑ u<sub>i</sub>‖ ∈ [0, 1], où u<sub>i</sub> = v<sub>i</sub>/v<sub>0</sub>. Pour N directions indépendantes et uniformes, ⟨Φ²⟩ = 1/N, soit une ligne de base ≈ 1/√N.</p><p>Moment cinétique réduit (indice de vortex) : M<sub>rot</sub> = (1/N) |∑ (e<sub>r,i</sub> × u<sub>i</sub>)·e<sub>z</sub>| ∈ [0, 1], proche de 1 dans un mouvement tournant cohérent.</p><p>Modèle de Vicsek (1995) : chaque agent aligne son cap sur la direction moyenne de ses voisins dans un disque de rayon R, perturbée par un bruit uniforme dans [−η/2, +η/2].</p>',
-    cours: 'Piste TIPE : comparaison quantitative métrique vs topologique (nombre de groupes créés sous attaque, taux de captures), effet de taille finie 1/√N, temps de propagation d\'une perturbation locale.'
+    cours: 'Piste d\'exploration : comparaison quantitative métrique vs topologique (nombre de groupes créés sous attaque, taux de captures), effet de taille finie 1/√N, temps de propagation d\'une perturbation locale.'
   },
   init(a) {
     let panLast = null;
