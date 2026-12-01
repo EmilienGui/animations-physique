@@ -236,9 +236,10 @@ sub,sup{line-height:0}
 .ak-grp h4{margin:0 0 .58em;font-size:.76em;font-weight:680;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);display:flex;align-items:center;gap:.4em;padding:0;border:0}
 .ak-grp h4 span{display:none}
 
-/* presets en pilules Liquid Glass */
-.ak-presets{display:flex;flex-wrap:wrap;gap:.35em;margin-bottom:.2em}
-.ak-preset{border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;font-size:.86em;font-weight:530;padding:.24em .78em;cursor:pointer;line-height:1.3;box-shadow:var(--btn-shadow);transition:background .14s,border-color .14s,color .14s,transform .08s}
+/* presets en grille 2 colonnes Liquid Glass */
+.ak-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em;margin-bottom:.2em}
+.ak-preset{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:9px;font-size:.84em;font-weight:530;padding:.34em .52em;cursor:pointer;line-height:1.25;box-shadow:var(--btn-shadow);transition:background .14s,border-color .14s,color .14s,transform .08s}
+.ak-preset.is-full{grid-column:1/-1}
 .ak-preset:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
 .ak-preset:active{transform:scale(.98)}
 .ak-preset.is-active,.ak-preset[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
@@ -852,7 +853,9 @@ function app(cfg){
   function refreshSettings(){
     const st=side.scrollTop; let num=0;
     for(const g of groups){const v=vis(g.gc);setH(g.el,!v);if(v){num++;const t=String(num).padStart(2,'0');if(g.h.firstChild.textContent!==t)g.h.firstChild.textContent=t}
-      for(const ps of g.gc.presets||[])setH(ps._btn,!vis(ps));
+      const visPs=[];
+      for(const ps of g.gc.presets||[]){const pv=vis(ps);setH(ps._btn,!pv);ps._btn.classList.remove('is-full');if(pv)visPs.push(ps._btn)}
+      if(visPs.length%2===1)visPs[visPs.length-1].classList.add('is-full');
       for(const it of g.gc.items||[])if(it._box){setH(it._box,!vis(it));if(it.type==='note'&&typeof it.html==='function')setHTML(it._box.firstChild,it.html(A))}}
     for(const id in items){const I=items[id];if(I._last!==A.p[id]){I.show(A.p[id]);I._last=A.p[id]}}
     for(const P of Object.values(A.panels))setH(P.el,!vis(P.cfg));

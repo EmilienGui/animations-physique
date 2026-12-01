@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Animations de Physique · Divers</title>
+<meta name="description" content="Animations interactives de physique-chimie pour le cours de Divers.">
+<script>(function(){try{var t=localStorage.getItem('cpge-anim-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<style>
+:root{
+  --paper:#f1f3f7;--card:#ffffff;--card-bg:rgba(255,255,255,.94);--elev:#edf0f5;
+  --ink:#0f1318;--ink2:#4b5563;
+  --rule:rgba(15,23,42,.10);--rule-strong:rgba(15,23,42,.20);
+  --shadow-card:0 1px 3px rgba(15,23,42,.06),0 0 0 1px rgba(15,23,42,.05);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.85);
+  --glass-blur:none;
+  --bg-glow:none;
+  --accent-rgb:62 139 137;
+  --accent:rgb(var(--accent-rgb));
+  --accent-ink:#ffffff;
+  --btn-bg:linear-gradient(180deg,#ffffff 0%,#f5f7fa 100%);
+  --btn-bg-hover:linear-gradient(180deg,#ffffff 0%,#ebeff5 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.07);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in srgb,var(--accent) 86%,#fff) 0%,var(--accent) 100%);
+  --btn-active-border:color-mix(in srgb,var(--accent) 85%,#000);
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 6px color-mix(in srgb,var(--accent) 28%,transparent);
+  --dom:72 65 77;--dom-ink:#ffffff;
+  --font:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --paper:#090b10;--card:#141822;--card-bg:rgba(21,25,35,.74);--elev:rgba(255,255,255,.075);
+  --ink:#f3f5f9;--ink2:#9aa5b8;
+  --rule:rgba(255,255,255,.10);--rule-strong:rgba(255,255,255,.22);
+  --shadow-card:inset 0 1px 0 rgba(255,255,255,.10),0 10px 28px rgba(0,0,0,.36);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.16);
+  --glass-blur:blur(20px) saturate(145%);
+  --bg-glow:
+    radial-gradient(58% 45% at 12% 4%,rgba(62,139,137,.22),transparent 70%),
+    radial-gradient(50% 42% at 88% 10%,rgba(103,44,139,.16),transparent 70%),
+    radial-gradient(55% 45% at 50% 100%,rgba(37,75,112,.14),transparent 72%);
+  --accent:color-mix(in oklch,rgb(var(--accent-rgb)) 76%,#fff);
+  --accent-ink:#090b10;
+  --btn-bg:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.045) 100%);
+  --btn-bg-hover:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.075) 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.26);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in oklch,rgb(var(--accent-rgb)) 62%,rgba(255,255,255,.35)) 0%,color-mix(in oklch,rgb(var(--accent-rgb)) 82%,rgba(10,12,20,.35)) 100%);
+  --btn-active-border:color-mix(in oklch,rgb(var(--accent-rgb)) 45%,rgba(255,255,255,.5));
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.2),0 3px 12px color-mix(in srgb,rgb(var(--accent-rgb)) 40%,transparent);
+  --dom-ink:#090b10;
+  color-scheme:dark;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+.rubrique,.carte,.pilule,.dom-sel,.chap-sep{
+  --dom-c:rgb(var(--dom));
+  --dom-btn:color-mix(in srgb,var(--dom-c) 88%,#000);
+  --dom-soft:color-mix(in srgb,var(--dom-c) 11%,var(--card));
+}
+:root[data-theme="dark"] .rubrique,
+:root[data-theme="dark"] .carte,
+:root[data-theme="dark"] .pilule,
+:root[data-theme="dark"] .dom-sel,
+:root[data-theme="dark"] .chap-sep{
+  --dom-btn:color-mix(in oklch,var(--dom-c) 68%,#fff);
+  --dom-soft:color-mix(in srgb,var(--dom-c) 22%,rgba(255,255,255,.04));
+}
+*{box-sizing:border-box}
+html{min-height:100%;background-color:var(--paper);background-image:var(--bg-glow);background-attachment:fixed}
+body{margin:0;background:transparent;color:var(--ink);font:16.5px/1.55 var(--font);text-rendering:optimizeLegibility}
+main{max-width:1180px;margin:auto;padding:34px 24px 60px}
+
+.top-bar{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
+.sur{color:var(--accent);font-weight:700;letter-spacing:.12em;font-size:12.5px;text-transform:uppercase}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.1;letter-spacing:-.03em;font-weight:720;margin:8px 0 10px}
+.lead{color:var(--ink2);margin:0;font-size:15.5px}
+
+.theme-btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;padding:8px 16px;font-size:14.5px;font-weight:560;cursor:pointer;flex:none;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,transform .08s}
+.theme-btn:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.theme-btn:active{transform:scale(.98)}
+.theme-btn svg{width:17px;height:17px}
+
+.nav-row{display:flex;justify-content:center;padding-bottom:20px;margin-bottom:14px}
+.onglets{display:inline-flex;gap:4px;padding:4px;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:99px;box-shadow:var(--shadow-card)}
+.onglets a{display:inline-flex;align-items:center;justify-content:center;min-width:132px;padding:10px 32px;border-radius:99px;border:1px solid transparent;color:var(--ink2);text-decoration:none;font-weight:700;font-size:16.5px;letter-spacing:.02em;transition:background .15s,color .15s,box-shadow .15s,border-color .15s}
+.onglets a:hover{color:var(--ink);background:var(--elev)}
+.onglets a[aria-current]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+.seg{display:inline-flex;gap:3px;padding:3px;border:1px solid var(--rule);border-radius:99px;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);box-shadow:inset 0 1px 2px rgba(0,0,0,.18)}
+.seg button{border:1px solid transparent;border-radius:99px;background:transparent;color:var(--ink2);padding:7px 15px;font-size:14.5px;font-weight:560;cursor:pointer;transition:background .14s,color .14s,box-shadow .14s,border-color .14s}
+.seg button:hover{color:var(--ink)}
+.seg button+button{border-left:0}
+.seg button[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+.toolbar{position:sticky;top:10px;z-index:10;background:var(--card-bg);backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%);padding:10px 14px;margin-bottom:28px;border:1px solid var(--rule);border-radius:16px;box-shadow:var(--shadow-card)}
+.search-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search-box{position:relative;flex:1 1 280px}
+.search-box svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--ink2);pointer-events:none}
+.search-box input{width:100%;padding:9px 36px 9px 40px;border:1px solid var(--rule);border-radius:99px;background:var(--elev);color:var(--ink);font:inherit;font-size:15px;transition:border-color .14s,background-color .14s}
+.search-box input::placeholder{color:var(--ink2)}
+.search-box input:focus,.dom-sel:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:0;border-color:var(--accent)}
+.search-clear{position:absolute;right:10px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--ink2);cursor:pointer;font-size:15px;padding:4px 7px;border-radius:99px;display:none}
+.search-clear:hover{background:var(--elev);color:var(--ink)}
+.search-clear.show{display:block}
+.dom-sel{
+  --dom:62 139 137;
+  -webkit-appearance:none;appearance:none;
+  padding:9px 38px 9px 16px;border:1px solid var(--rule);border-radius:99px;
+  background-color:var(--card);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right 12px center,0 0;background-size:16px 16px,100% 100%;
+  box-shadow:var(--btn-shadow);
+  color:var(--ink);font:inherit;font-size:14.5px;font-weight:580;cursor:pointer;max-width:100%;transition:border-color .14s,filter .14s;
+}
+.dom-sel:hover,.dom-sel.is-filtered{border-color:color-mix(in srgb,var(--dom-btn) 55%,var(--rule))}
+.dom-sel.is-filtered{color:var(--dom-btn)}
+:root[data-theme="dark"] .dom-sel{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+.mode-cours .dom-sel{display:none}
+.compteur{color:var(--ink2);font-size:14px;font-weight:580;white-space:nowrap;margin-left:auto;font-variant-numeric:tabular-nums}
+
+.rubrique{margin-bottom:44px}
+.rubrique[hidden]{display:none}
+.rub-head{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:0 0 10px;border-bottom:1px solid var(--rule)}
+.rub-head::before{content:"";width:4px;height:24px;border-radius:99px;background:var(--dom-btn);flex:none;box-shadow:0 0 10px color-mix(in srgb,var(--dom-c) 55%,transparent)}
+.rub-head h2{font-size:clamp(22px,2.4vw,27px);font-weight:700;margin:0;letter-spacing:-.02em;color:var(--ink)}
+.rub-n{background:var(--dom-soft);color:var(--dom-btn);border:1px solid color-mix(in srgb,var(--dom-btn) 30%,transparent);box-shadow:var(--inset-hi);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:680;font-variant-numeric:tabular-nums}
+
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,285px),1fr));gap:14px}
+.carte{position:relative;display:flex;flex-direction:column;background:linear-gradient(155deg,color-mix(in srgb,var(--dom-c) 7%,#ffffff) 0%,#ffffff 74%);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid color-mix(in srgb,var(--dom-c) 20%,var(--rule));border-radius:14px;box-shadow:var(--shadow-card);overflow:hidden;transition:transform .16s,border-color .16s,box-shadow .16s,background .16s}
+:root[data-theme="dark"] .carte{background:linear-gradient(155deg,color-mix(in srgb,var(--dom-c) 19%,rgba(21,25,35,.78)) 0%,color-mix(in srgb,var(--dom-c) 7%,rgba(16,20,29,.76)) 100%);border-color:color-mix(in srgb,var(--dom-c) 28%,var(--rule))}
+.carte::before{content:"";position:absolute;left:14px;right:14px;top:0;height:2px;border-radius:0 0 99px 99px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--dom-btn) 75%,transparent),transparent);opacity:.65;transition:opacity .16s}
+.carte[hidden]{display:none}
+.carte:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--dom-btn) 52%,var(--rule-strong));box-shadow:var(--shadow-card),0 8px 24px color-mix(in srgb,var(--dom-c) 22%,rgba(0,0,0,.2))}
+:root[data-theme="dark"] .carte:hover{background:linear-gradient(155deg,color-mix(in srgb,var(--dom-c) 26%,rgba(24,29,40,.82)) 0%,color-mix(in srgb,var(--dom-c) 11%,rgba(18,22,32,.80)) 100%)}
+.carte:hover::before{opacity:1}
+.carte-lien{display:flex;flex-direction:column;flex:1;padding:16px 18px 42px;color:inherit;text-decoration:none;border-radius:14px}
+.carte-lien:focus-visible,.theme-btn:focus-visible,.pilule:focus-visible,.seg button:focus-visible,.copier:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.carte-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.badge{background:var(--dom-soft);color:var(--dom-btn);border:1px solid color-mix(in srgb,var(--dom-btn) 30%,transparent);box-shadow:var(--inset-hi);font-size:12.5px;font-weight:700;padding:2px 9px;border-radius:7px;letter-spacing:.03em}
+.go{color:var(--dom-btn);font-weight:650;font-size:16px;opacity:.65;transition:transform .15s,opacity .15s}
+.carte:hover .go{opacity:1;transform:translate(2px,-2px)}
+.carte h3{font-size:17.5px;line-height:1.3;margin:0 0 7px;font-weight:660;letter-spacing:-.01em}
+.desc{margin:0;color:var(--ink2);font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.desc.muted{font-style:italic;opacity:.8}
+.copier{position:absolute;left:16px;bottom:11px;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:12.5px;font-weight:560;padding:3px 10px;border-radius:99px;cursor:pointer;opacity:.68;transition:all .14s}
+.carte:hover .copier,.copier:focus-visible{opacity:1;border-color:var(--rule);background:var(--elev)}
+.copier:hover{color:var(--ink);border-color:var(--rule-strong)}
+
+#grille-cours{display:none}
+.mode-cours #sections-theme{display:none}
+.mode-cours #grille-cours{display:block}
+.mode-cours .pilules{display:none}
+.chap-sep{margin-bottom:30px}
+.chap-sep[hidden]{display:none}
+.chap-sep-head{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:0 0 8px;border-bottom:1px solid var(--rule)}
+.chap-sep-head::before{content:"";width:4px;height:18px;border-radius:99px;background:var(--dom-btn);flex:none}
+.chap-sep-head h3{margin:0;font-size:18px;font-weight:700;color:var(--ink);letter-spacing:.01em}
+
+.to-top{position:fixed;right:22px;bottom:22px;z-index:15;width:44px;height:44px;border-radius:99px;border:1px solid var(--rule);background:var(--card-bg);backdrop-filter:blur(16px) saturate(140%);-webkit-backdrop-filter:blur(16px) saturate(140%);color:var(--ink);font-size:18px;font-weight:650;cursor:pointer;display:grid;place-items:center;box-shadow:var(--shadow-card);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .18s,transform .18s,border-color .15s}
+.to-top.show{opacity:1;pointer-events:auto;transform:none}
+.to-top:hover{border-color:var(--rule-strong);color:var(--accent)}
+
+.aucun{padding:32px;text-align:center;border:1px dashed var(--rule-strong);border-radius:14px;color:var(--ink2);margin:20px 0;background:var(--card-bg)}
+.a-venir-bloc{margin-top:32px;padding:18px 20px;border:1px dashed var(--rule-strong);border-radius:14px;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur)}
+.a-venir-bloc h2{font-size:16px;margin:0 0 10px;color:var(--ink2)}
+.a-venir-liste{display:flex;flex-wrap:wrap;gap:8px}
+.a-venir-liste span{font-size:13.5px;color:var(--ink2);background:var(--elev);border:1px solid var(--rule);padding:4px 12px;border-radius:99px}
+footer{border-top:1px solid var(--rule);margin-top:44px;padding-top:20px;font-size:14px;color:var(--ink2);display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+footer kbd{font:12px var(--font);border:1px solid var(--rule-strong);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--elev)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 16px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+@media(max-width:600px){main{padding:22px 16px}.top-bar{flex-direction:column}.compteur{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.carte,.go,.pilule{transition:none}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header class="top-bar">
+    <div>
+      <div class="sur">DIVERS · TIPE & EXPLORATIONS</div>
+      <h1>Animations de Physique</h1>
+      <p class="lead">Des animations interactives pour explorer les phénomènes du cours. Choisissez un sujet, puis faites varier ses paramètres.</p>
+    </div>
+    <button type="button" class="theme-btn" id="themeBtn" aria-label="Changer de thème"></button>
+  </header>
+
+  <div class="nav-row">
+    <nav class="onglets" aria-label="Filière"><a href="index.html">MPSI</a><a href="mp.html">MP</a><a href="divers.html" aria-current="page">Divers</a></nav>
+  </div>
+
+  <div class="toolbar">
+    <div class="search-row">
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input type="search" id="q" placeholder="Rechercher un sujet ou un chapitre…  [ / ]" aria-label="Rechercher une animation">
+        <button type="button" class="search-clear" id="qClear" aria-label="Effacer la recherche">✕</button>
+      </div>
+      <select class="dom-sel" id="filtreDom" aria-label="Filtrer par domaine">
+        <option value="TOUT" data-dom="62 139 137">Tous les domaines (26)</option>
+        <option value="TIPE_ASTRO" data-dom="37 75 112">TIPE · Mécanique céleste et gravitation (5)</option><option value="TIPE_MECA" data-dom="218 108 0">TIPE · Mécanique, chaos et granulaires (5)</option><option value="TIPE_COMP" data-dom="103 44 139">TIPE · Systèmes complexes et motifs (4)</option><option value="TIPE_COLL" data-dom="0 128 96">TIPE · Comportements collectifs et flux (5)</option><option value="TIPE_RES" data-dom="139 36 50">TIPE · Réseaux, graphes et optimisation (4)</option><option value="TIPE_ALGO" data-dom="62 139 137">TIPE · Algorithmes, géométrie et musique (3)</option>
+      </select>
+      
+      <div class="compteur" id="compteur">26 animations · Divers</div>
+    </div>
+  </div>
+
+  <div id="sections-theme">
+    <section class="rubrique" data-grp="TIPE_ASTRO" style="--dom:37 75 112"><div class="rub-head"><h2>TIPE · Mécanique céleste et gravitation</h2><span class="rub-n">5</span></div><div class="grille"><article class="carte" style="--dom:37 75 112" data-grp="TIPE_ASTRO" data-chap="TIPE" data-cours="0" data-q="tipe problème à 3 corps — chorégraphies, lagrange et chaos simulation newtonienne du problème à 3 corps avec trajets lumineux : huit chorégraphique de moore / chenciner–montgomery, triangle de lagrange, alignement d&#x27;euler, problème de burrau, points de lagrange l₁–l₅ dans le repère tournant (seuil de gascheau μ_c ≈ 0.03852) et divergence chaotique."><a class="carte-lien" href="TIPE_TroisCorps.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Problème à 3 corps — Chorégraphies, Lagrange et chaos</h3><p class="desc">Simulation newtonienne du problème à 3 corps avec trajets lumineux : huit chorégraphique de Moore / Chenciner–Montgomery, triangle de Lagrange, alignement d&#x27;Euler, problème de Burrau, points de Lagrange L₁–L₅ dans le repère tournant (seuil de Gascheau μ_c ≈ 0.03852) et divergence chaotique.</p></a><button class="copier" type="button" data-copy="TIPE_TroisCorps.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:37 75 112" data-grp="TIPE_ASTRO" data-chap="TIPE" data-cours="1" data-q="tipe simulation du problème à n corps — intégrateurs et invariants simulation gravitationnelle à n corps avec trajets lumineux : système planétaire, anneau avec lune bergère, amas stellaire, invariance galiléenne, duel d&#x27;intégrateurs (euler explicite vs störmer–verlet symplectique vs rk4) et ordre de convergence en log-log."><a class="carte-lien" href="TIPE_NCorps.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Simulation du problème à N corps — Intégrateurs et invariants</h3><p class="desc">Simulation gravitationnelle à N corps avec trajets lumineux : système planétaire, anneau avec lune bergère, amas stellaire, invariance galiléenne, duel d&#x27;intégrateurs (Euler explicite vs Störmer–Verlet symplectique vs RK4) et ordre de convergence en log-log.</p></a><button class="copier" type="button" data-copy="TIPE_NCorps.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:37 75 112" data-grp="TIPE_ASTRO" data-chap="TIPE" data-cours="2" data-q="tipe structuration à grand n — amas, galaxies et barnes-hut simulation gravitationnelle à grand n (jusqu&#x27;à 2400 étoiles) par arbre quadtree de barnes-hut o(n log n) : effondrement et relaxation vers l&#x27;équilibre du viriel (2 ec / |ep| -&gt; 1), instabilité de barre galactique d&#x27;ostriker-peebles, collision de galaxies et carte de stabilité 2d en fonction de l&#x27;état initial (q₀, β₀)."><a class="carte-lien" href="TIPE_AmasGalaxies.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Structuration à grand N — Amas, galaxies et Barnes-Hut</h3><p class="desc">Simulation gravitationnelle à grand N (jusqu&#x27;à 2400 étoiles) par arbre quadtree de Barnes-Hut O(N log N) : effondrement et relaxation vers l&#x27;équilibre du viriel (2 Ec / |Ep| -&gt; 1), instabilité de barre galactique d&#x27;Ostriker-Peebles, collision de galaxies et carte de stabilité 2D en fonction de l&#x27;état initial (Q₀, β₀).</p></a><button class="copier" type="button" data-copy="TIPE_AmasGalaxies.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:37 75 112" data-grp="TIPE_ASTRO" data-chap="TIPE" data-cours="3" data-q="tipe résonances orbitales et lacunes de kirkwood — carte de stabilité simulation d&#x27;un disque de n = 400 à 4000 astéroïdes perturbés par jupiter : creusement des lacunes de kirkwood aux résonances de moyen mouvement (3:1, 5:2, 2:1), îlots de hilda (3:2) et des troyens (1:1), carte de stabilité 2d dans le plan (a₀, e₀) et pompage résonant d&#x27;excentricité."><a class="carte-lien" href="TIPE_Kirkwood.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Résonances orbitales et lacunes de Kirkwood — Carte de stabilité</h3><p class="desc">Simulation d&#x27;un disque de N = 400 à 4000 astéroïdes perturbés par Jupiter : creusement des lacunes de Kirkwood aux résonances de moyen mouvement (3:1, 5:2, 2:1), îlots de Hilda (3:2) et des Troyens (1:1), carte de stabilité 2D dans le plan (a₀, e₀) et pompage résonant d&#x27;excentricité.</p></a><button class="copier" type="button" data-copy="TIPE_Kirkwood.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:37 75 112" data-grp="TIPE_ASTRO" data-chap="TIPE" data-cours="4" data-q="tipe catapulte gravitationnelle et transferts orbitaux simulation de l&#x27;assistance gravitationnelle (changement de référentiel planète vs soleil, triangle des vitesses v = v + v_p, déviation hyperbolique δ = 2 arcsin(1/e), passage arrière accélérant vs avant freinant) et transfert interplanétaire de hohmann."><a class="carte-lien" href="TIPE_Catapulte.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Catapulte gravitationnelle et transferts orbitaux</h3><p class="desc">Simulation de l&#x27;assistance gravitationnelle (changement de référentiel planète vs Soleil, triangle des vitesses V = v + V_P, déviation hyperbolique δ = 2 arcsin(1/e), passage arrière accélérant vs avant freinant) et transfert interplanétaire de Hohmann.</p></a><button class="copier" type="button" data-copy="TIPE_Catapulte.html" title="Copier le lien vers cette animation">Copier le lien</button></article></div></section>
+<section class="rubrique" data-grp="TIPE_MECA" style="--dom:218 108 0"><div class="rub-head"><h2>TIPE · Mécanique, chaos et granulaires</h2><span class="rub-n">5</span></div><div class="grille"><article class="carte" style="--dom:218 108 0" data-grp="TIPE_MECA" data-chap="TIPE" data-cours="5" data-q="tipe double pendule — chaos, modes propres et lyapounov intégration rk4 exacte du double pendule : éventail de n pendules à conditions initiales très proches, divergence exponentielle (exposant de lyapounov), modes propres aux petits angles et carte de retournement (θ₁, θ₂)."><a class="carte-lien" href="TIPE_DoublePendule.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Double pendule — Chaos, modes propres et Lyapounov</h3><p class="desc">Intégration RK4 exacte du double pendule : éventail de N pendules à conditions initiales très proches, divergence exponentielle (exposant de Lyapounov), modes propres aux petits angles et carte de retournement (θ₁, θ₂).</p></a><button class="copier" type="button" data-copy="TIPE_DoublePendule.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:218 108 0" data-grp="TIPE_MECA" data-chap="TIPE" data-cours="6" data-q="tipe billards chaotiques et cavités optiques dynamique hamiltonienne de billards 2d (ellipse intégrable, stade de bunimovich, billard de sinaï) : caustiques, divergence exponentielle de deux rayons jumeaux (exposant de lyapounov) et sections de poincaré en coordonnées de birkhoff."><a class="carte-lien" href="TIPE_Billards.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Billards chaotiques et cavités optiques</h3><p class="desc">Dynamique hamiltonienne de billards 2D (ellipse intégrable, stade de Bunimovich, billard de Sinaï) : caustiques, divergence exponentielle de deux rayons jumeaux (exposant de Lyapounov) et sections de Poincaré en coordonnées de Birkhoff.</p></a><button class="copier" type="button" data-copy="TIPE_Billards.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:218 108 0" data-grp="TIPE_MECA" data-chap="TIPE" data-cours="7" data-q="tipe synchronisation d&#x27;oscillateurs — kuramoto et métronomes modèle de kuramoto sur le cercle unité (paramètre d&#x27;ordre r, transition au couplage critique k_c, accrochage en fréquence) et simulation mécanique de métronomes couplés sur planche mobile (pantaleone 2002)."><a class="carte-lien" href="TIPE_Kuramoto.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Synchronisation d&#x27;oscillateurs — Kuramoto et métronomes</h3><p class="desc">Modèle de Kuramoto sur le cercle unité (paramètre d&#x27;ordre r, transition au couplage critique K_c, accrochage en fréquence) et simulation mécanique de métronomes couplés sur planche mobile (Pantaleone 2002).</p></a><button class="copier" type="button" data-copy="TIPE_Kuramoto.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:218 108 0" data-grp="TIPE_MECA" data-chap="TIPE" data-cours="8" data-q="tipe courbe brachistochrone avec frottements course de 4 glissières (droite, cercle, cycloïde exacte et courbe libre optimisable) avec frottement sec de coulomb et réaction centrifuge, balayage t(μ), propriété tautochrone et analogie de fermat."><a class="carte-lien" href="TIPE_Brachistochrone.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Courbe brachistochrone avec frottements</h3><p class="desc">Course de 4 glissières (droite, cercle, cycloïde exacte et courbe libre optimisable) avec frottement sec de Coulomb et réaction centrifuge, balayage T(μ), propriété tautochrone et analogie de Fermat.</p></a><button class="copier" type="button" data-copy="TIPE_Brachistochrone.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:218 108 0" data-grp="TIPE_MECA" data-chap="TIPE" data-cours="9" data-q="tipe écoulement granulaire et loi de beverloo simulation granulaire 2d (dem avec frottement et chaînes de forces) d&#x27;un sablier : débit constant indépendant de la hauteur, blocage par voûtes, loi de beverloo q(d) et saturation de pression par effet janssen."><a class="carte-lien" href="TIPE_Sablier.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Écoulement granulaire et loi de Beverloo</h3><p class="desc">Simulation granulaire 2D (DEM avec frottement et chaînes de forces) d&#x27;un sablier : débit constant indépendant de la hauteur, blocage par voûtes, loi de Beverloo Q(D) et saturation de pression par effet Janssen.</p></a><button class="copier" type="button" data-copy="TIPE_Sablier.html" title="Copier le lien vers cette animation">Copier le lien</button></article></div></section>
+<section class="rubrique" data-grp="TIPE_COMP" style="--dom:103 44 139"><div class="rub-head"><h2>TIPE · Systèmes complexes et motifs</h2><span class="rub-n">4</span></div><div class="grille"><article class="carte" style="--dom:103 44 139" data-grp="TIPE_COMP" data-chap="TIPE" data-cours="10" data-q="tipe modèle d&#x27;ising 2d — transitions de phase et hystérésis simulation de metropolis du modèle d&#x27;ising 2d : formation de domaines magnétiques, fluctuations critiques à t_c ≈ 2.269, courbe exacte d&#x27;onsager, pic de capacité thermique et cycle d&#x27;hystérésis m(b)."><a class="carte-lien" href="TIPE_Ising.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Modèle d&#x27;Ising 2D — Transitions de phase et hystérésis</h3><p class="desc">Simulation de Metropolis du modèle d&#x27;Ising 2D : formation de domaines magnétiques, fluctuations critiques à T_c ≈ 2.269, courbe exacte d&#x27;Onsager, pic de capacité thermique et cycle d&#x27;hystérésis M(B).</p></a><button class="copier" type="button" data-copy="TIPE_Ising.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:103 44 139" data-grp="TIPE_COMP" data-chap="TIPE" data-cours="11" data-q="tipe motifs de turing — réaction-diffusion de gray-scott simulation 2d des équations de réaction-diffusion de gray-scott : émergence de taches, rayures, coraux, mitoses cellulaires, spectre spatial (longueur d&#x27;onde sélectionnée) et rôle du rapport d_u / d_v."><a class="carte-lien" href="TIPE_Turing.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Motifs de Turing — Réaction-diffusion de Gray-Scott</h3><p class="desc">Simulation 2D des équations de réaction-diffusion de Gray-Scott : émergence de taches, rayures, coraux, mitoses cellulaires, spectre spatial (longueur d&#x27;onde sélectionnée) et rôle du rapport D_u / D_v.</p></a><button class="copier" type="button" data-copy="TIPE_Turing.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:103 44 139" data-grp="TIPE_COMP" data-chap="TIPE" data-cours="12" data-q="tipe feux de forêt — percolation, vent et pare-feux automate cellulaire de feu de forêt : seuil critique de percolation en 2d (p_c ≈ 0.593), propagation anisotrope avec vent, tracé interactif de pare-feux et modèle auto-organisé de drossel–schwabl."><a class="carte-lien" href="TIPE_FeuxForet.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Feux de forêt — Percolation, vent et pare-feux</h3><p class="desc">Automate cellulaire de feu de forêt : seuil critique de percolation en 2D (p_c ≈ 0.593), propagation anisotrope avec vent, tracé interactif de pare-feux et modèle auto-organisé de Drossel–Schwabl.</p></a><button class="copier" type="button" data-copy="TIPE_FeuxForet.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:103 44 139" data-grp="TIPE_COMP" data-chap="TIPE" data-cours="13" data-q="tipe modèle de schelling — ségrégation émergente modèle multi-agents de schelling (1971) sur grille 2d : émergence d&#x27;une ségrégation macroscopique malgré des préférences individuelles tolérantes, courbe de transition en fonction du seuil et rôle des cases vacantes."><a class="carte-lien" href="TIPE_Schelling.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Modèle de Schelling — Ségrégation émergente</h3><p class="desc">Modèle multi-agents de Schelling (1971) sur grille 2D : émergence d&#x27;une ségrégation macroscopique malgré des préférences individuelles tolérantes, courbe de transition en fonction du seuil et rôle des cases vacantes.</p></a><button class="copier" type="button" data-copy="TIPE_Schelling.html" title="Copier le lien vers cette animation">Copier le lien</button></article></div></section>
+<section class="rubrique" data-grp="TIPE_COLL" style="--dom:0 128 96"><div class="rub-head"><h2>TIPE · Comportements collectifs et flux</h2><span class="rub-n">5</span></div><div class="grille"><article class="carte" style="--dom:0 128 96" data-grp="TIPE_COLL" data-chap="TIPE" data-cours="14" data-q="tipe comportement collectif — boids et étourneaux simulation multi-agents (reynolds, vicsek) : émergence de l&#x27;ordre collectif, voisinage métrique ou topologique, attaque de prédateur et transition ordre/désordre."><a class="carte-lien" href="TIPE_Boids.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Comportement collectif — Boids et étourneaux</h3><p class="desc">Simulation multi-agents (Reynolds, Vicsek) : émergence de l&#x27;ordre collectif, voisinage métrique ou topologique, attaque de prédateur et transition ordre/désordre.</p></a><button class="copier" type="button" data-copy="TIPE_Boids.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:0 128 96" data-grp="TIPE_COLL" data-chap="TIPE" data-cours="15" data-q="tipe colonie de fourmis — phéromones en 2d simulation multi-agents en espace continu 2d : deux champs de phéromones (nid/nourriture), capteurs antennaires, obstacles dessinables, sélection du plus court chemin et évitement de congestion."><a class="carte-lien" href="TIPE_Fourmis.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Colonie de fourmis — Phéromones en 2D</h3><p class="desc">Simulation multi-agents en espace continu 2D : deux champs de phéromones (nid/nourriture), capteurs antennaires, obstacles dessinables, sélection du plus court chemin et évitement de congestion.</p></a><button class="copier" type="button" data-copy="TIPE_Fourmis.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:0 128 96" data-grp="TIPE_COLL" data-chap="TIPE" data-cours="16" data-q="tipe colonie d&#x27;abeilles — danse et choix collectif modèle multi-agents de butinage (seeley, von frisch) : danse frétillante en huit à la ruche, recrutement proportionnel à la rentabilité nette, compromis exploration / exploitation et réorientation après changement d&#x27;environnement."><a class="carte-lien" href="TIPE_Abeilles.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Colonie d&#x27;abeilles — Danse et choix collectif</h3><p class="desc">Modèle multi-agents de butinage (Seeley, von Frisch) : danse frétillante en huit à la ruche, recrutement proportionnel à la rentabilité nette, compromis exploration / exploitation et réorientation après changement d&#x27;environnement.</p></a><button class="copier" type="button" data-copy="TIPE_Abeilles.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:0 128 96" data-grp="TIPE_COLL" data-chap="TIPE" data-cours="17" data-q="tipe mouvements de foules — évacuation et flux modèle de forces sociales (helbing) : évacuation par une porte, effet « faster is slower », paradoxe du pilier devant la sortie, double issue et formation spontanée de files en flux croisés."><a class="carte-lien" href="TIPE_Foules.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Mouvements de foules — Évacuation et flux</h3><p class="desc">Modèle de forces sociales (Helbing) : évacuation par une porte, effet « faster is slower », paradoxe du pilier devant la sortie, double issue et formation spontanée de files en flux croisés.</p></a><button class="copier" type="button" data-copy="TIPE_Foules.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:0 128 96" data-grp="TIPE_COLL" data-chap="TIPE" data-cours="18" data-q="tipe trafic routier — bouchons fantômes et diagramme fondamental automate cellulaire de nagel–schreckenberg : embouteillages fantômes se propageant à contre-sens, diagramme espace-temps, diagramme fondamental débit–densité q(ρ) et voie d&#x27;insertion."><a class="carte-lien" href="TIPE_Trafic.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Trafic routier — Bouchons fantômes et diagramme fondamental</h3><p class="desc">Automate cellulaire de Nagel–Schreckenberg : embouteillages fantômes se propageant à contre-sens, diagramme espace-temps, diagramme fondamental débit–densité Q(ρ) et voie d&#x27;insertion.</p></a><button class="copier" type="button" data-copy="TIPE_Trafic.html" title="Copier le lien vers cette animation">Copier le lien</button></article></div></section>
+<section class="rubrique" data-grp="TIPE_RES" style="--dom:139 36 50"><div class="rub-head"><h2>TIPE · Réseaux, graphes et optimisation</h2><span class="rub-n">4</span></div><div class="grille"><article class="carte" style="--dom:139 36 50" data-grp="TIPE_RES" data-chap="TIPE" data-cours="19" data-q="tipe blob physarum — réseaux de transport auto-optimisés modèle adaptatif de tero et al. (science 2010) pour physarum polycephalum : lois de kirchhoff sur réseau de tubes, résolution de labyrinthe (nakagaki 2000), cicatrisation après panne et compromis sobriété / résilience."><a class="carte-lien" href="TIPE_Physarum.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Blob Physarum — Réseaux de transport auto-optimisés</h3><p class="desc">Modèle adaptatif de Tero et al. (Science 2010) pour Physarum polycephalum : lois de Kirchhoff sur réseau de tubes, résolution de labyrinthe (Nakagaki 2000), cicatrisation après panne et compromis sobriété / résilience.</p></a><button class="copier" type="button" data-copy="TIPE_Physarum.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:139 36 50" data-grp="TIPE_RES" data-chap="TIPE" data-cours="20" data-q="tipe paradoxe de braess — réseaux routiers et ressorts paradoxe de braess en théorie des jeux routiers (équilibre de wardrop/nash vs optimum social, prix de l&#x27;anarchie) et réalisation mécanique exacte à deux ressorts et trois ficelles (cohen &amp; horowitz, nature 1991)."><a class="carte-lien" href="TIPE_Braess.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Paradoxe de Braess — Réseaux routiers et ressorts</h3><p class="desc">Paradoxe de Braess en théorie des jeux routiers (équilibre de Wardrop/Nash vs optimum social, prix de l&#x27;anarchie) et réalisation mécanique exacte à deux ressorts et trois ficelles (Cohen &amp; Horowitz, Nature 1991).</p></a><button class="copier" type="button" data-copy="TIPE_Braess.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:139 36 50" data-grp="TIPE_RES" data-chap="TIPE" data-cours="21" data-q="tipe épidémies sur réseaux et vaccination ciblée modèle sir sur graphes (barabási–albert à hubs, erdős–rényi, petit monde) : paradoxe de l&#x27;amitié, comparaison des stratégies de vaccination à budget fixé et distribution des degrés."><a class="carte-lien" href="TIPE_EpidemieReseau.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Épidémies sur réseaux et vaccination ciblée</h3><p class="desc">Modèle SIR sur graphes (Barabási–Albert à hubs, Erdős–Rényi, petit monde) : paradoxe de l&#x27;amitié, comparaison des stratégies de vaccination à budget fixé et distribution des degrés.</p></a><button class="copier" type="button" data-copy="TIPE_EpidemieReseau.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:139 36 50" data-grp="TIPE_RES" data-chap="TIPE" data-cours="22" data-q="tipe recuit simulé — voyageur de commerce (tsp) analogie thermodynamique pour l&#x27;optimisation combinatoire : mouvements 2-opt, acceptation de boltzmann exp(-δl/t), comparaison trempe brutale (t=0) vs recuit progressif et effet de la loi de refroidissement."><a class="carte-lien" href="TIPE_RecuitTSP.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Recuit simulé — Voyageur de commerce (TSP)</h3><p class="desc">Analogie thermodynamique pour l&#x27;optimisation combinatoire : mouvements 2-opt, acceptation de Boltzmann exp(-ΔL/T), comparaison trempe brutale (T=0) vs recuit progressif et effet de la loi de refroidissement.</p></a><button class="copier" type="button" data-copy="TIPE_RecuitTSP.html" title="Copier le lien vers cette animation">Copier le lien</button></article></div></section>
+<section class="rubrique" data-grp="TIPE_ALGO" style="--dom:62 139 137"><div class="rub-head"><h2>TIPE · Algorithmes, géométrie et musique</h2><span class="rub-n">3</span></div><div class="grille"><article class="carte" style="--dom:62 139 137" data-grp="TIPE_ALGO" data-chap="TIPE" data-cours="23" data-q="tipe évolution de créatures aquatiques — algorithme génétique sélection naturelle de nageurs articulés (hydrodynamique à traînée anisotrope), émergence d&#x27;une nage ondulante progressive, comparaison avec la recherche aléatoire et nage poussée–glisse (burst-and-coast)."><a class="carte-lien" href="TIPE_CreaturesAquatiques.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Évolution de créatures aquatiques — Algorithme génétique</h3><p class="desc">Sélection naturelle de nageurs articulés (hydrodynamique à traînée anisotrope), émergence d&#x27;une nage ondulante progressive, comparaison avec la recherche aléatoire et nage poussée–glisse (burst-and-coast).</p></a><button class="copier" type="button" data-copy="TIPE_CreaturesAquatiques.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:62 139 137" data-grp="TIPE_ALGO" data-chap="TIPE" data-cours="24" data-q="tipe problème de la galerie d&#x27;art — visibilité et preuve de fisk polygones simples déformables, cônes de visibilité exacts, triangulation par découpe d&#x27;oreilles, 3-coloration de fisk (borne ⌊n/3⌋ de chvátal) et comparaison au minimum exact."><a class="carte-lien" href="TIPE_GalerieArt.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Problème de la galerie d&#x27;art — Visibilité et preuve de Fisk</h3><p class="desc">Polygones simples déformables, cônes de visibilité exacts, triangulation par découpe d&#x27;oreilles, 3-coloration de Fisk (borne ⌊n/3⌋ de Chvátal) et comparaison au minimum exact.</p></a><button class="copier" type="button" data-copy="TIPE_GalerieArt.html" title="Copier le lien vers cette animation">Copier le lien</button></article><article class="carte" style="--dom:62 139 137" data-grp="TIPE_ALGO" data-chap="TIPE" data-cours="25" data-q="tipe polyrythmie et rythmes euclidiens algorithme d&#x27;euclide / bjorklund pour générer des rythmes traditionnels sur un cercle, écoute en direct (web audio), comparaison de régularité et polyrythmie p contre q (pgcd / ppcm)."><a class="carte-lien" href="TIPE_RythmesEuclidiens.html"><div class="carte-top"><span class="badge">TIPE</span><span class="go" aria-hidden="true">↗</span></div><h3>Polyrythmie et rythmes euclidiens</h3><p class="desc">Algorithme d&#x27;Euclide / Bjorklund pour générer des rythmes traditionnels sur un cercle, écoute en direct (Web Audio), comparaison de régularité et polyrythmie p contre q (PGCD / PPCM).</p></a><button class="copier" type="button" data-copy="TIPE_RythmesEuclidiens.html" title="Copier le lien vers cette animation">Copier le lien</button></article></div></section>
+  </div>
+  <div id="grille-cours"></div>
+  <p class="aucun" id="aucun" hidden>Aucune animation ne correspond à cette recherche.</p>
+  
+
+  <footer>
+    <span>Animations de cours · Émilien Guillaume</span>
+    <span>Astuce : <kbd>/</kbd> pour rechercher</span>
+  </footer>
+</main>
+<button type="button" class="to-top" id="toTop" aria-label="Revenir en haut" title="Revenir en haut">↑</button>
+<div class="toast" id="toast"></div>
+<script>
+(function(){
+  const root=document.documentElement, app=document.getElementById('app');
+  const THEME_KEY='cpge-anim-theme';
+  const themeBtn=document.getElementById('themeBtn');
+  const sun='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>';
+  const moon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  function syncTheme(){
+    const dark=root.dataset.theme==='dark';
+    themeBtn.innerHTML=(dark?sun:moon)+'<span>'+(dark?'Clair':'Sombre')+'</span>';
+  }
+  syncTheme();
+  themeBtn.onclick=()=>{
+    const next=root.dataset.theme==='dark'?'light':'dark';
+    root.dataset.theme=next;
+    try{localStorage.setItem(THEME_KEY,next);}catch(e){}
+    syncTheme();
+  };
+
+  const q=document.getElementById('q'), qClear=document.getElementById('qClear');
+  const compteur=document.getElementById('compteur'), aucun=document.getElementById('aucun');
+  const sections=[...document.querySelectorAll('#sections-theme .rubrique')];
+  const cartes=[...document.querySelectorAll('#sections-theme .carte')];
+  const grilleCours=document.getElementById('grille-cours');
+  const filtreDom=document.getElementById('filtreDom');
+  const modeBtns=[...document.querySelectorAll('.seg button')];
+  let filtre='TOUT', mode='theme';
+
+  // Construire la vue "Ordre du cours" groupée par chapitre
+  const cartesCours=[];
+  const chapSecs=[];
+  const sorted=[...cartes].sort((a,b)=>Number(a.dataset.cours)-Number(b.dataset.cours));
+  let curChap=null, curSec=null, curGrid=null;
+  sorted.forEach(c=>{
+    const ch=c.dataset.chap;
+    if(ch!==curChap){
+      curChap=ch;
+      curSec=document.createElement('section');
+      curSec.className='chap-sep';
+      curSec.style.setProperty('--dom',c.style.getPropertyValue('--dom'));
+      curSec.innerHTML=`<div class="chap-sep-head"><h3>${ch}</h3><span class="rub-n"></span></div><div class="grille"></div>`;
+      curGrid=curSec.querySelector('.grille');
+      grilleCours.appendChild(curSec);
+      chapSecs.push(curSec);
+    }
+    const clone=c.cloneNode(true);
+    curGrid.appendChild(clone);
+    cartesCours.push(clone);
+  });
+  chapSecs.forEach(s=>{s.querySelector('.rub-n').textContent=s.querySelectorAll('.carte').length;});
+
+  function norm(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();}
+  function maj(){
+    const term=norm(q.value.trim());
+    qClear.classList.toggle('show',term.length>0);
+    let n=0;
+    if(mode==='theme'){
+      sections.forEach(sec=>{
+        const okGrp=filtre==='TOUT'||sec.dataset.grp===filtre;
+        let vis=0;
+        sec.querySelectorAll('.carte').forEach(c=>{
+          const match=okGrp&&(!term||norm(c.dataset.q).includes(term));
+          c.hidden=!match;
+          if(match){vis++;n++;}
+        });
+        sec.hidden=vis===0;
+      });
+    }else{
+      chapSecs.forEach(sec=>{
+        let vis=0;
+        sec.querySelectorAll('.carte').forEach(c=>{
+          const match=!term||norm(c.dataset.q).includes(term);
+          c.hidden=!match;
+          if(match){vis++;n++;}
+        });
+        sec.hidden=vis===0;
+      });
+    }
+    compteur.textContent=(term||filtre!=='TOUT')?`${n} / ${cartes.length} animations · Divers`:`${cartes.length} animations · Divers`;
+    aucun.hidden=n>0;
+  }
+
+  q.addEventListener('input',maj);
+  qClear.onclick=()=>{q.value='';maj();q.focus();};
+  filtreDom.onchange=()=>{
+    filtre=filtreDom.value;
+    const opt=filtreDom.selectedOptions[0];
+    filtreDom.style.setProperty('--dom',opt?.dataset.dom||'62 139 137');
+    filtreDom.classList.toggle('is-filtered',filtre!=='TOUT');
+    maj();
+  };
+  const toTop=document.getElementById('toTop');
+  window.addEventListener('scroll',()=>{toTop.classList.toggle('show',window.scrollY>360);},{passive:true});
+  toTop.onclick=()=>{window.scrollTo({top:0,behavior:'smooth'});};
+  modeBtns.forEach(b=>b.onclick=()=>{
+    mode=b.dataset.mode;
+    app.classList.toggle('mode-cours',mode==='cours');
+    modeBtns.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+    maj();
+  });
+
+  document.addEventListener('keydown',e=>{
+    if(e.key==='/'&&document.activeElement!==q){e.preventDefault();q.focus();}
+    else if(e.key==='Escape'&&document.activeElement===q){q.value='';maj();q.blur();}
+  });
+
+  const toast=document.getElementById('toast');
+  let th;
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('.copier');
+    if(!btn)return;
+    const url=new URL(btn.dataset.copy,location.href).href;
+    navigator.clipboard?.writeText(url).then(()=>{
+      toast.textContent='Lien copié dans le presse-papier';
+      toast.classList.add('show');
+      clearTimeout(th);
+      th=setTimeout(()=>toast.classList.remove('show'),1700);
+    });
+  });
+})();
+</script>
+</body>
+</html>
