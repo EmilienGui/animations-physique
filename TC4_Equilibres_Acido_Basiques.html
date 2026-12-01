@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Atelier d&#x27;équilibres acido-basiques : diagrammes de distribution et de prédominance, prévision, calcul et interprétation d&#x27;un mélange, acide ou base faible dans l&#x27;eau.">
+<meta name="description" content="Équilibres acido-basiques : diagrammes de distribution et de prédominance, prévision, calcul et interprétation d&#x27;un mélange, acide ou base faible dans l&#x27;eau.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Atelier d&#x27;équilibres acido-basiques · TC4 · MPSI</title>
+<title>Équilibres acido-basiques · TC4 · MPSI</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,10 +676,11 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isMP=/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html');
-    const page=isMP?'mp.html':'index.html';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
-    return 'https://emiliengui.github.io/animations-physique/'+(isMP?'mp.html':'');
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
   })();
   $('[data-act=help]',top).before(el('a',{
     class:'ib ak-sommaire',href:sommaireHref,
@@ -1098,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1175,11 +1176,11 @@ const WeakModel=(()=>{
  return{exact,approx,strong};
 })();
 
-// @titre Atelier d'équilibres acido-basiques · TC4 · MPSI
+// @titre Équilibres acido-basiques · TC4 · MPSI
 // @sortie ../TC4_Equilibres_Acido_Basiques/TC4_Equilibres_Acido_Basiques.html
 // @inclure TC4_Equilibres_Acido_Basiques_physique.js
 // @inclure TC4_Ajouts_physique.js
-// @description Atelier d'équilibres acido-basiques : diagrammes de distribution et de prédominance, prévision, calcul et interprétation d'un mélange, acide ou base faible dans l'eau.
+// @description Équilibres acido-basiques : diagrammes de distribution et de prédominance, prévision, calcul et interprétation d'un mélange, acide ou base faible dans l'eau.
 'use strict';
 /* =====================================================================
    TC4 · Atelier d'équilibres acido-basiques (5 onglets)
@@ -1369,7 +1370,7 @@ function scrub(on){const d=typeof document!=='undefined'&&document.querySelector
 
 const A=AnimKit.app({
   code:'TC4',partie:'VertEmeraude',chapitre:'TC4 Réactions acido-basiques',
-  titre:'Atelier d\'équilibres acido-basiques',sousTitre:'Explorer, prévoir, calculer, interpréter',
+  titre:'Équilibres acido-basiques',sousTitre:'Explorer, prévoir, calculer, interpréter',
   fichier:'Equilibres_Acido_Basiques',
   onglets:['Explorer','Prévoir','Calculer','Interpréter','Dans l\'eau'],
   temps:a=>a.tab!==3,pas:.5,

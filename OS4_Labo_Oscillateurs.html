@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Masse-ressort vertical, circuit LC/RLC série et pendule : régimes libres et échelon, plan de phase, énergies, comparaison de trois amortissements, analogie électro-mécanique.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Labo des oscillateurs · OS4 · MPSI</title>
+<title>Oscillateurs libres · OS4 · MPSI</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -650,12 +650,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -689,10 +689,11 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isMP=/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html');
-    const page=isMP?'mp.html':'index.html';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
-    return 'https://emiliengui.github.io/animations-physique/'+(isMP?'mp.html':'');
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
   })();
   $('[data-act=help]',top).before(el('a',{
     class:'ib ak-sommaire',href:sommaireHref,
@@ -1111,7 +1112,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1313,7 +1314,7 @@ globalThis.OSC=(()=>{
   return Object.freeze({res,ind,gen,sw,cap,volt,cur,solenoid,W});
 })();
 
-// @titre Labo des oscillateurs · OS4 · MPSI
+// @titre Oscillateurs libres · OS4 · MPSI
 // @sortie ../OS4_Labo_Oscillateurs/OS4_Labo_Oscillateurs.html
 // @inclure OS4_Labo_Oscillateurs_physique.js
 // @inclure ../../../OS1_ElectroARQS/OS1_Animations/_Sources/OS_commun.js
@@ -1844,7 +1845,7 @@ const QOPT=[[.1,'0.1'],[.2,'0.2'],[.35,'0.35'],[.5,'0.5'],[.7,'0.7'],[1,'1'],[2,
 const RG=(id,label,min,max,step,value,unit,si,more)=>Object.assign({id,label,min,max,step,dec:step<.1?2:step<1?1:0,value,unit,si},more||{});
 const A=AnimKit.app({
   code:'OS4',partie:'VioletImperial',chapitre:'OS4 Oscillateurs libres',
-  titre:'Labo des oscillateurs',sousTitre:'Ressort, circuit RLC et pendule : régimes libres, échelon, énergie, analogie',
+  titre:'Oscillateurs libres',sousTitre:'Ressort, circuit RLC et pendule : régimes libres, échelon, énergie, analogie',
   fichier:'Labo_Oscillateurs',
   onglets:['Ressort','Circuit LC / RLC','Pendule','Comparer','Analogie'],
   temps:true,pas:.04,

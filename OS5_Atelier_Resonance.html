@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Résonance en tension et en intensité (RLC série), ressort à support oscillant, suspension, sélection de station : amplitude, phase, signaux, régime transitoire.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Atelier de résonance · OS5 · MPSI</title>
+<title>Résonance · OS5 · MPSI</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -637,12 +637,12 @@ function app(cfg){
   const savedTheme=readStore(THEME_KEY,'dark');
   root.dataset.theme=savedTheme==='light'?'light':'dark';
   if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
-  document.title=cfg.titreFenetre||`${cfg.titre} · ${cfg.code} · MPSI`;
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
 
   /* ---------- structure ---------- */
   const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
   const top=el('header',{class:'ak-top'});
-  top.innerHTML=`<span class="ak-badge">${cfg.code}</span><div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
   <nav class="ak-tools" aria-label="Outils">
    <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
    <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
@@ -676,10 +676,11 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isMP=/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html');
-    const page=isMP?'mp.html':'index.html';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
-    return 'https://emiliengui.github.io/animations-physique/'+(isMP?'mp.html':'');
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
   })();
   $('[data-act=help]',top).before(el('a',{
     class:'ib ak-sommaire',href:sommaireHref,
@@ -1098,7 +1099,7 @@ function app(cfg){
     await Promise.all(jobs);
     root.dataset.theme=was; readColors(); A.renderNow();
     const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
-    a.download=`${cfg.code}_${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
     a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
   };
 
@@ -1273,7 +1274,7 @@ globalThis.OSC=(()=>{
   return Object.freeze({res,ind,gen,sw,cap,volt,cur,solenoid,W});
 })();
 
-// @titre Atelier de résonance · OS5 · MPSI
+// @titre Résonance · OS5 · MPSI
 // @sortie ../OS5_Atelier_Resonance/OS5_Atelier_Resonance.html
 // @inclure OS5_Atelier_Resonance_physique.js
 // @inclure ../../../OS1_ElectroARQS/OS1_Animations/_Sources/OS_commun.js
@@ -1406,20 +1407,24 @@ function scenePhasors(a){
   const e=xy([q.E,0]);s+=S.arrow(ox,oy,e[0],e[1],{c:C.ink,w:2.6})+S.text(e[0]+10*k,oy+22*k,S.v('E'),{size:15});
   s+=S.text(w/2,h-12*k,S.v('E')+' = '+S.v('U','R')+' + '+S.v('U','L')+' + '+S.v('U','C')+' (amplitudes complexes)',{anchor:'middle',size:14,c:C.ink2});
   return s}
-function helixD(x,y1,y2,r,n,lead){const ya=y1+lead,yb=y2-lead,p=(yb-ya)/n,N=n*28;let d=`M${x},${y1}L${x},${ya}`;for(let i=0;i<=N;i++){const t=i/N,th=TAU*n*t,e=Math.min(1,t*n*2,(1-t)*n*2);d+=`L${(x+r*Math.sin(th)*e).toFixed(1)},${(ya+(yb-ya)*t-.3*p*(Math.cos(th)-1)*e).toFixed(1)}`}return d+`L${x},${yb}L${x},${y2}`}
-function coil(a,x,y1,y2,wd,c){return a.S.path(helixD(x,y1,y2,wd,Math.max(6,Math.round((y2-y1)/(9*a.k))),8*a.k),{c,w:2.4})}
+function helixD(x,y1,y2,r,n,lead){const L=Math.max(4,y2-y1),ld=Math.min(lead,L*.18),ya=y1+ld,yb=y1+L-ld,p=(yb-ya)/n,N=n*28;let d=`M${x},${y1}L${x},${ya}`;for(let i=0;i<=N;i++){const t=i/N,th=TAU*n*t,e=Math.min(1,t*n*2,(1-t)*n*2);d+=`L${(x+r*Math.sin(th)*e).toFixed(1)},${(ya+(yb-ya)*t-.3*p*(Math.cos(th)-1)*e).toFixed(1)}`}return d+`L${x},${yb}L${x},${y1+L}`}
+function coil(a,x,y1,y2,wd,c,n=10){return a.S.path(helixD(x,y1,y2,wd,n,8*a.k),{c,w:2.4})}
 function damper(a,x,y1,y2,c){const S=a.S,k=a.k,m=(y1+y2)/2;
   return S.line(x,y1,x,m+8*k,{c,w:2})+S.poly([[x-13*k,m-18*k],[x-13*k,m+22*k],[x+13*k,m+22*k],[x+13*k,m-18*k]],{c,w:2.4})+S.line(x,m+22*k,x,y2,{c,w:2})+S.line(x-11*k,m+8*k,x+11*k,m+8*k,{c,w:3})}
 function sceneSpring(a){
   const P=a.panels.scene,S=a.S,C=a.C,k=a.k,w=P.w,h=P.h,q=pm(a),f=freq(a),th=angle(a);
   const r=MD.response(q,TAU*f),zA=q.A*Math.cos(th),z=a.p.startup?MD.startup(q,TAU*f,st.s).yValue:MD.at(r.y,th);
-  const px=h*.14/(a.p.smax/1000),cx=w*.56,ay=h*.2+zA*px,my=h*.5+z*px;
+  const cx=w*.56,ay0=h*.18,my0=h*.58,L0=(my0-22*k)-(ay0+6*k),minL=Math.max(28*k,L0*.28);
+  const supRoom=Math.max(8*k,ay0-h*.05-12*k),botRoom=Math.max(20*k,h-32*k-22*k-my0),compRoom=Math.max(10*k,L0-minL);
+  const ampZ=MD.abs(r.y),ampRel=Math.hypot(q.A-r.y[0],-r.y[1]),fac=a.p.startup?1.5:1.05;
+  const px=Math.min(h*.22/(a.p.smax/1000),supRoom/Math.max(1e-9,q.A*1.05),botRoom/Math.max(1e-9,Math.max(a.p.smax/1000,ampZ*fac)),compRoom/Math.max(1e-9,ampRel*fac));
+  const ay=ay0+zA*px,my=Math.max(ay+6*k+minL+22*k,my0+z*px);
   let s=S.line(cx-46*k,h*.05,cx+46*k,h*.05,{c:C.ink2,w:3})+S.rect(cx-37*k,ay-6*k,74*k,12*k,{fill:C.E,rx:3});
-  s+=coil(a,cx,ay+6*k,my-22*k,14*k,C.cInk)+S.rect(cx-34*k,my-22*k,68*k,44*k,{fill:C.card,c:C.cInk,w:2.4,rx:7})+S.text(cx,my,S.v('m'),{anchor:'middle',base:'middle',size:18,c:C.cInk});
-  s+=S.line(w*.03,h*.5,w*.78,h*.5,{c:C.ink2,w:1.2,dash:`${5*k} ${4*k}`})+S.text(w*.03,h*.5+16*k,'position',{size:13,c:C.ink2})+S.text(w*.03,h*.5+31*k,'d’équilibre',{size:13,c:C.ink2});
-  s+=S.arrow(w*.86,h*.2,w*.86,h*.8,{c:C.ink,w:2})+S.text(w*.86,h*.88,S.v('z'),{anchor:'middle',size:16});
+  s+=coil(a,cx,ay+6*k,my-22*k,14*k,C.cInk,10)+S.rect(cx-34*k,my-22*k,68*k,44*k,{fill:C.card,c:C.cInk,w:2.4,rx:7})+S.text(cx,my,S.v('m'),{anchor:'middle',base:'middle',size:18,c:C.cInk});
+  s+=S.line(w*.03,my0,w*.78,my0,{c:C.ink2,w:1.2,dash:`${5*k} ${4*k}`})+S.text(w*.03,my0+16*k,'position',{size:13,c:C.ink2})+S.text(w*.03,my0+31*k,'d’équilibre',{size:13,c:C.ink2});
+  s+=S.arrow(w*.86,ay0,w*.86,h*.84,{c:C.ink,w:2})+S.text(w*.86,h*.90,S.v('z'),{anchor:'middle',size:16});
   s+=S.text(cx+50*k,ay,S.v('z','A'),{size:15,c:C.E})+S.text(cx+48*k,my,S.v('z'),{size:15,c:C.F});
-  s+=S.text(w*.03,h*.3,'frottement −'+S.v('α')+S.v('ż'),{size:14,c:C.ink2});
+  s+=S.text(w*.03,h*.34,'frottement −'+S.v('α')+S.v('ż'),{size:14,c:C.ink2});
   s+=S.text(w/2,h-14*k,'échelle : '+a.fmt.sig(px/1000,2)+' px/mm',{anchor:'middle',size:13,c:C.ink2});
   return s}
 function sceneRoad(a){
@@ -1431,7 +1436,7 @@ function sceneRoad(a){
   const cv=[];for(let x=0;x<=w;x+=3)cv.push([x,roadY-q.A*px*Math.cos(th+(x-cx)/lamPx*TAU)]);
   let s=S.poly([[0,h],...cv,[w,h]],{fill:C.card,c:C.ink,w:3,close:true});
   s+=S.rect(w*.17,by-22*k,w*.66,47*k,{fill:C.card,c:C.cInk,w:2.4,rx:10})+S.text(cx,by,'caisse, masse '+S.v('m'),{anchor:'middle',base:'middle',size:15,c:C.cInk});
-  s+=S.line(cx-49*k,axle,cx+49*k,axle,{c:C.ink,w:3})+coil(a,cx-43*k,bb,axle,11*k,C.cInk)+damper(a,cx+43*k,bb,axle,C.ink);
+  s+=S.line(cx-49*k,axle,cx+49*k,axle,{c:C.ink,w:3})+coil(a,cx-43*k,bb,axle,11*k,C.cInk,7)+damper(a,cx+43*k,bb,axle,C.ink);
   const rot=th*lamPx/(TAU*rad);
   s+=S.circle(cx,wy,rad,{fill:C.card,c:C.ink,w:4})+S.circle(cx,wy,4*k,{fill:C.ink})+S.line(cx-rad*.65*Math.cos(rot),wy-rad*.65*Math.sin(rot),cx+rad*.65*Math.cos(rot),wy+rad*.65*Math.sin(rot),{c:C.ink2,w:2});
   s+=S.text(cx-66*k,(bb+axle)/2,S.v('k'),{anchor:'end',size:15,c:C.cInk})+S.text(cx+64*k,(bb+axle)/2,S.v('c'),{size:15})+S.text(w*.87,by,S.v('y'),{size:15,c:C.F})+S.text(w*.87,roadY-road*px-10*k,S.v('r'),{size:15,c:C.E});
@@ -1556,7 +1561,7 @@ function info(a){
 /* ---------- application ---------- */
 const A=AnimKit.app({
   code:'OS5',partie:'VioletImperial',chapitre:'OS5 Résonance en régime sinusoïdal forcé',
-  titre:'Atelier de résonance',sousTitre:'RLC série, ressort, suspension, sélection de station : amplitude, phase et signaux',
+  titre:'Résonance',sousTitre:'RLC série, ressort, suspension, sélection de station : amplitude, phase et signaux',
   fichier:'Atelier_Resonance',
   onglets:['Circuit RLC série','Ressort','Suspension','Radio'],
   temps:true,pas:.04,
