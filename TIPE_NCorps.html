@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Simulation gravitationnelle à N corps avec trajets lumineux : système planétaire, anneau avec lune bergère, amas stellaire, invariance galiléenne, duel d&#x27;intégrateurs (Euler explicite vs Störmer–Verlet symplectique vs RK4) et ordre de convergence en log-log.">
+<meta name="description" content="Simulation gravitationnelle à N corps avec trajets cométaires lumineux : système planétaire, anneau avec lune bergère, amas stellaire, étoile binaire, invariance galiléenne, duel d&#x27;intégrateurs (Euler explicite vs Störmer–Verlet symplectique vs RK4) et ordre de convergence en log-log.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Simulation du problème à N corps — Intégrateurs et invariants</title>
+<title>Problème à N corps</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -674,7 +674,6 @@ function app(cfg){
   document.addEventListener('fullscreenchange',syncMenu);
 
   const sommaireHref=(()=>{
-    if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
     const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
@@ -1128,19 +1127,20 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Simulation du problème à N corps — Intégrateurs et invariants
+// @titre Problème à N corps
 // @sortie ../TIPE_NCorps.html
-// @description Simulation gravitationnelle à N corps avec trajets lumineux : système planétaire, anneau avec lune bergère, amas stellaire, invariance galiléenne, duel d'intégrateurs (Euler explicite vs Störmer–Verlet symplectique vs RK4) et ordre de convergence en log-log.
+// @description Simulation gravitationnelle à N corps avec trajets cométaires lumineux : système planétaire, anneau avec lune bergère, amas stellaire, étoile binaire, invariance galiléenne, duel d'intégrateurs (Euler explicite vs Störmer–Verlet symplectique vs RK4) et ordre de convergence en log-log.
 'use strict';
 /* =====================================================================
-   TIPE · Simulation du problème à N corps : intégrateurs & invariants
+   TIPE · Problème à N corps : dynamique gravitationnelle, invariants & intégrateurs
    Hairer, Lubich & Wanner (Acta Numerica 2003) · Rein & Liu (A&A 2012)
    - Onglet 1 : Dynamique à N corps (système planétaire, anneau + lune
-                bergère, amas stellaire, test d'invariance galiléenne),
-                suivi de E_c, E_p, E_m, L_z et du centre de masse G.
-   - Onglet 2 : Duel d'intégrateurs au même pas Δt : Euler explicite
-                (spirale divergente), Störmer–Verlet symplectique (erreur
-                bornée sans dérive) et RK4.
+                bergère, amas stellaire, étoile binaire, test d'invariance
+                galiléenne) avec traînées cométaires lumineuses et suivi de
+                E_c, E_p, E_m, L_z et du centre de masse G.
+   - Onglet 2 : Duel d'intégrateurs au même pas Δt sur orbite képlérienne :
+                Euler explicite (spirale divergente), Störmer–Verlet
+                symplectique (erreur bornée sans dérive) et RK4.
    - Onglet 3 : Courbes d'ordre de convergence log₁₀(erreur) vs log₁₀(Δt)
                 mettant en évidence les pentes 1 (Euler), 2 (Verlet) et 4 (RK4).
    ===================================================================== */
@@ -1149,19 +1149,60 @@ const TAU = 2 * Math.PI;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mv = (s, i, e) => M.v(s, i, e);
 
-const PALETTE = [
-  '#fbbf24', '#38bdf8', '#fb923c', '#4ade80', '#f43f5e', '#a78bfa',
-  '#2dd4bf', '#f472b6', '#60a5fa', '#facc15', '#34d399', '#fb7185'
-];
-const MAX_TRAIL = 210;
+const TRAIL_SHORT = 72;        // queues cométaires lisibles sans recouvrir la scène
+const TRAIL_LONG = 280;        // traînées longues (option)
+const M_KEP_STAR = 4.0;
+const M_KEP_PLAN = 0.2;
+const T_KEP = TAU / Math.sqrt(M_KEP_STAR + M_KEP_PLAN); // période képlérienne exacte (a = 1) ≈ 3.066
 
-let bodies = [];       // [{m, x, y, vx, vy, col, trail:[{x,y}]}]
+// Palettes harmonisées avec Problème à 3 corps (sombre lumineux / clair contrasté)
+const PALETTE_DARK = [
+  '#facc15', '#22d3ee', '#f472b6', '#4ade80', '#fb923c', '#a78bfa',
+  '#2dd4bf', '#60a5fa', '#fb7185', '#fde047', '#34d399', '#c084fc'
+];
+const PALETTE_LIGHT = [
+  '#d97706', '#0284c7', '#db2777', '#15803d', '#ea580c', '#7c3aed',
+  '#0d9488', '#2563eb', '#e11d48', '#b45309', '#059669', '#9333ea'
+];
+
+const SCENARIO_INFO = {
+  solar: {
+    titre: 'Système planétaire avec géante gazeuse',
+    legende: 'étoile centrale, géante gazeuse et planètes en orbite képlérienne',
+    note: 'Une étoile massive entourée de planètes en orbite quasi-circulaire, dont une géante qui perturbe ses voisines. L’intégrateur symplectique de Störmer–Verlet conserve l’énergie mécanique Em et le moment cinétique Lz sans dérive séculaire.',
+    defN: 7
+  },
+  ring: {
+    titre: 'Anneau képlérien et lune bergère',
+    legende: 'étoile centrale, lune bergère (magenta) et anneau de petits corps',
+    note: 'Une lune massive gravite au bord interne d’un anneau de petits corps : ses passages successifs excitent des ondes de densité et des perturbations orbitales, à l’image des lunes bergères de Saturne.',
+    defN: 45
+  },
+  cluster: {
+    titre: 'Amas stellaire en relaxation',
+    legende: 'étoiles de masses variées en interaction gravitationnelle mutuelle',
+    note: 'Un amas stellaire en rotation lente évolue sous sa propre gravité : les rencontres proches échangent énergie et moment cinétique entre étoiles tout en conservant Em, Lz et le mouvement rectiligne uniforme de G.',
+    defN: 30
+  },
+  binary: {
+    titre: 'Étoile binaire et planètes circumbinaires',
+    legende: 'couple d’étoiles central et planètes en orbite externe',
+    note: 'Deux étoiles de masses voisines gravitent autour de leur barycentre commun tandis que plusieurs planètes orbitent autour du couple. Le potentiel non képlérien fait précesser les orbites les plus proches.',
+    defN: 7
+  }
+};
+
+// État de la simulation
+let bodies = [];       // [{m, x, y, vx, vy, colIdx, small, label, trail:[{x,y}]}]
 let gTrail = [];       // trajectoire du centre de masse G
 let E0 = 0, L0 = 0;
-let duel = null;       // {euler, verlet, rk4} sur l'onglet 2
-let convData = null;   // [{logDt, errEul, errVer, errRk4}] sur l'onglet 3
-let hist = [];         // [{t, Ec, Ep, Em, dEul, dVer, dRk4}]
+let duel = null;       // {euler, verlet, rk4, E0, eulerAlive} sur onglets 1 & 2
+let duelAcc = 0;       // accumulateur de temps physique pour pas exact h = dtDuel
+let convData = null;   // {pts:[{dt, logDt, logE, logV, logR}], slopeE, slopeV, slopeR}
+let histN = [];        // [{t, Ec, Ep, Em, dE, dL}] pour onglet 0
+let histDuel = [];     // [{t, dEul, dVer, dRk4}] pour onglet 1
 let simTime = 0;
+let duelTime = 0;
 let viewMap = { ox: 0, oy: 0, sc: 1 };
 let dragIdx = -1;
 let rngState = 98765;
@@ -1180,18 +1221,33 @@ function sampleHist(arr, tMin, maxPts = 420) {
   return out;
 }
 
+function bodyColor(idx, darkBg) {
+  const pal = darkBg ? PALETTE_DARK : PALETTE_LIGHT;
+  return pal[((idx % pal.length) + pal.length) % pal.length];
+}
+
+function integratorCols(darkBg) {
+  return {
+    euler:  darkBg ? '#fb7185' : '#e11d48',
+    verlet: darkBg ? '#4ade80' : '#15803d',
+    rk4:    darkBg ? '#22d3ee' : '#0284c7',
+    star:   darkBg ? '#facc15' : '#d97706',
+    cm:     darkBg ? '#4ade80' : '#15803d'
+  };
+}
+
 /* ---------- Scénarios à N corps ---------- */
 function buildNBodyScenario(A) {
   rngState = 202605;
-  const n = A.p.nBodies;
+  const n = Math.round(A.p.nBodies);
   const sc = A.p.scenario;
   const list = [];
 
   if (sc === 'solar') {
     // Étoile centrale massive + planètes en orbite quasi-circulaire (dont une géante)
-    list.push({ m: 12.0, x: 0, y: 0, vx: 0, vy: 0, col: '#fbbf24', trail: [{ x: 0, y: 0 }] });
+    list.push({ m: 12.0, x: 0, y: 0, vx: 0, vy: 0, colIdx: 0, small: false, label: 'Étoile', trail: [{ x: 0, y: 0 }] });
     for (let i = 1; i < n; i++) {
-      const r = 0.42 + (1.45 * i) / Math.max(2, n - 1);
+      const r = 0.44 + (1.42 * i) / Math.max(2, n - 1);
       const th = (i * 2.39996) % TAU;
       const isGiant = i === Math.min(3, n - 1);
       const m = isGiant ? 0.45 : 0.04 + 0.04 * (i % 3);
@@ -1200,33 +1256,62 @@ function buildNBodyScenario(A) {
       list.push({
         m, x, y,
         vx: -v * Math.sin(th), vy: v * Math.cos(th),
-        col: PALETTE[i % PALETTE.length],
+        colIdx: 1 + ((i - 1) % (PALETTE_DARK.length - 1)),
+        small: false,
+        label: isGiant ? 'Géante' : `p${i}`,
         trail: [{ x, y }]
       });
     }
   } else if (sc === 'ring') {
     // Étoile centrale + lune bergère + anneau de petits corps
-    list.push({ m: 14.0, x: 0, y: 0, vx: 0, vy: 0, col: '#fbbf24', trail: [{ x: 0, y: 0 }] });
-    // Lune bergère perturbatrice
+    list.push({ m: 14.0, x: 0, y: 0, vx: 0, vy: 0, colIdx: 0, small: false, label: 'Étoile', trail: [{ x: 0, y: 0 }] });
     const rMoon = 0.85;
     const vMoon = Math.sqrt(14.0 / rMoon);
-    list.push({ m: 0.55, x: rMoon, y: 0, vx: 0, vy: vMoon, col: '#f43f5e', trail: [{ x: rMoon, y: 0 }] });
+    list.push({ m: 0.55, x: rMoon, y: 0, vx: 0, vy: vMoon, colIdx: 2, small: false, label: 'Lune', trail: [{ x: rMoon, y: 0 }] });
+    const ringCols = [1, 6, 7, 5]; // cyan, turquoise, bleu, lavande selon le rayon
     for (let i = 2; i < n; i++) {
-      const r = 1.05 + 0.45 * ((i - 2) / Math.max(1, n - 3));
+      const u = (i - 2) / Math.max(1, n - 3);
+      const r = 1.06 + 0.46 * u;
       const th = ((i - 2) / Math.max(1, n - 2)) * TAU;
       const v = Math.sqrt(14.0 / r);
       const x = r * Math.cos(th), y = r * Math.sin(th);
       list.push({
         m: 0.008, x, y,
         vx: -v * Math.sin(th), vy: v * Math.cos(th),
-        col: '#38bdf8',
+        colIdx: ringCols[Math.min(ringCols.length - 1, Math.floor(u * ringCols.length))],
+        small: n > 14,
+        label: '',
+        trail: [{ x, y }]
+      });
+    }
+  } else if (sc === 'binary') {
+    // Couple d'étoiles en orbite circulaire + planètes circumbinaires
+    const m1 = 6.5, m2 = 5.5, mt = m1 + m2;
+    const sep = 0.52;
+    const vRel = Math.sqrt(mt / sep);
+    const x1 = -(m2 / mt) * sep, x2 = (m1 / mt) * sep;
+    const vy1 = -(m2 / mt) * vRel, vy2 = (m1 / mt) * vRel;
+    list.push({ m: m1, x: x1, y: 0, vx: 0, vy: vy1, colIdx: 0, small: false, label: 'Étoile A', trail: [{ x: x1, y: 0 }] });
+    list.push({ m: m2, x: x2, y: 0, vx: 0, vy: vy2, colIdx: 4, small: false, label: 'Étoile B', trail: [{ x: x2, y: 0 }] });
+    for (let i = 2; i < n; i++) {
+      const r = 0.92 + (1.00 * (i - 2)) / Math.max(1, n - 3);
+      const th = (i * 2.39996) % TAU;
+      const m = 0.05 + 0.04 * (i % 3);
+      const v = Math.sqrt(mt / r);
+      const x = r * Math.cos(th), y = r * Math.sin(th);
+      list.push({
+        m, x, y,
+        vx: -v * Math.sin(th), vy: v * Math.cos(th),
+        colIdx: 1 + ((i - 1) % (PALETTE_DARK.length - 1)),
+        small: false,
+        label: `p${i - 1}`,
         trail: [{ x, y }]
       });
     }
   } else {
     // Amas stellaire en rotation lente (relaxation gravitationnelle)
     for (let i = 0; i < n; i++) {
-      const rad = 0.28 + 1.15 * Math.sqrt((i + 0.5) / n);
+      const rad = 0.26 + 1.16 * Math.sqrt((i + 0.5) / n);
       const th = i * 2.39996 + 0.3 * rand();
       const x = rad * Math.cos(th), y = rad * Math.sin(th);
       const m = 0.45 + 0.75 * ((i % 4) / 3);
@@ -1235,7 +1320,9 @@ function buildNBodyScenario(A) {
         m, x, y,
         vx: -vSwirl * Math.sin(th) + (rand() - 0.5) * 0.15,
         vy: vSwirl * Math.cos(th) + (rand() - 0.5) * 0.15,
-        col: PALETTE[i % PALETTE.length],
+        colIdx: i % PALETTE_DARK.length,
+        small: false,
+        label: `m${i + 1}`,
         trail: [{ x, y }]
       });
     }
@@ -1255,12 +1342,15 @@ function buildNBodyScenario(A) {
     b.vy = b.vy - py + vGal * 0.15;
     b.trail = [{ x: b.x, y: b.y }];
   }
-  // Pré-remplir une courte queue cométaire par renversement du temps (v -> -v) pour que le glow soit visible dès t = 0
+
+  // Pré-remplir une queue cométaire exacte par renversement du temps (v -> -v) dès t = 0
   const back = list.map(b => ({ m: b.m, x: b.x, y: b.y, vx: -b.vx, vy: -b.vy }));
   const pre = list.map(b => [{ x: b.x, y: b.y }]);
   const soft2 = (A.p.soft || 0.04) ** 2;
-  for (let k = 0; k < 24; k++) {
-    stepVerlet(back, 0.012, soft2);
+  const nPre = list.length > 22 ? 16 : 38;
+  const dtPre = list.length > 22 ? 0.014 : 0.015;
+  for (let k = 0; k < nPre; k++) {
+    stepVerlet(back, dtPre, soft2);
     for (let i = 0; i < back.length; i++) pre[i].push({ x: back[i].x, y: back[i].y });
   }
   for (let i = 0; i < list.length; i++) list[i].trail = pre[i].reverse();
@@ -1367,7 +1457,7 @@ function stepRK4(list, dt, soft2) {
 /* ---------- Duel d'intégrateurs (onglet 2) & Convergence (onglet 3) ---------- */
 function makeKeplerPair(ecc) {
   // Étoile M = 4 au foyer, planète m = 0.2 au périastre r_p = 1 - e, v_p = √(G(M+m)(1+e)/(1-e))
-  const Mstar = 4.0, mPlan = 0.2;
+  const Mstar = M_KEP_STAR, mPlan = M_KEP_PLAN;
   const rp = 1 - ecc;
   const vp = Math.sqrt(((Mstar + mPlan) * (1 + ecc)) / rp);
   const mt = Mstar + mPlan;
@@ -1385,22 +1475,35 @@ function initDuel(A) {
   const eul = makeKeplerPair(ecc);
   const ver = makeKeplerPair(ecc);
   const rk4 = makeKeplerPair(ecc);
-  const Einit = invariants(ver, 1e-6).Em;
-  duel = { euler: eul, verlet: ver, rk4, E0: Einit };
+  const Einit = invariants(ver, 0).Em;
+  duelTime = 0;
+  duelAcc = 0;
+  duel = { euler: eul, verlet: ver, rk4, E0: Einit, eulerAlive: true };
+  histDuel = [{ t: 0, dEul: 0, dVer: 0, dRk4: 0 }];
+}
+
+function fitSlope(pairs) {
+  // Régression linéaire sur les points propres (au-dessus du plancher numérique et sous la saturation)
+  const clean = pairs.filter(([, y]) => isFinite(y) && y > -11.5 && y < 0.2);
+  const use = clean.length >= 2 ? clean : pairs;
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  const n = use.length;
+  for (const [x, y] of use) { sx += x; sy += y; sxx += x * x; sxy += x * y; }
+  const den = n * sxx - sx * sx;
+  return Math.abs(den) > 1e-12 ? (n * sxy - sx * sy) / den : 0;
 }
 
 function computeConvergenceCurve(A) {
-  // Intègre une demi-orbite képlérienne d'excentricité e pour 6 pas Δt successifs divisés par 2
+  // Intègre une demi-orbite képlérienne exacte (périastre -> apoastre) pour 6 pas Δt divisés par 2
   const ecc = A.p.eccDuel;
-  const T = 1.6;
-  // Référence très fine par RK4 à N_ref = 1024 pas
+  const T = 0.5 * T_KEP;
   const ref = makeKeplerPair(ecc);
-  const nRef = 1024;
+  const nRef = 4096;
   for (let k = 0; k < nRef; k++) stepRK4(ref, T / nRef, 0);
   const xRef = ref[1].x, yRef = ref[1].y;
 
-  const nList = [16, 32, 64, 128, 256, 512];
-  convData = [];
+  const nList = [32, 64, 128, 256, 512, 1024];
+  const pts = [];
   for (const nSteps of nList) {
     const dt = T / nSteps;
     const sE = makeKeplerPair(ecc);
@@ -1411,29 +1514,41 @@ function computeConvergenceCurve(A) {
       stepVerlet(sV, dt, 0);
       stepRK4(sR, dt, 0);
     }
-    const errE = Math.max(1e-13, Math.hypot(sE[1].x - xRef, sE[1].y - yRef));
-    const errV = Math.max(1e-13, Math.hypot(sV[1].x - xRef, sV[1].y - yRef));
-    const errR = Math.max(1e-13, Math.hypot(sR[1].x - xRef, sR[1].y - yRef));
-    convData.push({
+    const errE = clamp(Math.hypot(sE[1].x - xRef, sE[1].y - yRef), 1e-13, 1e3);
+    const errV = clamp(Math.hypot(sV[1].x - xRef, sV[1].y - yRef), 1e-13, 1e3);
+    const errR = clamp(Math.hypot(sR[1].x - xRef, sR[1].y - yRef), 1e-13, 1e3);
+    pts.push({
       dt, logDt: Math.log10(dt),
       logE: Math.log10(errE),
       logV: Math.log10(errV),
       logR: Math.log10(errR)
     });
   }
+  convData = {
+    pts,
+    slopeE: fitSlope(pts.slice(3).map(q => [q.logDt, q.logE])),
+    slopeV: fitSlope(pts.slice(2).map(q => [q.logDt, q.logV])),
+    slopeR: fitSlope(pts.slice(3).map(q => [q.logDt, q.logR]))
+  };
 }
 
-function recordHist(A) {
+function recordHistN(A) {
   const soft2 = A.p.soft * A.p.soft;
   const inv = invariants(bodies, soft2);
-  let dEul = 0, dVer = 0, dRk4 = 0;
-  if (duel) {
-    const e0 = Math.max(1e-6, Math.abs(duel.E0));
-    dEul = (invariants(duel.euler, 0).Em - duel.E0) / e0;
-    dVer = (invariants(duel.verlet, 0).Em - duel.E0) / e0;
-    dRk4 = (invariants(duel.rk4, 0).Em - duel.E0) / e0;
-  }
-  hist.push({ t: simTime, Ec: inv.Ec, Ep: inv.Ep, Em: inv.Em, dEul, dVer, dRk4 });
+  const dE = Math.abs((inv.Em - E0) / Math.max(1e-6, Math.abs(E0)));
+  const dL = Math.abs((inv.Lz - L0) / Math.max(1e-6, Math.abs(L0)));
+  histN.push({ t: simTime, Ec: inv.Ec, Ep: inv.Ep, Em: inv.Em, dE, dL });
+}
+
+function recordHistDuel() {
+  if (!duel) return;
+  const e0 = Math.max(1e-6, Math.abs(duel.E0));
+  const dEul = duel.eulerAlive
+    ? (invariants(duel.euler, 0).Em - duel.E0) / e0
+    : (histDuel.length ? histDuel[histDuel.length - 1].dEul : 0);
+  const dVer = (invariants(duel.verlet, 0).Em - duel.E0) / e0;
+  const dRk4 = (invariants(duel.rk4, 0).Em - duel.E0) / e0;
+  histDuel.push({ t: duelTime, dEul, dVer, dRk4 });
 }
 
 function resetSim(A) {
@@ -1444,37 +1559,39 @@ function resetSim(A) {
   E0 = inv.Em;
   L0 = inv.Lz;
   gTrail = [{ x: inv.gx, y: inv.gy }];
+  histN = [];
+  recordHistN(A);
   initDuel(A);
   computeConvergenceCurve(A);
-  hist = [];
-  recordHist(A);
 }
 
-/* ---------- Rendu Canvas gauche : Fond stellaire & Trajets lumineux (néon / additif) ---------- */
+/* ---------- Rendu Canvas : Fond noir profond & Traînées cométaires lumineuses ---------- */
 function drawCosmosBg(ctx, w, h, darkBg, paperCol) {
   if (!darkBg) {
     ctx.fillStyle = paperCol;
     ctx.fillRect(0, 0, w, h);
     return;
   }
-  ctx.fillStyle = '#040711';
+  // Noir profond quasi pur pour un contraste maximal des traînées (harmonisé avec 3 corps)
+  ctx.fillStyle = '#020308';
   ctx.fillRect(0, 0, w, h);
   if (ctx.createRadialGradient) {
     const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
     if (g && g.addColorStop) {
-      g.addColorStop(0, '#0d1832');
-      g.addColorStop(0.55, '#070c1c');
-      g.addColorStop(1, '#03050c');
+      g.addColorStop(0, '#070b16');
+      g.addColorStop(0.55, '#03040a');
+      g.addColorStop(1, '#000000');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     }
   }
+  // Champ d'étoiles très discret en arrière-plan
   ctx.save();
-  for (let i = 0; i < 52; i++) {
+  for (let i = 0; i < 44; i++) {
     const sx = ((i * 173.3 + 41) % 997) / 997 * w;
     const sy = ((i * 283.7 + 97) % 991) / 991 * h;
-    const r = (i % 5 === 0) ? 1.4 : 0.85;
-    ctx.globalAlpha = 0.18 + (i % 4) * 0.11;
+    const r = (i % 6 === 0) ? 1.15 : 0.7;
+    ctx.globalAlpha = 0.08 + (i % 4) * 0.045;
     ctx.fillStyle = (i % 7 === 0) ? '#bae6fd' : '#f8fafc';
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, TAU);
@@ -1483,45 +1600,82 @@ function drawCosmosBg(ctx, w, h, darkBg, paperCol) {
   ctx.restore();
 }
 
-function drawGlowTrail(ctx, pts, col, sx, sy, darkBg, dashed = false) {
+function drawGlowTrail(ctx, pts, col, sx, sy, darkBg, dashed = false, maxSlices = 28) {
   const n = pts.length;
   if (n < 2) return;
   ctx.save();
-  ctx.lineCap = 'round';
+  // 'butt' + raccord aux points milieux colinéaires : élimine l'effet de perles aux jonctions
+  ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  if (dashed) ctx.setLineDash([6, 6]);
+  if (dashed) ctx.setLineDash([5, 6]);
 
-  const strokeSlice = (i0, i1, lw, alpha, strokeCol) => {
-    if (i1 <= i0) return;
+  const px = new Array(n);
+  const py = new Array(n);
+  for (let i = 0; i < n; i++) {
+    px[i] = sx(pts[i].x);
+    py[i] = sy(pts[i].y);
+  }
+
+  const strokeSeg = (i0, i1, lw, alpha, strokeCol) => {
+    if (i1 <= i0 || alpha <= 0.004) return;
     ctx.beginPath();
-    ctx.moveTo(sx(pts[i0].x), sy(pts[i0].y));
-    for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(sx(pts[i].x), sy(pts[i].y));
+    if (i0 === 0) {
+      ctx.moveTo(px[0], py[0]);
+    } else {
+      ctx.moveTo(0.5 * (px[i0 - 1] + px[i0]), 0.5 * (py[i0 - 1] + py[i0]));
+    }
+    for (let i = i0; i < i1; i++) {
+      if (i === n - 2 && i1 === n - 1) {
+        ctx.quadraticCurveTo(px[i], py[i], px[n - 1], py[n - 1]);
+      } else if (i === 0 && i0 === 0) {
+        ctx.lineTo(0.5 * (px[0] + px[1]), 0.5 * (py[0] + py[1]));
+      } else {
+        const mx = 0.5 * (px[i] + px[i + 1]);
+        const my = 0.5 * (py[i] + py[i + 1]);
+        ctx.quadraticCurveTo(px[i], py[i], mx, my);
+      }
+    }
+    if (i1 === n - 1 && i0 === n - 2) {
+      ctx.lineTo(px[n - 1], py[n - 1]);
+    }
     ctx.strokeStyle = strokeCol;
     ctx.lineWidth = lw;
     ctx.globalAlpha = alpha;
     ctx.stroke();
   };
 
+  const nSlices = Math.min(maxSlices, n - 1);
+
   if (!darkBg) {
-    strokeSlice(0, n - 1, 2.3, 0.88, col);
+    for (let s = 0; s < nSlices; s++) {
+      const i0 = Math.floor((s * (n - 1)) / nSlices);
+      const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+      const u = (s + 0.5) / nSlices;
+      strokeSeg(i0, i1, 1.3 + 1.8 * u, 0.14 + 0.80 * Math.pow(u, 1.3), col);
+    }
     ctx.restore();
     return;
   }
 
-  // 100 % GPU par synthèse additive ('lighter') multi-épaisseurs SANS shadowBlur (0 lag !)
-  ctx.globalCompositeOperation = 'lighter';
-  strokeSlice(0, n - 1, 13.0, 0.08, col);
-  strokeSlice(0, n - 1, 7.0,  0.16, col);
-  strokeSlice(0, n - 1, 3.2,  0.34, col);
-  strokeSlice(0, n - 1, 1.1,  0.42, '#ffffff');
+  // Synthèse 'screen' : mélange lumineux propre aux croisements sans saturer en tube blanc
+  ctx.globalCompositeOperation = 'screen';
+  const dashGain = dashed ? 0.58 : 1;
 
-  if (!dashed) {
-    const iMid = Math.max(0, n - 80);
-    const iHead = Math.max(0, n - 32);
-    strokeSlice(iMid, n - 1, 9.5, 0.14, col);
-    strokeSlice(iMid, n - 1, 4.4, 0.30, col);
-    strokeSlice(iHead, n - 1, 7.5, 0.24, col);
-    strokeSlice(iHead, n - 1, 2.0, 0.88, '#ffffff');
+  for (let s = 0; s < nSlices; s++) {
+    const i0 = Math.floor((s * (n - 1)) / nSlices);
+    const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+    const u = (s + 0.5) / nSlices;
+    const fade = Math.pow(u, 1.55);
+
+    // 1) Halo doux coloré
+    strokeSeg(i0, i1, 4.8 + 8.6 * u, (0.02 + 0.17 * fade) * dashGain, col);
+    // 2) Corps coloré saturé et velouté
+    strokeSeg(i0, i1, 1.5 + 2.5 * u, (0.08 + 0.82 * fade) * dashGain, col);
+    // 3) Fin filet brillant près de la tête
+    if (!dashed && u > 0.62) {
+      const uh = (u - 0.62) / 0.38;
+      strokeSeg(i0, i1, 0.75 + 0.95 * uh, 0.50 * uh * uh, '#ffffff');
+    }
   }
   ctx.restore();
 }
@@ -1533,7 +1687,7 @@ function drawGlowingBody(ctx, xPx, yPx, rad, col, label, darkBg) {
     ctx.arc(xPx, yPx, rad, 0, TAU);
     ctx.fillStyle = col;
     ctx.fill();
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.6;
     ctx.strokeStyle = '#ffffff';
     ctx.stroke();
     if (label) {
@@ -1544,55 +1698,42 @@ function drawGlowingBody(ctx, xPx, yPx, rad, col, label, darkBg) {
     ctx.restore();
     return;
   }
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = 'screen';
+
+  // Halo radial serré et élégant (identique à Problème à 3 corps)
   if (ctx.createRadialGradient) {
-    const g = ctx.createRadialGradient(xPx, yPx, rad * 0.2, xPx, yPx, rad * 4.0);
+    const g = ctx.createRadialGradient(xPx, yPx, rad * 0.15, xPx, yPx, rad * 3.5);
     if (g && g.addColorStop) {
       g.addColorStop(0, '#ffffff');
       g.addColorStop(0.24, col);
       g.addColorStop(0.55, col);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.72;
       ctx.beginPath();
-      ctx.arc(xPx, yPx, rad * 4.0, 0, TAU);
+      ctx.arc(xPx, yPx, rad * 3.5, 0, TAU);
       ctx.fill();
     }
   }
-  for (const [mult, al] of [[2.8, 0.12], [1.8, 0.25], [1.2, 0.62]]) {
-    ctx.beginPath();
-    ctx.arc(xPx, yPx, rad * mult, 0, TAU);
-    ctx.fillStyle = col;
-    ctx.globalAlpha = al;
-    ctx.fill();
-  }
-  if (rad >= 5) {
-    const sp = rad * 2.8;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 1.4;
-    ctx.globalAlpha = 0.58;
-    ctx.beginPath();
-    ctx.moveTo(xPx - sp, yPx); ctx.lineTo(xPx + sp, yPx);
-    ctx.moveTo(xPx, yPx - sp); ctx.lineTo(xPx, yPx + sp);
-    ctx.stroke();
-  }
+
+  // Disque coloré + noyau blanc net
   ctx.beginPath();
   ctx.arc(xPx, yPx, rad, 0, TAU);
   ctx.fillStyle = col;
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.96;
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(xPx, yPx, rad * 0.56, 0, TAU);
+  ctx.arc(xPx, yPx, rad * 0.52, 0, TAU);
   ctx.fillStyle = '#ffffff';
   ctx.globalAlpha = 0.95;
   ctx.fill();
 
   ctx.globalCompositeOperation = 'source-over';
   if (label) {
-    ctx.font = '700 12px ' + AnimKit.FONT;
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(label, xPx + rad + 6, yPx + 4);
+    ctx.font = '600 12px ' + AnimKit.FONT;
+    ctx.fillStyle = 'rgba(241,245,249,0.88)';
+    ctx.fillText(label, xPx + rad + 9, yPx + 4);
   }
   ctx.restore();
 }
@@ -1602,153 +1743,329 @@ function drawScene(A) {
   const ctx = P.ctx;
   const w = P.w, h = P.h;
   const darkBg = !!A.p.darkSky;
+  const ic = integratorCols(darkBg);
   ctx.clearRect(0, 0, w, h);
   drawCosmosBg(ctx, w, h, darkBg, A.C.paper);
 
-  const baseSc = Math.min(w, h) * 0.25;
+  // Cadrage généreux et adapté à l'onglet
+  const isDuel = A.tab !== 0;
+  const baseSc = isDuel
+    ? Math.min(w, h) * 0.30
+    : Math.min(w, h) * (A.p.scenario === 'ring' ? 0.28 : 0.26);
   const sc = baseSc * (P.zoom || 1);
-  const ox = w * 0.5 + (P.panX || 0);
+  // Sur le duel képlérien, recentrer l'ellipse (foyer à l'origine, apoastre à -1-e, périastre à 1-e)
+  const eccShift = isDuel ? (0.42 * A.p.eccDuel * sc) : 0;
+  const ox = w * 0.5 + eccShift + (P.panX || 0);
   const oy = h * 0.5 + (P.panY || 0);
   viewMap = { ox, oy, sc };
   const sx = x => ox + x * sc;
   const sy = y => oy - y * sc;
 
-  // Grille céleste
   ctx.save();
-  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.10)' : A.C.grid;
-  ctx.lineWidth = 1;
-  for (let g = -4; g <= 4; g++) {
-    ctx.beginPath();
-    ctx.moveTo(sx(g * 0.5), 0); ctx.lineTo(sx(g * 0.5), h);
-    ctx.moveTo(0, sy(g * 0.5)); ctx.lineTo(w, sy(g * 0.5));
-    ctx.stroke();
+  // Grille céleste optionnelle (masquée par défaut, comme Problème à 3 corps)
+  if (A.p.showGrid) {
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.10)' : A.C.grid;
+    ctx.lineWidth = 1;
+    for (let g = -4; g <= 4; g++) {
+      ctx.beginPath();
+      ctx.moveTo(sx(g * 0.5), 0); ctx.lineTo(sx(g * 0.5), h);
+      ctx.moveTo(0, sy(g * 0.5)); ctx.lineTo(w, sy(g * 0.5));
+      ctx.stroke();
+    }
   }
 
   if (A.tab === 0) {
-    // Trajectoire du centre de masse G (droite parfaite en cas d'entraînement galiléen !)
-    if (gTrail.length >= 2) {
-      drawGlowTrail(ctx, gTrail, '#22c55e', sx, sy, darkBg, true);
-    }
-    const gLast = gTrail[gTrail.length - 1] || { x: 0, y: 0 };
-    ctx.strokeStyle = '#22c55e';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(sx(gLast.x) - 6, sy(gLast.y)); ctx.lineTo(sx(gLast.x) + 6, sy(gLast.y));
-    ctx.moveTo(sx(gLast.x), sy(gLast.y) - 6); ctx.lineTo(sx(gLast.x), sy(gLast.y) + 6);
-    ctx.stroke();
-
-    // Traînées lumineuses des N corps (plus courtes si N est grand pour rester lisibles et fluides)
-    const maxDrawPts = bodies.length > 22 ? 32 : MAX_TRAIL;
-    for (const b of bodies) {
-      const tr = b.trail.length > maxDrawPts ? b.trail.slice(-maxDrawPts) : b.trail;
-      drawGlowTrail(ctx, tr, b.col, sx, sy, darkBg, false);
-    }
-    // Astres lumineux
-    for (const b of bodies) {
-      const rPx = clamp(3.5 + 3.2 * Math.cbrt(b.m), 3.4, 13);
-      drawGlowingBody(ctx, sx(b.x), sy(b.y), rPx, b.col, '', darkBg);
+    // Onglet 1 : Dynamique à N corps & invariants
+    const showG = (A.p.vGal > 0) || !!A.p.showGrid || !!A.p.showLabels;
+    if (showG) {
+      if (gTrail.length >= 2 && A.p.vGal > 0) {
+        drawGlowTrail(ctx, gTrail, ic.cm, sx, sy, darkBg, true, 16);
+      }
+      const gLast = gTrail[gTrail.length - 1] || { x: 0, y: 0 };
+      const gxPx = sx(gLast.x), gyPx = sy(gLast.y);
+      ctx.strokeStyle = ic.cm;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(gxPx - 5.5, gyPx); ctx.lineTo(gxPx + 5.5, gyPx);
+      ctx.moveTo(gxPx, gyPx - 5.5); ctx.lineTo(gxPx, gyPx + 5.5);
+      ctx.stroke();
+      if (A.p.vGal > 0 || A.p.showLabels) {
+        ctx.font = '700 12px ' + AnimKit.FONT;
+        ctx.fillStyle = ic.cm;
+        ctx.fillText('G', gxPx + 8, gyPx - 6);
+      }
     }
 
-    ctx.font = '600 12.5px ' + AnimKit.FONT;
-    ctx.fillStyle = darkBg ? '#e2e8f0' : A.C.ink;
-    ctx.fillText(`N = ${bodies.length} corps · Croix verte : centre de masse G`, 14, 22);
+    // Petits corps d'anneau : rendu par lots cométaires fins en 'screen' (comme les Troyens de 3 corps)
+    const smallBodies = [];
+    const mainBodies = [];
+    for (const b of bodies) (b.small ? smallBodies : mainBodies).push(b);
+
+    if (smallBodies.length) {
+      const byCol = new Map();
+      for (const b of smallBodies) {
+        const c = bodyColor(b.colIdx, darkBg);
+        if (!byCol.has(c)) byCol.set(c, []);
+        byCol.get(c).push(b);
+      }
+      const maxRingPts = A.p.longTrails ? 34 : 16;
+      ctx.save();
+      if (darkBg) ctx.globalCompositeOperation = 'screen';
+      ctx.lineCap = 'round';
+      for (const [col, arr] of byCol.entries()) {
+        // Sillages fins
+        ctx.beginPath();
+        for (const b of arr) {
+          const tr = b.trail;
+          const i0 = Math.max(0, tr.length - maxRingPts);
+          if (tr.length - i0 >= 2) {
+            ctx.moveTo(sx(tr[i0].x), sy(tr[i0].y));
+            for (let k = i0 + 1; k < tr.length; k++) ctx.lineTo(sx(tr[k].x), sy(tr[k].y));
+          }
+        }
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.4;
+        ctx.globalAlpha = darkBg ? 0.36 : 0.48;
+        ctx.stroke();
+
+        // Halos légers
+        if (darkBg) {
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.28;
+          ctx.beginPath();
+          for (const b of arr) {
+            const bx = sx(b.x), by = sy(b.y);
+            ctx.moveTo(bx + 4.4, by);
+            ctx.arc(bx, by, 4.4, 0, TAU);
+          }
+          ctx.fill();
+        }
+
+        // Têtes nettes
+        ctx.fillStyle = col;
+        ctx.globalAlpha = darkBg ? 0.94 : 0.88;
+        ctx.beginPath();
+        for (const b of arr) {
+          const bx = sx(b.x), by = sy(b.y);
+          ctx.moveTo(bx + 2.1, by);
+          ctx.arc(bx, by, 2.1, 0, TAU);
+        }
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Corps principaux : traînées cométaires lissées + astres lumineux
+    const maxPts = A.p.longTrails ? TRAIL_LONG : (mainBodies.length > 18 ? 36 : TRAIL_SHORT);
+    const slices = mainBodies.length > 18 ? 10 : 28;
+    for (const b of mainBodies) {
+      const tr = b.trail.length > maxPts ? b.trail.slice(-maxPts) : b.trail;
+      drawGlowTrail(ctx, tr, bodyColor(b.colIdx, darkBg), sx, sy, darkBg, false, slices);
+    }
+    for (const b of mainBodies) {
+      const rPx = clamp(3.6 + 2.8 * Math.cbrt(b.m), 3.6, 10.5);
+      const lbl = A.p.showLabels ? b.label : '';
+      drawGlowingBody(ctx, sx(b.x), sy(b.y), rPx, bodyColor(b.colIdx, darkBg), lbl, darkBg);
+    }
+
+    // HUD minimaliste haut gauche (harmonisé avec Problème à 3 corps)
+    const info = SCENARIO_INFO[A.p.scenario] || SCENARIO_INFO.solar;
+    const lastN = histN.length ? histN[histN.length - 1] : { dE: 0, dL: 0 };
+    const errStr = lastN.dE === 0 ? '0' : (lastN.dE < 1e-4 ? lastN.dE.toExponential(1).replace('.', ',') : FM.fix(lastN.dE * 100, 3) + ' %');
+    ctx.font = '700 14.5px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#f8fafc' : A.C.ink;
+    ctx.fillText(info.titre, 16, 26);
+
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#67e8f9' : A.C.ink2;
+    const galTag = A.p.vGal > 0 ? `  ·  VG = ${FM.fix(A.p.vGal, 1)}` : '';
+    ctx.fillText(`t = ${FM.fix(simTime, 2)}  ·  N = ${bodies.length}  ·  dérive de l’énergie : ${errStr}${galTag}`, 16, 45);
+
+    // Légende discrète en bas à gauche
+    const ly = h - 16;
+    const dots = A.p.scenario === 'ring'
+      ? [bodyColor(0, darkBg), bodyColor(2, darkBg), bodyColor(1, darkBg)]
+      : A.p.scenario === 'binary'
+        ? [bodyColor(0, darkBg), bodyColor(4, darkBg), bodyColor(1, darkBg)]
+        : [bodyColor(0, darkBg), bodyColor(1, darkBg), bodyColor(2, darkBg)];
+    for (let i = 0; i < dots.length; i++) {
+      ctx.beginPath();
+      ctx.arc(20 + i * 14, ly - 4, 4, 0, TAU);
+      ctx.fillStyle = dots[i];
+      ctx.fill();
+    }
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.78)' : A.C.ink2;
+    const legTxt = A.p.vGal > 0 ? 'droite verte : mouvement rectiligne uniforme du centre de masse G' : info.legende;
+    ctx.fillText(legTxt, 66, ly);
+
   } else {
     // Onglets 2 & 3 : Duel d'intégrateurs sur orbite képlérienne excentrique
+    const ecc = A.p.eccDuel;
+    const fracStar = M_KEP_STAR / (M_KEP_STAR + M_KEP_PLAN);
+    // Ellipse képlérienne exacte de référence en fin pointillé discret
+    ctx.save();
+    ctx.setLineDash([4, 6]);
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.22)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    const pOrb = 1 - ecc * ecc;
+    for (let k = 0; k <= 120; k++) {
+      const nu = (k / 120) * TAU;
+      const r = fracStar * pOrb / (1 + ecc * Math.cos(nu));
+      const xPx = sx(r * Math.cos(nu));
+      const yPx = sy(r * Math.sin(nu));
+      if (k === 0) ctx.moveTo(xPx, yPx);
+      else ctx.lineTo(xPx, yPx);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.restore();
+
+    const maxPts = A.p.longTrails ? TRAIL_LONG * 2 : 130;
     const drawOrb = (pair, col, label, dashed) => {
       const p = pair[1];
-      drawGlowTrail(ctx, p.trail, col, sx, sy, darkBg, dashed);
-      drawGlowingBody(ctx, sx(p.x), sy(p.y), 6, col, label, darkBg);
+      const tr = p.trail.length > maxPts ? p.trail.slice(-maxPts) : p.trail;
+      drawGlowTrail(ctx, tr, col, sx, sy, darkBg, dashed, 28);
+      drawGlowingBody(ctx, sx(p.x), sy(p.y), 5.6, col, label, darkBg);
     };
 
     // Étoile centrale
     const star = duel.verlet[0];
-    drawGlowingBody(ctx, sx(star.x), sy(star.y), 11, '#fbbf24', '', darkBg);
+    drawGlowingBody(ctx, sx(star.x), sy(star.y), 9.5, ic.star, '', darkBg);
 
-    drawOrb(duel.euler, '#f43f5e', 'Euler (ordre 1)', true);
-    drawOrb(duel.rk4, '#38bdf8', 'RK4 (ordre 4)', false);
-    drawOrb(duel.verlet, '#22c55e', 'Verlet symplectique', false);
+    drawOrb(duel.euler, ic.euler, 'Euler', true);
+    drawOrb(duel.rk4, ic.rk4, 'RK4', false);
+    drawOrb(duel.verlet, ic.verlet, 'Verlet', false);
 
-    ctx.font = '600 12.5px ' + AnimKit.FONT;
-    ctx.fillStyle = darkBg ? '#e2e8f0' : A.C.ink;
-    ctx.fillText(`Même pas Δt = ${FM.fix(A.p.dtDuel, 3)} · excentricité e = ${FM.fix(A.p.eccDuel, 2)}`, 14, 22);
+    // HUD minimaliste haut gauche
+    const lastD = histDuel.length ? histDuel[histDuel.length - 1] : { dEul: 0, dVer: 0, dRk4: 0 };
+    ctx.font = '700 14.5px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#f8fafc' : A.C.ink;
+    ctx.fillText('Duel d’intégrateurs sur orbite képlérienne', 16, 26);
+
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#67e8f9' : A.C.ink2;
+    const revs = duelTime / T_KEP;
+    ctx.fillText(`Δt = ${FM.fix(A.p.dtDuel, 3)}  ·  e = ${FM.fix(ecc, 2)}  ·  t = ${FM.fix(revs, 1)} orbites  ·  dérive Verlet : ${FM.fix(lastD.dVer * 100, 2)} %`, 16, 45);
+
+    // Légende discrète en bas à gauche
+    const ly = h - 16;
+    const items = [
+      { c: ic.euler,  t: 'Euler (ordre 1, pointillé)' },
+      { c: ic.verlet, t: 'Verlet (symplectique)' },
+      { c: ic.rk4,    t: 'RK4 (ordre 4)' }
+    ];
+    let lx = 20;
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    for (const it of items) {
+      ctx.beginPath(); ctx.arc(lx, ly - 4, 4, 0, TAU); ctx.fillStyle = it.c; ctx.fill();
+      ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.80)' : A.C.ink2;
+      ctx.fillText(it.t, lx + 9, ly);
+      lx += ctx.measureText(it.t).width + 26;
+    }
   }
   ctx.restore();
 }
 
 /* ---------- Rendu SVG droit ---------- */
 function drawGraph(A) {
+  if (A.panelVisible && !A.panelVisible('graph')) return;
   const S = A.S, C = A.C;
   const P = A.panels.graph;
   const W = P.w, H = P.h;
+  const ic = integratorCols(!!C.dark);
   let svg = '';
 
-  const lastT = hist.length ? hist[hist.length - 1].t : 0;
-  const tMin = A.p.keepHist ? 0 : Math.floor(Math.max(0, lastT - 10) / 2) * 2;
-  const tMax = A.p.keepHist ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + 10;
-  const pts = sampleHist(hist, tMin);
-
   if (A.tab === 0) {
-    // Bilan énergétique Ec(t), Ep(t), Em(t)
+    // Onglet 1 : Bilan énergétique Ec(t), Ep(t), Em(t)
+    const lastT = histN.length ? histN[histN.length - 1].t : 0;
+    const winT = 10;
+    const tMin = A.p.longTrails ? 0 : Math.floor(Math.max(0, lastT - winT) / 2) * 2;
+    const tMax = A.p.longTrails ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + winT;
+    const pts = sampleHist(histN, tMin);
+
     let yMin = -15, yMax = 15;
     if (pts.length) {
-      yMin = Math.floor(Math.min(...pts.map(q => Math.min(q.Ep, q.Em))) * 1.15 / 5) * 5;
-      yMax = Math.ceil(Math.max(...pts.map(q => Math.max(q.Ec, q.Em))) * 1.15 / 5) * 5;
-      if (yMax - yMin < 5) { yMin -= 5; yMax += 5; }
+      const rawMin = Math.min(...pts.map(q => Math.min(q.Ep, q.Em)));
+      const rawMax = Math.max(...pts.map(q => Math.max(q.Ec, q.Em)));
+      const span = Math.max(2, rawMax - rawMin);
+      const step = span > 40 ? 10 : (span > 12 ? 5 : 2);
+      yMin = Math.floor((rawMin - span * 0.12) / step) * step;
+      yMax = Math.ceil((rawMax + span * 0.12) / step) * step;
+      if (yMax - yMin < 4) { yMin -= 2; yMax += 2; }
     }
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 24, w: W - 20, h: H - 38,
       xmin: tMin, xmax: tMax, ymin: yMin, ymax: yMax,
       xlab: `Temps  ${S.v('t')}`, ylab: `Énergies  ${S.v('E', 'c')}, ${S.v('E', 'p')}, ${S.v('E', 'm')}`, ny: 4
     });
     svg += S.clip('cl_nc_e', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, `Conservation de l’énergie mécanique totale ${S.v('E', 'm')} = ${S.v('E', 'c')} + ${S.v('E', 'p')}`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, `Conservation de l’énergie mécanique ${S.v('E', 'm')} = ${S.v('E', 'c')} + ${S.v('E', 'p')}`, { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
     if (pts.length >= 2) {
       let inner = '';
-      inner += S.curve(pts.map(q => [q.t, q.Ec]), G, { c: C.Ec, w: 1.9 });
-      inner += S.curve(pts.map(q => [q.t, q.Ep]), G, { c: C.Ep, w: 1.9 });
+      inner += S.line(G.x0, G.Y(E0), G.x0 + G.w, G.Y(E0), { c: C.rule, w: 1.1, dash: '4,4' });
+      inner += S.curve(pts.map(q => [q.t, q.Ec]), G, { c: C.Ec, w: 2.0 });
+      inner += S.curve(pts.map(q => [q.t, q.Ep]), G, { c: C.Ep, w: 2.0 });
       inner += S.curve(pts.map(q => [q.t, q.Em]), G, { c: C.v, w: 2.6 });
       svg += `<g clip-path="url(#cl_nc_e)">${inner}</g>`;
     }
   } else if (A.tab === 1) {
-    // Duel de dérive d'énergie (E(t) - E0) / |E0|
-    let maxD = 0.05;
-    for (const q of pts) maxD = Math.max(maxD, Math.abs(q.dEul), Math.abs(q.dVer) * 3);
-    maxD = clamp(Math.ceil(maxD * 20) * 0.05, 0.05, 2.5);
+    // Onglet 2 : Duel de dérive relative d'énergie (E(t) - E0) / |E0|
+    const lastT = histDuel.length ? histDuel[histDuel.length - 1].t : 0;
+    const winT = 12;
+    const tMin = A.p.longTrails ? 0 : Math.floor(Math.max(0, lastT - winT) / 2) * 2;
+    const tMax = A.p.longTrails ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + winT;
+    const pts = sampleHist(histDuel, tMin);
+
+    let maxPos = 0.06, maxNeg = 0.03;
+    for (const q of pts) {
+      if (isFinite(q.dEul)) { maxPos = Math.max(maxPos, q.dEul); maxNeg = Math.max(maxNeg, -q.dEul); }
+      if (isFinite(q.dVer)) { maxPos = Math.max(maxPos, q.dVer * 2.5); maxNeg = Math.max(maxNeg, -q.dVer * 2.5); }
+    }
+    maxPos = clamp(Math.ceil(maxPos * 20) * 0.05, 0.05, 1.5);
+    maxNeg = clamp(Math.ceil(maxNeg * 20) * 0.05, 0.03, 0.5);
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: tMin, xmax: tMax, ymin: -maxD * 0.35, ymax: maxD,
+      x: 10, y: 24, w: W - 20, h: H - 38,
+      xmin: tMin, xmax: tMax, ymin: -maxNeg, ymax: maxPos,
       xlab: `Temps  ${S.v('t')}`, ylab: `Dérive relative  (${S.v('E')} − ${S.v('E', '0')}) / |${S.v('E', '0')}|`, ny: 4
     });
     svg += S.clip('cl_nc_du', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Dérive d’énergie : Euler (divergent) vs Verlet (borné)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Dérive d’énergie : Euler (divergent) vs Verlet (borné)', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
+    let inner = S.line(G.x0, G.Y(0), G.x0 + G.w, G.Y(0), { c: C.rule, w: 1.1, dash: '4,4' });
     if (pts.length >= 2) {
-      let inner = '';
-      inner += S.curve(pts.map(q => [q.t, q.dEul]), G, { c: '#f43f5e', w: 2.3 });
-      inner += S.curve(pts.map(q => [q.t, q.dRk4]), G, { c: '#38bdf8', w: 2.1 });
-      inner += S.curve(pts.map(q => [q.t, q.dVer]), G, { c: '#22c55e', w: 2.4 });
-      svg += `<g clip-path="url(#cl_nc_du)">${inner}</g>`;
+      inner += S.curve(pts.map(q => [q.t, clamp(q.dEul, -maxNeg * 1.1, maxPos * 1.1)]), G, { c: ic.euler, w: 2.3 });
+      inner += S.curve(pts.map(q => [q.t, q.dRk4]), G, { c: ic.rk4, w: 2.1 });
+      inner += S.curve(pts.map(q => [q.t, q.dVer]), G, { c: ic.verlet, w: 2.4 });
     }
+    svg += `<g clip-path="url(#cl_nc_du)">${inner}</g>`;
   } else {
     // Onglet 3 : Ordre de convergence log10(err) vs log10(Δt)
-    const xs = convData.map(q => q.logDt);
-    const xMin = Math.min(...xs) - 0.1, xMax = Math.max(...xs) + 0.1;
+    const pts = convData.pts;
+    const xs = pts.map(q => q.logDt);
+    const xMin = Math.min(...xs) - 0.14, xMax = Math.max(...xs) + 0.14;
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: xMin, xmax: xMax, ymin: -11.5, ymax: 0.5,
+      x: 10, y: 24, w: W - 20, h: H - 38,
+      xmin: xMin, xmax: xMax, ymin: -12.5, ymax: 1.0,
       xlab: `log₁₀(Δ${S.v('t')})`, ylab: 'log₁₀(erreur de position finale)', ny: 5
     });
     svg += S.clip('cl_nc_cv', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Ordre de convergence en log-log : pentes 1 (Euler), 2 (Verlet), 4 (RK4)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Ordre de convergence en log-log : pentes 1, 2 et 4', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
 
     let inner = '';
-    inner += S.curve(convData.map(q => [q.logDt, q.logE]), G, { c: '#f43f5e', w: 2.3 });
-    inner += S.curve(convData.map(q => [q.logDt, q.logV]), G, { c: '#22c55e', w: 2.3 });
-    inner += S.curve(convData.map(q => [q.logDt, q.logR]), G, { c: '#38bdf8', w: 2.3 });
-    for (const q of convData) {
-      inner += S.circle(G.X(q.logDt), G.Y(q.logE), 4, { fill: '#f43f5e' });
-      inner += S.circle(G.X(q.logDt), G.Y(q.logV), 4, { fill: '#22c55e' });
-      inner += S.circle(G.X(q.logDt), G.Y(q.logR), 4, { fill: '#38bdf8' });
+    inner += S.curve(pts.map(q => [q.logDt, q.logE]), G, { c: ic.euler, w: 2.3 });
+    inner += S.curve(pts.map(q => [q.logDt, q.logV]), G, { c: ic.verlet, w: 2.3 });
+    inner += S.curve(pts.map(q => [q.logDt, q.logR]), G, { c: ic.rk4, w: 2.3 });
+    for (const q of pts) {
+      inner += S.circle(G.X(q.logDt), G.Y(q.logE), 4, { fill: ic.euler });
+      inner += S.circle(G.X(q.logDt), G.Y(q.logV), 4, { fill: ic.verlet });
+      inner += S.circle(G.X(q.logDt), G.Y(q.logR), 4, { fill: ic.rk4 });
     }
+    // Étiquettes des pentes mesurées près de l'extrémité droite
+    const qMid = pts[2];
+    inner += S.text(G.X(qMid.logDt) - 6, G.Y(qMid.logE) - 10, `Euler · pente ${FM.fix(convData.slopeE, 2)}`, { anchor: 'end', size: 12, c: ic.euler, weight: 700 });
+    inner += S.text(G.X(qMid.logDt) - 6, G.Y(qMid.logV) - 10, `Verlet · pente ${FM.fix(convData.slopeV, 2)}`, { anchor: 'end', size: 12, c: ic.verlet, weight: 700 });
+    inner += S.text(G.X(pts[1].logDt) + 8, G.Y(pts[1].logR) + 14, `RK4 · pente ${FM.fix(convData.slopeR, 2)}`, { anchor: 'start', size: 12, c: ic.rk4, weight: 700 });
     svg += `<g clip-path="url(#cl_nc_cv)">${inner}</g>`;
   }
 
@@ -1758,96 +2075,150 @@ function drawGraph(A) {
 /* ---------- Métriques, légende, horloge ---------- */
 function updateReadout(A) {
   const C = A.C;
+  const ic = integratorCols(!!A.p.darkSky);
   const soft2 = A.p.soft * A.p.soft;
-  const inv = invariants(bodies, soft2);
-  const dE = Math.abs((inv.Em - E0) / Math.max(1e-6, Math.abs(E0)));
-  const dL = Math.abs((inv.Lz - L0) / Math.max(1e-6, Math.abs(L0)));
-  A.clock(`t = ${FM.fix(simTime, 2)} · N = ${bodies.length}`);
 
   if (A.tab === 0) {
+    const inv = invariants(bodies, soft2);
+    const dE = Math.abs((inv.Em - E0) / Math.max(1e-6, Math.abs(E0)));
+    const dL = Math.abs((inv.Lz - L0) / Math.max(1e-6, Math.abs(L0)));
+    A.clock(`t = ${FM.fix(simTime, 2)} · N = ${bodies.length}`);
     A.metrics([
-      { label: `Conservation énergie |Δ${mv('E')}/${mv('E', '0')}|`, value: dE < 1e-4 ? dE.toExponential(1) : FM.fix(dE * 100, 2) + ' %', hint: `${mv('E', 'm')} = ${FM.fix(inv.Em, 2)}` },
-      { label: `Moment cinétique ${mv('L', 'z')}`, value: FM.fix(inv.Lz, 2), hint: `dérive |Δ${mv('L')}/${mv('L', '0')}| = ${dL < 1e-4 ? dL.toExponential(1) : FM.fix(dL * 100, 2) + ' %'}` }
+      {
+        label: `Erreur énergie |Δ${mv('E')}/${mv('E', '0')}|`,
+        value: dE === 0 ? '0' : (dE < 1e-4 ? dE.toExponential(1) : FM.fix(dE * 100, 3) + ' %'),
+        hint: `${mv('E', 'm')} = ${FM.fix(inv.Em, 2)} (Verlet symplectique)`
+      },
+      {
+        label: `Moment cinétique ${mv('L', 'z')}`,
+        value: FM.fix(inv.Lz, 2),
+        hint: `dérive |Δ${mv('L')}/${mv('L', '0')}| = ${dL === 0 ? '0' : (dL < 1e-4 ? dL.toExponential(1) : FM.fix(dL * 100, 3) + ' %')}`
+      }
     ]);
-    A.legend([
-      { c: C.Ec, label: `Énergie cinétique ${mv('E', 'c')}` },
-      { c: C.Ep, label: `Énergie potentielle ${mv('E', 'p')}` },
-      { c: C.v, label: `Énergie mécanique ${mv('E', 'm')} + centre G` }
-    ]);
+    if (A.p.showGraph) {
+      A.legend([
+        { c: C.Ec, label: `Énergie cinétique ${mv('E', 'c')}` },
+        { c: C.Ep, label: `Énergie potentielle ${mv('E', 'p')}` },
+        { c: C.v, label: `Énergie mécanique ${mv('E', 'm')}` }
+      ]);
+    } else {
+      const darkBg = !!A.p.darkSky;
+      const leg = A.p.scenario === 'ring'
+        ? [
+          { c: bodyColor(0, darkBg), label: 'Étoile centrale' },
+          { c: bodyColor(2, darkBg), label: 'Lune bergère' },
+          { c: bodyColor(1, darkBg), label: 'Anneau képlérien' }
+        ]
+        : A.p.scenario === 'binary'
+          ? [
+            { c: bodyColor(0, darkBg), label: 'Étoile A' },
+            { c: bodyColor(4, darkBg), label: 'Étoile B' },
+            { c: bodyColor(1, darkBg), label: 'Planètes circumbinaires' }
+          ]
+          : [
+            { c: bodyColor(0, darkBg), label: 'Astre principal' },
+            { c: bodyColor(1, darkBg), label: 'Corps en interaction' },
+            { c: ic.cm, label: 'Centre de masse G', dash: true }
+          ];
+      A.legend(leg);
+    }
   } else if (A.tab === 1) {
-    const last = hist[hist.length - 1] || { dEul: 0, dVer: 0, dRk4: 0 };
+    const last = histDuel.length ? histDuel[histDuel.length - 1] : { dEul: 0, dVer: 0, dRk4: 0 };
+    A.clock(`t = ${FM.fix(duelTime / T_KEP, 1)} T₀ · Δt = ${FM.fix(A.p.dtDuel, 3)}`);
     A.metrics([
-      { label: 'Dérive Euler (ordre 1)', value: FM.fix(last.dEul * 100, 1), unit: '%', hint: 'spirale vers l’extérieur', warn: Math.abs(last.dEul) > 0.05 },
-      { label: 'Erreur Verlet (symplectique)', value: FM.fix(last.dVer * 100, 2), unit: '%', hint: `RK4 : ${FM.fix(last.dRk4 * 100, 3)} %` }
+      {
+        label: 'Dérive Euler (ordre 1)',
+        value: FM.fix(last.dEul * 100, 1),
+        unit: '%',
+        hint: duel && !duel.eulerAlive ? 'orbite éjectée hors du cadre' : 'spirale divergente',
+        warn: Math.abs(last.dEul) > 0.05
+      },
+      {
+        label: 'Erreur Verlet (symplectique)',
+        value: FM.fix(last.dVer * 100, 2),
+        unit: '%',
+        hint: `RK4 : ${Math.abs(last.dRk4) < 1e-5 ? (last.dRk4 * 100).toExponential(1) : FM.fix(last.dRk4 * 100, 4)} %`
+      }
     ]);
     A.legend([
-      { c: '#f43f5e', label: 'Euler explicite (ordre 1)' },
-      { c: '#22c55e', label: 'Störmer–Verlet (symplectique, ordre 2)' },
-      { c: '#38bdf8', label: 'Runge–Kutta RK4 (ordre 4)' }
+      { c: ic.euler,  label: 'Euler explicite (ordre 1)', dash: true },
+      { c: ic.verlet, label: 'Störmer–Verlet (symplectique, ordre 2)' },
+      { c: ic.rk4,    label: 'Runge–Kutta RK4 (ordre 4)' }
     ]);
   } else {
+    A.clock(`t = ${FM.fix(duelTime / T_KEP, 1)} T₀ · e = ${FM.fix(A.p.eccDuel, 2)}`);
     A.metrics([
-      { label: 'Euler : Δt/2 → erreur ÷ 2', value: 'Pente 1', hint: 'ordre 1 : O(Δt)' },
-      { label: 'Verlet ÷ 4 · RK4 ÷ 16', value: 'Pentes 2 et 4', hint: 'Verlet O(Δt²) · RK4 O(Δt⁴)' }
+      { label: 'Pentes mesurées (Euler · Verlet)', value: `${FM.fix(convData.slopeE, 2)} · ${FM.fix(convData.slopeV, 2)}`, hint: 'théorie : ordre 1 et ordre 2' },
+      { label: 'Pente mesurée (RK4)', value: FM.fix(convData.slopeR, 2), hint: 'théorie : ordre 4 (Δt/2 → err ÷ 16)' }
     ]);
     A.legend([
-      { c: '#f43f5e', label: 'Euler (pente 1)' },
-      { c: '#22c55e', label: 'Störmer–Verlet (pente 2)' },
-      { c: '#38bdf8', label: 'RK4 (pente 4)' }
+      { c: ic.euler,  label: `Euler (pente ${FM.fix(convData.slopeE, 2)})` },
+      { c: ic.verlet, label: `Störmer–Verlet (pente ${FM.fix(convData.slopeV, 2)})` },
+      { c: ic.rk4,    label: `RK4 (pente ${FM.fix(convData.slopeR, 2)})` }
     ]);
   }
 }
 
 /* ---------- Assemblage AnimKit ---------- */
 AnimKit.app({
-  code: '',
+  code: 'Mécanique céleste',
   sommaire: 'divers',
-  chapitre: 'Simulation à N corps',
-  titre: 'Simulation du problème à N corps — Intégrateurs et invariants',
-  sousTitre: 'Dynamique gravitationnelle à N corps, invariance galiléenne et comparaison Euler explicite vs Störmer–Verlet symplectique vs RK4',
+  chapitre: 'Mécanique céleste & intégrateurs',
+  titre: 'Problème à N corps',
+  sousTitre: 'Dynamique gravitationnelle, invariants et duel d’intégrateurs (Euler · Verlet · RK4)',
   partie: 'BleuMarine',
   menuCommun: true,
   temps: true,
   pas: 0.03,
   vitesse: 1,
   fichier: 'NCorps',
-  onglets: ['Dynamique à N corps et invariants', 'Duel : Euler vs Verlet vs RK4', 'Ordre de convergence E(Δt)'],
+  onglets: ['Dynamique à N corps', 'Duel d’intégrateurs', 'Ordre de convergence'],
   panneaux: [
-    { id: 'scene', type: 'canvas', titre: 'Système gravitationnel (glisser un corps · molette : zoom)', poids: 1.15, ratioTel: 0.95, zoom: true },
-    { id: 'graph', type: 'svg', titre: 'Bilan énergétique / Dérive / Convergence log-log', poids: 1.0, ratioTel: 0.85 }
+    { id: 'scene', type: 'canvas', titre: 'Scène gravitationnelle (glisser un corps · molette : zoom)', poids: 1.55, ratioTel: 0.95, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Courbes', poids: 1.0, ratioTel: 0.85, si: A => A.tab !== 0 || !!A.p.showGraph }
   ],
   reglages: [
     {
-      titre: 'Préréglages',
+      titre: 'Situations caractéristiques',
       presets: [
-        { label: 'Système planétaire', valeurs: { scenario: 'solar', nBodies: 7, vGal: 0 }, onglets: [0], lecture: true },
-        { label: 'Anneau + lune bergère (N = 45)', valeurs: { scenario: 'ring', nBodies: 45, vGal: 0 }, onglets: [0], lecture: true },
-        { label: 'Amas en relaxation (N = 30)', valeurs: { scenario: 'cluster', nBodies: 30, vGal: 0 }, onglets: [0], lecture: true },
-        { label: 'Invariance galiléenne', valeurs: { scenario: 'solar', nBodies: 5, vGal: 1.2 }, onglets: [0], lecture: true },
-        { label: 'Orbite excentrique (e = 0.5)', valeurs: { eccDuel: 0.50, dtDuel: 0.025 }, onglets: [1, 2], lecture: true }
+        { label: 'Système planétaire',    valeurs: { scenario: 'solar',   nBodies: 7,  vGal: 0 },   onglets: [0], lecture: true },
+        { label: 'Anneau + lune bergère', valeurs: { scenario: 'ring',    nBodies: 45, vGal: 0 },   onglets: [0], lecture: true },
+        { label: 'Amas en relaxation',    valeurs: { scenario: 'cluster', nBodies: 30, vGal: 0 },   onglets: [0], lecture: true },
+        { label: 'Invariance galiléenne', valeurs: { scenario: 'solar',   nBodies: 5,  vGal: 1.2 }, onglets: [0], lecture: true },
+        { label: 'Orbite modérée (e = 0.45)', valeurs: { eccDuel: 0.45, dtDuel: 0.022 }, onglets: [1, 2], lecture: true },
+        { label: 'Forte excentricité (e = 0.65)', valeurs: { eccDuel: 0.65, dtDuel: 0.015 }, onglets: [1, 2], lecture: true }
       ]
     },
     {
-      titre: 'Paramètres à N corps',
+      titre: 'Configuration à N corps',
       onglets: [0],
       items: [
         {
           id: 'scenario', type: 'select', label: 'Configuration', value: 'solar', reinit: true,
           options: [
-            ['solar', 'Système planétaire + géante'],
-            ['ring', 'Anneau képlérien + lune bergère'],
-            ['cluster', 'Amas stellaire en relaxation']
+            ['solar',   'Système planétaire + géante'],
+            ['ring',    'Anneau képlérien + lune bergère'],
+            ['cluster', 'Amas stellaire en relaxation'],
+            ['binary',  'Étoile binaire + circumbinaires']
           ]
         },
+        {
+          type: 'note',
+          html: A => (SCENARIO_INFO[A.p.scenario] || SCENARIO_INFO.solar).note
+        },
         { id: 'nBodies', label: 'Nombre de corps N', min: 3, max: 80, step: 1, value: 7, digits: 0, reinit: true },
-        { id: 'vGal', label: `Vitesse d’entraînement ${mv('V', 'G')} (Galilée)`, min: 0, max: 2.0, step: 0.2, value: 0, digits: 1, reinit: true },
-        { id: 'soft', label: 'Adoucissement ε (collisions)', min: 0.02, max: 0.15, step: 0.01, value: 0.04, digits: 2 }
+        { id: 'vGal', label: `Vitesse d’entraînement ${mv('V', 'G')}`, min: 0, max: 2.0, step: 0.2, value: 0, digits: 1, reinit: true },
+        { id: 'soft', label: 'Adoucissement ε', min: 0.02, max: 0.15, step: 0.01, value: 0.06, digits: 2 }
       ]
     },
     {
       titre: 'Paramètres des intégrateurs',
       onglets: [1, 2],
       items: [
+        {
+          type: 'note',
+          html: () => 'Les trois schémas intègrent la même orbite képlérienne au même pas Δt. Euler explicite injecte de l’énergie et diverge en spirale, tandis que Störmer–Verlet (symplectique) conserve une erreur d’énergie bornée sur longue durée.'
+        },
         { id: 'eccDuel', label: 'Excentricité orbitale e', min: 0.05, max: 0.70, step: 0.05, value: 0.45, digits: 2, reinit: true },
         { id: 'dtDuel', label: 'Pas d’intégration Δt', min: 0.005, max: 0.050, step: 0.005, value: 0.022, digits: 3, reinit: true, onglets: [1] }
       ]
@@ -1855,15 +2226,37 @@ AnimKit.app({
     {
       titre: 'Affichage',
       items: [
-        { id: 'darkSky', type: 'check', label: 'Fond stellaire sombre (trajets lumineux)', value: true },
-        { id: 'keepHist', type: 'check', label: 'Conserver tout l’historique', value: true, onglets: [0, 1] }
+        { id: 'showGraph', type: 'check', label: 'Afficher le graphique', value: false, onglets: [0] },
+        { id: 'longTrails', type: 'check', label: 'Traînées longues', value: false },
+        { id: 'darkSky', type: 'check', label: 'Fond stellaire sombre', value: true },
+        { id: 'showGrid', type: 'check', label: 'Grille de repère', value: false },
+        { id: 'showLabels', type: 'check', label: 'Étiquettes des corps', value: false, onglets: [0] }
       ]
     }
   ],
+  change(A, id, v) {
+    if (id === 'scenario' && SCENARIO_INFO[v]) {
+      A.p.nBodies = SCENARIO_INFO[v].defN;
+    }
+    if (id === 'longTrails' && !v) {
+      for (const b of bodies) {
+        const lim = b.small ? 16 : TRAIL_SHORT;
+        if (b.trail.length > lim) b.trail = b.trail.slice(-lim);
+      }
+      if (gTrail.length > TRAIL_SHORT) gTrail = gTrail.slice(-TRAIL_SHORT);
+      if (duel) {
+        for (const s of [duel.euler, duel.verlet, duel.rk4]) {
+          if (s[1].trail.length > 130) s[1].trail = s[1].trail.slice(-130);
+        }
+      }
+    }
+  },
   aide: {
-    voit: 'Un système de N masses en interaction gravitationnelle mutuelle (onglet 1) ou la comparaison directe des schémas numériques Euler explicite, Störmer–Verlet symplectique et RK4 sur une orbite képlérienne (onglets 2 et 3).',
-    faire: `<ul><li>Onglet 1 : tester l’invariance galiléenne en augmentant ${mv('V', 'G')} (le centre de masse G décrit une droite verte à vitesse constante sans altérer les orbites relatives) et vérifier la conservation de ${mv('E', 'm')} et ${mv('L', 'z')}.</li><li>Onglet 2 : observer comment Euler explicite fait dériver l’orbite en spirale vers l’extérieur tandis que Verlet symplectique garde une erreur d’énergie bornée.</li><li>Onglet 3 : lire les pentes 1, 2 et 4 en échelle log-log lorsque le pas Δt est divisé par deux.</li></ul>`,
-    retenu: 'Les invariants physiques (mouvement rectiligne uniforme du centre de masse, moment cinétique, énergie mécanique) valident le code. Un schéma symplectique (Störmer–Verlet) est indispensable pour préserver la géométrie des orbites sur longue durée.'
+    voit: 'Un système de N masses en interaction gravitationnelle mutuelle avec leurs trajets cométaires lumineux (onglet 1), ou la comparaison directe des schémas numériques Euler explicite, Störmer–Verlet symplectique et Runge–Kutta RK4 sur une orbite képlérienne (onglets 2 et 3).',
+    faire: `<ul><li>Onglet 1 : explorer les configurations (système planétaire, anneau avec lune bergère, amas stellaire, étoile binaire), tester l’invariance galiléenne en augmentant ${mv('V', 'G')} (le centre de masse G décrit une droite verte à vitesse constante) et afficher le graphique pour vérifier la conservation de ${mv('E', 'm')} et ${mv('L', 'z')}.</li><li>Onglet 2 : observer au même pas Δt comment Euler explicite fait diverger l’orbite en spirale vers l’extérieur tandis que Störmer–Verlet symplectique reste collé à l’ellipse exacte avec une erreur d’énergie bornée.</li><li>Onglet 3 : lire les pentes mesurées 1, 2 et 4 en échelle log-log lorsque le pas Δt est divisé par deux.</li></ul>`,
+    modele: `Dynamique newtonienne plane (2D, ${mv('G')} = 1) avec potentiel adouci −${mv('m', 'i')}${mv('m', 'j')}/√(${mv('r', 'ij', '2')} + ε²) en N corps pour éviter les singularités de collision. L’onglet 1 est intégré par schéma symplectique Velocity Verlet ; les onglets 2 et 3 comparent Euler explicite (ordre 1), Velocity Verlet (symplectique, ordre 2) et RK4 (ordre 4) sur le problème à 2 corps képlérien exact (ε = 0).`,
+    cours: `Conservation de l’énergie mécanique ${mv('E', 'm')} = ${mv('E', 'c')} + ${mv('E', 'p')}, du moment cinétique ${mv('L', 'z')} et mouvement rectiligne uniforme du centre de masse G (invariance galiléenne). Intérêt des schémas symplectiques pour les systèmes hamiltoniens sur longue durée.`,
+    plus: 'Pistes de TIPE : coût en O(N²) des interactions directes vs algorithme de Barnes–Hut en O(N log N), comparaison sur plusieurs centaines d’orbites entre Verlet symplectique et RK4 (légère dérive séculaire de RK4 à pas fixe), ou intégrateurs symplectiques d’ordre supérieur (Yoshida 4).'
   },
   init(A) {
     A.drag('scene', {
@@ -1886,7 +2279,9 @@ AnimKit.app({
           bodies[dragIdx].x = wx;
           bodies[dragIdx].y = wy;
           bodies[dragIdx].trail = [{ x: wx, y: wy }];
-          E0 = invariants(bodies, A.p.soft * A.p.soft).Em;
+          const inv0 = invariants(bodies, A.p.soft * A.p.soft);
+          E0 = inv0.Em;
+          L0 = inv0.Lz;
           A.render();
         } else {
           const P = A.panels.scene;
@@ -1904,32 +2299,53 @@ AnimKit.app({
   },
   step(A, dt) {
     const cdt = Math.min(dt, 0.04);
-    const soft2 = A.p.soft * A.p.soft;
-    // Onglet 1 : Verlet à sous-pas fins pour N corps
-    const nSub = bodies.length > 25 ? 3 : 8;
-    const subDt = cdt / nSub;
-    for (let k = 0; k < nSub; k++) stepVerlet(bodies, subDt, soft2);
-    for (const b of bodies) {
-      b.trail.push({ x: b.x, y: b.y });
-      if (b.trail.length > MAX_TRAIL) b.trail.shift();
-    }
-    const inv = invariants(bodies, soft2);
-    gTrail.push({ x: inv.gx, y: inv.gy });
-    if (gTrail.length > MAX_TRAIL) gTrail.shift();
+    const maxTrail = A.p.longTrails ? TRAIL_LONG : TRAIL_SHORT;
 
-    // Onglet 2 : Duel au pas Δt choisi par l'utilisateur
-    if (duel) {
-      const h = A.p.dtDuel;
-      stepEuler(duel.euler, h, 1e-4);
-      stepVerlet(duel.verlet, h, 1e-4);
-      stepRK4(duel.rk4, h, 1e-4);
-      for (const s of [duel.euler, duel.verlet, duel.rk4]) {
-        s[1].trail.push({ x: s[1].x, y: s[1].y });
-        if (s[1].trail.length > MAX_TRAIL * 2) s[1].trail.shift();
+    if (A.tab === 0) {
+      // Onglet 1 : Velocity Verlet à sous-pas fins pour N corps
+      const soft2 = A.p.soft * A.p.soft;
+      const nSub = bodies.length > 55 ? 10 : 16;
+      const subDt = cdt / nSub;
+      for (let k = 0; k < nSub; k++) stepVerlet(bodies, subDt, soft2);
+      for (const b of bodies) {
+        b.trail.push({ x: b.x, y: b.y });
+        const lim = b.small ? (A.p.longTrails ? 34 : 16) : maxTrail;
+        while (b.trail.length > lim) b.trail.shift();
       }
+      const inv = invariants(bodies, soft2);
+      gTrail.push({ x: inv.gx, y: inv.gy });
+      while (gTrail.length > maxTrail) gTrail.shift();
+      simTime += cdt;
+      recordHistN(A);
+    } else if (duel) {
+      // Onglets 2 & 3 : Duel au pas exact h = dtDuel, synchronisé sur le temps physique
+      const h = A.p.dtDuel;
+      const maxDuelTrail = A.p.longTrails ? TRAIL_LONG * 2 : 130;
+      duelAcc += cdt * 1.15;
+      let guard = 0;
+      while (duelAcc >= h * 0.5 && guard < 12) {
+        if (duel.eulerAlive) {
+          stepEuler(duel.euler, h, 0);
+          const ep = duel.euler[1];
+          if (!isFinite(ep.x) || !isFinite(ep.y) || Math.hypot(ep.x, ep.y) > 12) {
+            duel.eulerAlive = false;
+          } else {
+            ep.trail.push({ x: ep.x, y: ep.y });
+            while (ep.trail.length > maxDuelTrail) ep.trail.shift();
+          }
+        }
+        stepVerlet(duel.verlet, h, 0);
+        stepRK4(duel.rk4, h, 0);
+        for (const s of [duel.verlet, duel.rk4]) {
+          s[1].trail.push({ x: s[1].x, y: s[1].y });
+          while (s[1].trail.length > maxDuelTrail) s[1].trail.shift();
+        }
+        duelTime += h;
+        duelAcc -= h;
+        guard++;
+      }
+      recordHistDuel();
     }
-    simTime += cdt;
-    recordHist(A);
   },
   draw(A) {
     drawScene(A);

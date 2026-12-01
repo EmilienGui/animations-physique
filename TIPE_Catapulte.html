@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Simulation de l&#x27;assistance gravitationnelle (changement de référentiel planète vs Soleil, triangle des vitesses V = v + V_P, déviation hyperbolique δ = 2 arcsin(1/e), passage arrière accélérant vs avant freinant) et transfert interplanétaire de Hohmann.">
+<meta name="description" content="Simulation 3 corps de l’assistance gravitationnelle (référentiel héliocentrique vs planétaire, hodographe des vitesses, sphère d’influence et coniques raccordées), 9 missions spatiales réelles (Voyager 2, Galileo, Cassini, Rosetta, New Horizons, Juno, JUICE, BepiColombo, Parker) et transfert de Hohmann.">
 <meta name="generator" content="AnimKit · E. Guillaume">
 <title>Catapulte gravitationnelle et transferts orbitaux</title>
 <style>
@@ -674,7 +674,6 @@ function app(cfg){
   document.addEventListener('fullscreenchange',syncMenu);
 
   const sommaireHref=(()=>{
-    if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
     const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
@@ -1130,196 +1129,762 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 
 // @titre Catapulte gravitationnelle et transferts orbitaux
 // @sortie ../TIPE_Catapulte.html
-// @description Simulation de l'assistance gravitationnelle (changement de référentiel planète vs Soleil, triangle des vitesses V = v + V_P, déviation hyperbolique δ = 2 arcsin(1/e), passage arrière accélérant vs avant freinant) et transfert interplanétaire de Hohmann.
+// @description Simulation 3 corps de l’assistance gravitationnelle (référentiel héliocentrique vs planétaire, hodographe des vitesses, sphère d’influence et coniques raccordées), 9 missions spatiales réelles (Voyager 2, Galileo, Cassini, Rosetta, New Horizons, Juno, JUICE, BepiColombo, Parker) et transfert de Hohmann.
 'use strict';
 /* =====================================================================
    TIPE · Catapulte gravitationnelle et transferts orbitaux
-   Broucke (AIAA 1988) · Van Allen (Am. J. Phys. 2003)
-   - Onglet 1 : Survol hyperbolique et changement de référentiel :
-                comparaison directe entre le référentiel planétaire
-                (||v_+|| = ||v_-||, déviation δ sans gain d'énergie) et
-                le référentiel héliocentrique (V = v + V_P, saut durable ΔV).
-   - Onglet 2 : Loi de déviation δ(b) et gain héliocentrique ΔV(b) en
-                fonction du paramètre d'impact b (arrière > 0 vs avant < 0).
-   - Onglet 3 : Transfert orbital de Hohmann (Terre -> Mars / Jupiter),
-                fenêtre de tir et bilan énergétique (effet Oberth).
+   Broucke (AIAA 1988) · Van Allen (Am. J. Phys. 2003) · Standish (JPL)
+   - Onglet 1 : Survol 3 corps (Soleil + planète réelle) intégré depuis
+                le périapse (Dormand–Prince 5(4)), vue côte à côte
+                Héliocentrique | Planète, Système solaire ou Planète fixe.
+                Courbes V(t), v'(t) et énergies E_m(t), E'_m(t) masquées
+                par défaut (interrupteur « Afficher les courbes »).
+   - Onglet 2 : Hodographe des vitesses (v = V_P + v', cercle v_∞,
+                analogie balle/raquette, recul planétaire) & carte des
+                zones d’influence (Laplace, Hill, coniques raccordées) +
+                diagrammes interactifs cliquables ΔV(r_p) et ΔV(φ).
+   - Onglet 3 : 9 missions spatiales réelles reconstruites par arcs
+                képlériens (solveur de Lambert) sur les éphémérides JPL :
+                Voyager 2, Galileo, Cassini–Huygens, Rosetta, New Horizons,
+                Juno, JUICE, BepiColombo et Parker Solar Probe.
+   - Onglet 4 : Transfert de Hohmann (intérieur & extérieur : Mercure,
+                Vénus, Mars, Jupiter, Saturne), fenêtre de tir et coût Δv.
    ===================================================================== */
+
 const M = AnimKit.M, FM = AnimKit.fmt;
-const TAU = 2 * Math.PI;
+const PI = Math.PI, TAU = 2 * PI, DEG = PI / 180;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mv = (s, i, e) => M.v(s, i, e);
 
-// Unités physiques lisibles en km/s pour le survol (onglets 1 & 2)
-// Paramètre gravitationnel effectif GM_P choisi pour que b en rayons planétaires R_P donne les vitesses réelles en km/s
-const GM_PLANET = 1200; // (km/s)² · R_P
-const R_PLANET = 1.0;   // rayon de la planète en unités R_P
+/* ---------- Constantes astrophysiques réelles (km, s) ---------- */
+const UA = 1.495978707e8;       // km
+const JOUR = 86400;             // s
+const MU_S = 1.32712440018e11;  // km³/s²
+const M_SOL = 1.9885e30;        // kg
+const MU_AU_DAY = MU_S * JOUR * JOUR / (UA * UA * UA); // UA³/j²
+const AU_DAY_KMS = UA / JOUR;   // 1 UA/j en km/s (~1731.46)
 
-let fly = null;         // état du survol (onglets 1 & 2)
-let hoh = null;         // état du transfert interplanétaire (onglet 3)
-let hist = [];          // [{t, vRel, vHelio}]
-let simTime = 0;
-let viewMap = { ox: 0, oy: 0, sc: 1 };
+const PLANETES = {
+  mercure: { nom: 'Mercure', a: 0.3871, mu: 22032,     R: 2440,  M: 3.301e23, coul: '#b8b2ab', defV: 5, defRp: 1.2 },
+  venus:   { nom: 'Vénus',   a: 0.7233, mu: 324859,    R: 6052,  M: 4.867e24, coul: '#f0d9a0', defV: 6, defRp: 1.2 },
+  terre:   { nom: 'Terre',   a: 1.0000, mu: 398600,    R: 6371,  M: 5.972e24, coul: '#5b8fd6', defV: 6, defRp: 1.2 },
+  mars:    { nom: 'Mars',    a: 1.5237, mu: 42828,     R: 3390,  M: 6.417e23, coul: '#d9744a', defV: 5, defRp: 1.2 },
+  jupiter: { nom: 'Jupiter', a: 5.2029, mu: 126686534, R: 69911, M: 1.898e27, coul: '#d8b48a', defV: 6, defRp: 8.0 },
+  saturne: { nom: 'Saturne', a: 9.5367, mu: 37931187,  R: 58232, M: 5.683e26, coul: '#e3cf9a', defV: 5, defRp: 4.0 },
+  uranus:  { nom: 'Uranus',  a: 19.189, mu: 5793939,   R: 25362, M: 8.681e25, coul: '#9fdde6', defV: 8, defRp: 3.0 },
+  neptune: { nom: 'Neptune', a: 30.070, mu: 6836529,   R: 24622, M: 1.024e26, coul: '#4f73d9', defV: 8, defRp: 2.0 },
+  pluton:  { nom: 'Pluton',  a: 39.482, mu: 871,       R: 1188,  M: 1.303e22, coul: '#d8c3a5', defV: 5, defRp: 2.0 }
+};
+const ORDER_8 = ['mercure', 'venus', 'terre', 'mars', 'jupiter', 'saturne', 'uranus', 'neptune'];
 
-function sampleHist(arr, tMin, maxPts = 420) {
-  const src = tMin > 0 ? arr.filter(q => q.t >= tMin) : arr;
-  if (src.length <= maxPts) return src;
+/* ---------- Éléments orbitaux moyens (Standish / JPL, J2000 + taux/siècle) ---------- */
+const ELEM = {
+  mercure: [[0.38709927, 0.20563593,  7.00497902, 252.25032350,  77.45779628,  48.33076593], [ 0.00000037,  0.00001906, -0.00594749, 149472.67411175,  0.16047689, -0.12534081]],
+  venus:   [[0.72333566, 0.00677672,  3.39467605, 181.97909950, 131.60246718,  76.67984255], [ 0.00000390, -0.00004107, -0.00078890,  58517.81538729,  0.00268329, -0.27769418]],
+  terre:   [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193,   0.00000000], [ 0.00000562, -0.00004392, -0.01294668,  35999.37244981,  0.32327364,  0.00000000]],
+  mars:    [[1.52371034, 0.09339410,  1.84969142,  -4.55343205, -23.94362959,  49.55953891], [ 0.00001847,  0.00007882, -0.00813131,  19140.30268499,  0.44441088, -0.29257343]],
+  jupiter: [[5.20288700, 0.04838624,  1.30439695,  34.39644051,  14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714,   3034.74612775,  0.21252668,  0.20469106]],
+  saturne: [[9.53667594, 0.05386179,  2.48599187,  49.95424423,  92.59887831, 113.66242448], [-0.00125060, -0.00050991,  0.00193609,   1222.49362201, -0.41897216, -0.28867794]],
+  uranus:  [[19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630,  74.01692503], [-0.00196176, -0.00004397, -0.00242939,    428.48202785,  0.40805281,  0.04240589]],
+  neptune: [[30.06992276, 0.00859048, 1.77004347, -55.12002969,  44.96476227, 131.78422574], [ 0.00026291,  0.00005105,  0.00035372,    218.45945325, -0.32241464, -0.00508664]],
+  pluton:  [[39.48211675, 0.24882730,17.14001206, 238.92903833, 224.06891629, 110.30393684], [-0.00031596,  0.00005170,  0.00004818,    145.20780515, -0.04062942, -0.01183482]]
+};
+
+/* ---------- 9 missions spatiales réelles (dates historiques + arcs Lambert) ---------- */
+const MISSION_DEFS = {
+  voyager2: {
+    nom: 'Voyager 2 (1977–1989)',
+    cible: 'Neptune (30,1 UA) · évasion',
+    dvHoh: 16.0,
+    resume: 'Le « Grand Tour » : un alignement rare des quatre géantes (tous les 175 ans) a permis d’enchaîner 4 accélérations successives jusqu’à quitter le Système solaire.',
+    evts: [
+      { corps: 'terre',   date: [1977, 8, 20], alt: 'Lancement Titan IIIE' },
+      { corps: 'jupiter', date: [1979, 7,  9], alt: '570 000 km', nrev: 0 },
+      { corps: 'saturne', date: [1981, 8, 26], alt: '101 000 km', nrev: 0 },
+      { corps: 'uranus',  date: [1986, 1, 24], alt: '81 500 km',  nrev: 0 },
+      { corps: 'neptune', date: [1989, 8, 25], alt: '4 950 km',   nrev: 0 }
+    ]
+  },
+  cassini: {
+    nom: 'Cassini–Huygens (1997–2004)',
+    cible: 'Saturne (9,54 UA)',
+    dvHoh: 15.7,
+    resume: 'Trop lourde (5,7 t) pour un transfert direct vers Saturne, Cassini a enchaîné 2 survols de Vénus, 1 de la Terre puis 1 de Jupiter (trajectoire VVEJGA).',
+    evts: [
+      { corps: 'terre',   date: [1997, 10, 15], alt: 'Lancement Titan IVB' },
+      { corps: 'venus',   date: [1998,  4, 26], alt: '284 km',        nrev: 0 },
+      { corps: 'venus',   date: [1999,  6, 24], alt: '623 km',        nrev: 0 },
+      { corps: 'terre',   date: [1999,  8, 18], alt: '1 171 km',      nrev: 0 },
+      { corps: 'jupiter', date: [2000, 12, 30], alt: '9,7 M km',      nrev: 0 },
+      { corps: 'saturne', date: [2004,  7,  1], alt: 'Insertion SOI', nrev: 0 }
+    ]
+  },
+  galileo: {
+    nom: 'Galileo (1989–1995)',
+    cible: 'Jupiter (5,20 UA)',
+    dvHoh: 14.4,
+    resume: 'Première trajectoire VEEGA de l’histoire : après l’abandon de l’étage Centaur, Galileo a survolé Vénus puis deux fois la Terre (orbite résonante de 2 ans) pour atteindre Jupiter.',
+    evts: [
+      { corps: 'terre',   date: [1989, 10, 18], alt: 'Navette Atlantis' },
+      { corps: 'venus',   date: [1990,  2, 10], alt: '16 100 km',      nrev: 0 },
+      { corps: 'terre',   date: [1990, 12,  8], alt: '960 km',         nrev: 0 },
+      { corps: 'terre',   date: [1992, 12,  8], alt: '303 km',         nrev: 1, br: 'right' },
+      { corps: 'jupiter', date: [1995, 12,  7], alt: 'Insertion JOI',  nrev: 0 }
+    ]
+  },
+  rosetta: {
+    nom: 'Rosetta · ESA (2004–2014)',
+    cible: 'Comète 67P (3,46 UA)',
+    dvHoh: 13.8,
+    resume: 'Trois survols de la Terre et un rase-mottes de Mars (250 km) pour hisser Rosetta jusqu’à la comète 67P/Tchourioumov–Guérassimenko et y poser Philae.',
+    evts: [
+      { corps: 'terre',  date: [2004,  3,  2], alt: 'Lancement Ariane 5' },
+      { corps: 'terre',  date: [2005,  3,  4], alt: '1 955 km',       nrev: 1, br: 'right' },
+      { corps: 'mars',   date: [2007,  2, 25], alt: '250 km',         nrev: 1, br: 'right' },
+      { corps: 'terre',  date: [2007, 11, 13], alt: '5 295 km',       nrev: 0 },
+      { corps: 'terre',  date: [2009, 11, 13], alt: '2 481 km',       nrev: 1, br: 'right' },
+      { corps: 'comete', date: [2014,  8,  6], alt: 'Rendez-vous 67P', nrev: 0 }
+    ]
+  },
+  newhorizons: {
+    nom: 'New Horizons (2006–2015)',
+    cible: 'Pluton (39,5 UA)',
+    dvHoh: 15.8,
+    resume: 'Lancée directement sur une hyperbole d’évasion solaire, New Horizons a utilisé Jupiter pour gagner ~4 km/s et raccourcir son voyage vers Pluton de 3 ans.',
+    evts: [
+      { corps: 'terre',   date: [2006, 1, 19], alt: 'Atlas V 551 (record)' },
+      { corps: 'jupiter', date: [2007, 2, 28], alt: '2,3 M km',            nrev: 0 },
+      { corps: 'pluton',  date: [2015, 7, 14], alt: '12 500 km',           nrev: 0 }
+    ]
+  },
+  juno: {
+    nom: 'Juno (2011–2016)',
+    cible: 'Jupiter (5,20 UA)',
+    dvHoh: 14.4,
+    resume: 'Archétype du « retour Terre » (ΔV-EGA) : lancée sur une ellipse montant à 2,25 UA, Juno y effectue une manœuvre en espace profond puis revient frôler la Terre (+7,3 km/s) pour filer vers Jupiter.',
+    evts: [
+      { corps: 'terre',   date: [2011,  8, 5], alt: 'Lancement Atlas V' },
+      { corps: 'terre',   date: [2013, 10, 9], alt: '559 km (+7,3 km/s)', nrev: 1, br: 'right' },
+      { corps: 'jupiter', date: [2016,  7, 5], alt: 'Insertion polaire',  nrev: 0 }
+    ]
+  },
+  juice: {
+    nom: 'JUICE · ESA (2023–2031)',
+    cible: 'Jupiter · lunes glacées',
+    dvHoh: 14.4,
+    resume: 'Mission européenne vers Ganymède, Callisto et Europe : premier double survol Lune–Terre de l’histoire (août 2024), suivi de Vénus (2025) et deux retours Terre (2026, 2029).',
+    evts: [
+      { corps: 'terre',   date: [2023, 4, 14], alt: 'Lancement Ariane 5' },
+      { corps: 'terre',   date: [2024, 8, 20], alt: 'Double survol Lune–Terre', nrev: 1, br: 'right' },
+      { corps: 'venus',   date: [2025, 8, 31], alt: 'Survol Vénus',             nrev: 1, br: 'right' },
+      { corps: 'terre',   date: [2026, 9, 29], alt: 'Survol Terre 2',           nrev: 0 },
+      { corps: 'terre',   date: [2029, 1, 18], alt: 'Survol Terre 3',           nrev: 1, br: 'right' },
+      { corps: 'jupiter', date: [2031, 7, 21], alt: 'Insertion Jupiter',        nrev: 0 }
+    ]
+  },
+  bepicolombo: {
+    nom: 'BepiColombo (2018–2026)',
+    cible: 'Mercure (0,39 UA) · freinage',
+    dvHoh: 17.2,
+    resume: 'Plonger vers Mercure accélère fortement la sonde : BepiColombo enchaîne 9 survols (Terre, 2×Vénus, 6×Mercure) en passant devant les planètes pour freiner et s’ajuster à l’orbite de Mercure.',
+    evts: [
+      { corps: 'terre',   date: [2018, 10, 20], alt: 'Lancement Ariane 5' },
+      { corps: 'terre',   date: [2020,  4, 10], alt: '12 689 km', nrev: 1, br: 'right' },
+      { corps: 'venus',   date: [2020, 10, 15], alt: '10 720 km', nrev: 0 },
+      { corps: 'venus',   date: [2021,  8, 10], alt: '552 km',    nrev: 1, br: 'left' },
+      { corps: 'mercure', date: [2021, 10,  1], alt: '199 km',    nrev: 0 },
+      { corps: 'mercure', date: [2022,  6, 23], alt: '200 km',    nrev: 2, br: 'right' },
+      { corps: 'mercure', date: [2023,  6, 19], alt: '236 km',    nrev: 3, br: 'right' },
+      { corps: 'mercure', date: [2024,  9,  4], alt: '165 km',    nrev: 4, br: 'right' },
+      { corps: 'mercure', date: [2024, 12,  1], alt: '37 626 km', nrev: 1, br: 'right' },
+      { corps: 'mercure', date: [2025,  1,  8], alt: '295 km',    nrev: 0 },
+      { corps: 'mercure', date: [2026, 11, 21], alt: 'Insertion Mercure', nrev: 7, br: 'left' }
+    ]
+  },
+  parker: {
+    nom: 'Parker Solar Probe (2018–2025)',
+    cible: 'Couronne solaire (0,046 UA)',
+    dvHoh: 28.5,
+    resume: 'Pour frôler le Soleil, il faut annuler presque toute la vitesse orbitale terrestre (~30 km/s) : 7 freinages devant Vénus abaissent le périhélie à 0,046 UA (< 10 rayons solaires, record ~192 km/s).',
+    evts: [
+      { corps: 'terre', date: [2018,  8, 12], alt: 'Delta IV Heavy' },
+      { corps: 'venus', date: [2018, 10,  3], alt: '2 415 km (q → 0,166 UA)', nrev: 0 },
+      { corps: 'venus', date: [2019, 12, 26], alt: '3 010 km (q → 0,130 UA)', nrev: 3, br: 'left' },
+      { corps: 'venus', date: [2020,  7, 11], alt: '838 km (q → 0,095 UA)',   nrev: 1, br: 'left' },
+      { corps: 'venus', date: [2021,  2, 20], alt: '2 385 km (q → 0,074 UA)', nrev: 1, br: 'left' },
+      { corps: 'venus', date: [2021, 10, 16], alt: '3 811 km (q → 0,062 UA)', nrev: 2, br: 'left' },
+      { corps: 'venus', date: [2023,  8, 21], alt: '3 990 km (q → 0,053 UA)', nrev: 6, br: 'left' },
+      { corps: 'venus', date: [2024, 11,  6], alt: '376 km (q → 0,046 UA)',   nrev: 4, br: 'left' },
+      { corps: 'soleil', date: [2025, 5,  5], alt: 'Périhélie record 0,046 UA (~192 km/s)', finalKepler: { q: 0.046, Q: 0.733 } }
+    ]
+  }
+};
+
+/* ---------- État global & caches ---------- */
+let TRAJ = null;
+let flyKey = '';
+let flyT = 0;
+let hoh = null;
+let tRaq = 0;
+let starCache = { key: '', cv: null };
+let spriteCache = new Map();
+let zoneCache = { key: '', cv: null };
+let graphCurveCache = { key: '', d: null, tw: 1 };
+let missionCache = new Map();
+let MS = null;       // mission active
+let misJd = 0;
+let misBar = null;   // repère cliquable du bandeau V(t) dans l'onglet Missions
+let hodoGraphs = { gRp: null, gPhi: null }; // repères SVG cliquables dans l'onglet 2
+
+/* ---------- Utilitaires dates & formatage ---------- */
+function dateToJD(y, m, d) {
+  let Y = y, Mo = m;
+  if (Mo <= 2) { Y -= 1; Mo += 12; }
+  const A = Math.floor(Y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  return Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (Mo + 1)) + d + B - 1524.5;
+}
+function jdToDateStr(J) {
+  const Z = Math.floor(J + 0.5), F = J + 0.5 - Z;
+  const al = Math.floor((Z - 1867216.25) / 36524.25);
+  const A = Z + 1 + al - Math.floor(al / 4);
+  const B = A + 1524, C = Math.floor((B - 122.1) / 365.25);
+  const D = Math.floor(365.25 * C), E = Math.floor((B - D) / 30.6001);
+  const j = Math.floor(B - D - Math.floor(30.6001 * E) + F);
+  const mo = E < 14 ? E - 1 : E - 13;
+  const an = mo > 2 ? C - 4716 : C - 4715;
+  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  return `${j} ${mois[clamp(mo - 1, 0, 11)]} ${an}`;
+}
+function fmtInt(x) {
+  const s = Math.round(x).toString();
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+/* ---------- Physique du survol 3 corps (Soleil + planète) ---------- */
+function orbitOf(plKey) {
+  const p = PLANETES[plKey] || PLANETES.jupiter;
+  const a = p.a * UA;
+  const V = Math.sqrt(MU_S / a);
+  const w = V / a;
+  return { p, a, V, w, T: TAU / w };
+}
+function posPlanetCirc(t, O) {
+  const c = Math.cos(O.w * t), s = Math.sin(O.w * t);
+  return [O.a * c, O.a * s, -O.V * s, O.V * c];
+}
+function zonesOf(plKey) {
+  const p = PLANETES[plKey] || PLANETES.jupiter;
+  const a = p.a * UA, q = p.M / M_SOL;
+  return {
+    egal: a * Math.sqrt(q),
+    laplace: a * Math.pow(q, 0.4),
+    hill: a * Math.cbrt(q / 3)
+  };
+}
+const rot2 = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+
+function flybyAnalytic(plKey, vInf, rpR, phiDeg, side) {
+  const O = orbitOf(plKey), p = O.p, mu = p.mu;
+  const rp = rpR * p.R;
+  const e = 1 + (rp * vInf * vInf) / mu;
+  const delta = 2 * Math.asin(clamp(1 / e, 0, 1));
+  const vp = Math.sqrt(vInf * vInf + (2 * mu) / rp);
+  const Vh = [0, O.V];
+  const uin = rot2([0, 1], phiDeg * DEG);
+  const cas = [1, -1].map(s => {
+    const uout = rot2(uin, s * delta);
+    const vpd = rot2(uin, s * delta * 0.5);
+    const rpd = rot2(vpd, -s * PI * 0.5);
+    const vin = [Vh[0] + vInf * uin[0], Vh[1] + vInf * uin[1]];
+    const vout = [Vh[0] + vInf * uout[0], Vh[1] + vInf * uout[1]];
+    return {
+      s, uout, vpd, rpd, vin, vout,
+      gain: Math.hypot(vout[0], vout[1]) - Math.hypot(vin[0], vin[1]),
+      derriere: rpd[1] < 0
+    };
+  });
+  const wantBack = side === 'derriere';
+  const ok = cas.filter(k => k.derriere === wantBack);
+  let c, forced = false;
+  if (ok.length === 1) c = ok[0];
+  else {
+    forced = ok.length === 0;
+    c = wantBack
+      ? (cas[0].gain >= cas[1].gain ? cas[0] : cas[1])
+      : (cas[0].gain < cas[1].gain ? cas[0] : cas[1]);
+  }
+  const Vmin = Math.hypot(c.vin[0], c.vin[1]);
+  const Vout = Math.hypot(c.vout[0], c.vout[1]);
+  const dvNorm = 2 * vInf * Math.sin(delta * 0.5);
+  return {
+    p, O, mu, rp, rpR, vInf, e, delta, deltaDeg: delta / DEG, vp,
+    uin, uout: c.uout, s: c.s, rpd: c.rpd, vpd: c.vpd,
+    vin: c.vin, vout: c.vout, Vh, Vmin, Vout,
+    gain: Vout - Vmin, dvNorm,
+    derriere: c.derriere, forced,
+    recoil: (800 * dvNorm * 1000) / p.M
+  };
+}
+
+/* ---------- Intégration 3 corps adaptative Dormand–Prince 5(4) ---------- */
+const DP = {
+  c: [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1],
+  a: [
+    [],
+    [1 / 5],
+    [3 / 40, 9 / 40],
+    [44 / 45, -56 / 15, 32 / 9],
+    [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729],
+    [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656],
+    [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]
+  ],
+  b: [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84, 0],
+  e: [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]
+};
+
+function deriv3B(t, y, O, mu) {
+  const x = y[0], yy = y[1], vx = y[2], vy = y[3];
+  const r2 = x * x + yy * yy + 1e-6;
+  const r3 = r2 * Math.sqrt(r2);
+  const q = posPlanetCirc(t, O);
+  const dx = x - q[0], dy = yy - q[1];
+  const d2 = dx * dx + dy * dy + 1e-6;
+  const d3 = d2 * Math.sqrt(d2);
+  return [vx, vy, -MU_S * x / r3 - mu * dx / d3, -MU_S * yy / r3 - mu * dy / d3];
+}
+
+function integrateDP54(y0, t0, t1, O, mu, Rp) {
+  const dir = Math.sign(t1 - t0);
+  const ts = [t0], ys = [y0.slice()];
+  let t = t0, y = y0.slice(), h = dir * 15, n = 0;
+  const k = new Array(7);
+  while (dir * (t1 - t) > 0 && n < 24000) {
+    if (dir * (t + h - t1) > 0) h = t1 - t;
+    for (let i = 0; i < 7; i++) {
+      const yi = [y[0], y[1], y[2], y[3]];
+      const ai = DP.a[i];
+      for (let m = 0; m < i; m++) {
+        const w = h * ai[m];
+        if (w === 0) continue;
+        yi[0] += w * k[m][0]; yi[1] += w * k[m][1];
+        yi[2] += w * k[m][2]; yi[3] += w * k[m][3];
+      }
+      k[i] = deriv3B(t + DP.c[i] * h, yi, O, mu);
+    }
+    const yn = [y[0], y[1], y[2], y[3]];
+    let err = 0;
+    for (let j = 0; j < 4; j++) {
+      let s = 0, ej = 0;
+      for (let i = 0; i < 7; i++) { s += DP.b[i] * k[i][j]; ej += DP.e[i] * k[i][j]; }
+      yn[j] += h * s;
+      err = Math.max(err, Math.abs(h * ej) / (j < 2 ? 2e-2 : 2e-8));
+    }
+    if (err <= 1 || Math.abs(h) < 1e-2) {
+      t += h; y = yn; ts.push(t); ys.push(y.slice()); n++;
+      const q = posPlanetCirc(t, O);
+      if (Math.hypot(y[0] - q[0], y[1] - q[1]) < Rp * 0.995) break;
+    }
+    h *= clamp(0.9 * Math.pow(Math.max(err, 1e-12), -0.2), 0.2, 5);
+  }
+  return { ts, ys };
+}
+
+function keplerHelioArc(y0, duree, nPts) {
+  const pts = [[0, y0[0], y0[1]]];
+  const sub = 12, dt = duree / (nPts * sub);
+  let x = y0[0], y = y0[1], vx = y0[2], vy = y0[3], t = 0;
+  const f = (ax, ay) => {
+    const r2 = ax * ax + ay * ay + 1e-6, inv = -MU_S / (r2 * Math.sqrt(r2));
+    return [ax * inv, ay * inv];
+  };
+  for (let i = 0; i < nPts * sub; i++) {
+    const a1 = f(x, y);
+    const x2 = x + 0.5 * dt * vx, y2 = y + 0.5 * dt * vy;
+    const vx2 = vx + 0.5 * dt * a1[0], vy2 = vy + 0.5 * dt * a1[1];
+    const a2 = f(x2, y2);
+    const x3 = x + 0.5 * dt * vx2, y3 = y + 0.5 * dt * vy2;
+    const vx3 = vx + 0.5 * dt * a2[0], vy3 = vy + 0.5 * dt * a2[1];
+    const a3 = f(x3, y3);
+    const x4 = x + dt * vx3, y4 = y + dt * vy3;
+    const vx4 = vx + dt * a3[0], vy4 = vy + dt * a3[1];
+    const a4 = f(x4, y4);
+    x += (dt / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
+    y += (dt / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
+    vx += (dt / 6) * (a1[0] + 2 * a2[0] + 2 * a3[0] + a4[0]);
+    vy += (dt / 6) * (a1[1] + 2 * a2[1] + 2 * a3[1] + a4[1]);
+    t += dt;
+    if ((i + 1) % sub === 0) pts.push([t, x, y]);
+  }
+  return pts;
+}
+
+function computeFlyby(A) {
+  const rpR = Math.pow(10, A.p.logRp);
+  const key = `${A.p.planete}|${A.p.vInf.toFixed(2)}|${rpR.toFixed(4)}|${A.p.phiDeg}|${A.p.side}`;
+  if (TRAJ && flyKey === key) return TRAJ;
+  flyKey = key;
+
+  const S = flybyAnalytic(A.p.planete, A.p.vInf, rpR, A.p.phiDeg, A.p.side);
+  const O = S.O, p = S.p, Z = zonesOf(A.p.planete);
+  const Pp = posPlanetCirc(0, O);
+  const y0 = [
+    Pp[0] + S.rp * S.rpd[0], Pp[1] + S.rp * S.rpd[1],
+    Pp[2] + S.vp * S.vpd[0], Pp[3] + S.vp * S.vpd[1]
+  ];
+  const Tm = Math.max(0.11 * O.T, 5.5 * Z.laplace / Math.max(1, S.vInf));
+  const av = integrateDP54(y0, 0, -Tm, O, S.mu, p.R);
+  const ap = integrateDP54(y0, 0,  Tm, O, S.mu, p.R);
+
+  const n = av.ts.length + ap.ts.length - 1;
+  const T = new Float64Array(n), X = new Float64Array(n), Y = new Float64Array(n);
+  const VX = new Float64Array(n), VY = new Float64Array(n);
+  let idx = 0;
+  for (let i = av.ts.length - 1; i >= 1; i--, idx++) {
+    T[idx] = av.ts[i]; X[idx] = av.ys[i][0]; Y[idx] = av.ys[i][1]; VX[idx] = av.ys[i][2]; VY[idx] = av.ys[i][3];
+  }
+  for (let i = 0; i < ap.ts.length; i++, idx++) {
+    T[idx] = ap.ts[i]; X[idx] = ap.ys[i][0]; Y[idx] = ap.ys[i][1]; VX[idx] = ap.ys[i][2]; VY[idx] = ap.ys[i][3];
+  }
+  const pc = {
+    av: keplerHelioArc([Pp[0], Pp[1], S.vin[0], S.vin[1]], -Tm, 180),
+    ap: keplerHelioArc([Pp[0], Pp[1], S.vout[0], S.vout[1]], Tm, 180)
+  };
+  TRAJ = { T, X, Y, VX, VY, n, S, O, Z, Tm, t0: T[0], t1: T[n - 1], pc };
+  graphCurveCache.key = '';
+  flyT = Math.max(TRAJ.t0, -Math.min(TRAJ.Tm, Math.max(3.2 * Z.laplace / Math.max(1, S.vInf), 0.35 * TRAJ.Tm)));
+  return TRAJ;
+}
+
+function flybyState(t) {
+  const R = TRAJ;
+  t = clamp(t, R.t0, R.t1);
+  let lo = 0, hi = R.n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.T[m] <= t) lo = m; else hi = m; }
+  const h = R.T[hi] - R.T[lo] || 1, u = (t - R.T[lo]) / h;
+  const u2 = u * u, u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u;
+  const h01 = -2 * u3 + 3 * u2,    h11 = u3 - u2;
+  const x = h00 * R.X[lo] + h10 * h * R.VX[lo] + h01 * R.X[hi] + h11 * h * R.VX[hi];
+  const y = h00 * R.Y[lo] + h10 * h * R.VY[lo] + h01 * R.Y[hi] + h11 * h * R.VY[hi];
+  const vx = R.VX[lo] + (R.VX[hi] - R.VX[lo]) * u;
+  const vy = R.VY[lo] + (R.VY[hi] - R.VY[lo]) * u;
+  return [x, y, vx, vy];
+}
+
+function flybyEnergies(t) {
+  const [x, y, vx, vy] = flybyState(t);
+  const q = posPlanetCirc(t, TRAJ.O), p = TRAJ.S.p;
+  const r = Math.hypot(x, y) + 1e-6;
+  const d = Math.hypot(x - q[0], y - q[1]) + 1e-6;
+  const wx = vx - q[2], wy = vy - q[3];
+  return {
+    v: Math.hypot(vx, vy),
+    vr: Math.hypot(wx, wy),
+    d, r,
+    Eh: 0.5 * (vx * vx + vy * vy) - MU_S / r,
+    Ep: 0.5 * (wx * wx + wy * wy) - p.mu / d
+  };
+}
+
+function flybyCloseScale() {
+  return Math.min(34 * TRAJ.S.rp, 1.28 * TRAJ.Z.laplace);
+}
+
+/* ---------- Éphémérides JPL + Solveur de Lambert (Missions réelles) ---------- */
+function keplerSolveE(M_rad, e) {
+  let E = e < 0.8 ? M_rad : PI;
+  for (let i = 0; i < 24; i++) {
+    const f = E - e * Math.sin(E) - M_rad;
+    const fp = 1 - e * Math.cos(E);
+    E -= f / fp;
+    if (Math.abs(f) < 1e-11) break;
+  }
+  return E;
+}
+function posElem2D(a, e, I, Om, w, M_rad) {
+  const E = keplerSolveE(M_rad, e);
+  const xp = a * (Math.cos(E) - e);
+  const yp = a * Math.sqrt(Math.max(0, 1 - e * e)) * Math.sin(E);
+  const cO = Math.cos(Om), sO = Math.sin(Om);
+  const cw = Math.cos(w),  sw = Math.sin(w), cI = Math.cos(I);
+  return [
+    (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp,
+    (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp
+  ];
+}
+function posAstreJD(nom, JD) {
+  if (nom === 'comete') {
+    const a = 3.4630, n = Math.sqrt(MU_AU_DAY / (a * a * a));
+    return posElem2D(a, 0.6410, 7.04 * DEG, 50.14 * DEG, 12.78 * DEG, n * (JD - 2457247.59));
+  }
+  const T = (JD - 2451545) / 36525;
+  const pair = ELEM[nom] || ELEM.terre;
+  const el = pair[0], dl = pair[1];
+  const a = el[0] + dl[0] * T, e = el[1] + dl[1] * T, I = (el[2] + dl[2] * T) * DEG;
+  const L = el[3] + dl[3] * T, vp = el[4] + dl[4] * T, Om = (el[5] + dl[5] * T) * DEG;
+  const Mr = ((((L - vp + 180) % 360) + 360) % 360 - 180) * DEG;
+  return posElem2D(a, e, I, Om, vp * DEG - Om, Mr);
+}
+
+function stumpffCS(z) {
+  if (z > 1e-6) { const s = Math.sqrt(z); return [(1 - Math.cos(s)) / z, (s - Math.sin(s)) / (s * s * s)]; }
+  if (z < -1e-6) { const s = Math.sqrt(-z); return [(Math.cosh(s) - 1) / (-z), (Math.sinh(s) - s) / (s * s * s)]; }
+  return [0.5 - z / 24, 1 / 6 - z / 120];
+}
+
+function solveLambert0(r1, r2, dt) {
+  const R1 = Math.hypot(r1[0], r1[1]), R2 = Math.hypot(r2[0], r2[1]);
+  const cross = r1[0] * r2[1] - r1[1] * r2[0];
+  const cosD = clamp((r1[0] * r2[0] + r1[1] * r2[1]) / (R1 * R2), -1, 1);
+  let dnu = Math.acos(cosD);
+  if (cross < 0) dnu = TAU - dnu;
+  if (Math.abs(1 - cosD) < 1e-10) return null;
+  const A = Math.sin(dnu) * Math.sqrt((R1 * R2) / (1 - cosD));
+  const sqMu = Math.sqrt(MU_AU_DAY);
+
+  const evalZ = z => {
+    const [C, S] = stumpffCS(z);
+    const y = R1 + R2 + A * (z * S - 1) / Math.sqrt(C);
+    if (!(y > 0)) return null;
+    const x = Math.sqrt(y / C);
+    return [(x * x * x * S + A * Math.sqrt(y)) / sqMu, y];
+  };
+
+  let zHi = TAU * TAU - 1e-4, zLo = -50;
+  if (A < 0) {
+    let lo = -20, hi = zHi;
+    for (let i = 0; i < 48; i++) { const m = 0.5 * (lo + hi); if (!evalZ(m)) lo = m; else hi = m; }
+    zLo = hi + 1e-5;
+  } else {
+    while (!evalZ(zLo) && zLo < 0) zLo *= 0.5;
+  }
+  let resLo = evalZ(zLo);
+  while (resLo && resLo[0] > dt && zLo > -1e4) { zLo *= 2; resLo = evalZ(zLo); }
+
+  let lo = zLo, hi = zHi;
+  for (let i = 0; i < 64; i++) {
+    const m = 0.5 * (lo + hi), r = evalZ(m);
+    if (!r || r[0] < dt) lo = m; else hi = m;
+  }
+  const res = evalZ(0.5 * (lo + hi));
+  if (!res) return null;
+  const y = res[1];
+  const f = 1 - y / R1, g = A * Math.sqrt(y / MU_AU_DAY), gd = 1 - y / R2;
+  return {
+    v1: [(r2[0] - f * r1[0]) / g, (r2[1] - f * r1[1]) / g],
+    v2: [(gd * r2[0] - r1[0]) / g, (gd * r2[1] - r1[1]) / g]
+  };
+}
+
+function solveLambertN(r1, r2, dt, nrev, branch) {
+  if (!nrev) return solveLambert0(r1, r2, dt);
+  const R1 = Math.hypot(r1[0], r1[1]), R2 = Math.hypot(r2[0], r2[1]);
+  const cross = r1[0] * r2[1] - r1[1] * r2[0];
+  const cosD = clamp((r1[0] * r2[0] + r1[1] * r2[1]) / (R1 * R2), -1, 1);
+  let dnu = Math.acos(cosD);
+  if (cross < 0) dnu = TAU - dnu;
+  const c = Math.hypot(r2[0] - r1[0], r2[1] - r1[1]);
+  const s = 0.5 * (R1 + R2 + c), aMin = 0.5 * s, longWay = dnu > PI;
+  const sqMu = Math.sqrt(MU_AU_DAY);
+
+  const tofA = (a, hiBr) => {
+    const a0 = 2 * Math.asin(Math.min(1, Math.sqrt(s / (2 * a))));
+    const b0 = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, (s - c) / (2 * a)))));
+    const al = hiBr ? TAU - a0 : a0;
+    const be = longWay ? -b0 : b0;
+    return (a * Math.sqrt(a) / sqMu) * (TAU * nrev + (al - Math.sin(al)) - (be - Math.sin(be)));
+  };
+
+  const uHi = 1 / aMin, gr = (Math.sqrt(5) - 1) * 0.5;
+  let ag = 1e-4, bg = uHi;
+  let cg = bg - gr * (bg - ag), dg = ag + gr * (bg - ag);
+  for (let i = 0; i < 55; i++) {
+    if (tofA(1 / cg, false) < tofA(1 / dg, false)) bg = dg; else ag = cg;
+    cg = bg - gr * (bg - ag); dg = ag + gr * (bg - ag);
+  }
+  const uMin = 0.5 * (ag + bg);
+  const tMin = tofA(1 / uMin, false), tAmin = tofA(aMin, false);
+  if (dt < tMin) return solveLambert0(r1, r2, dt);
+
+  let aSol = aMin, isHigh = false;
+  if (branch === 'right') {
+    let lo = 1e-6, hi = uMin;
+    for (let i = 0; i < 64; i++) { const m = 0.5 * (lo + hi); if (tofA(1 / m, false) > dt) lo = m; else hi = m; }
+    aSol = 1 / (0.5 * (lo + hi)); isHigh = false;
+  } else if (dt <= tAmin) {
+    let lo = uMin, hi = uHi;
+    for (let i = 0; i < 64; i++) { const m = 0.5 * (lo + hi); if (tofA(1 / m, false) < dt) lo = m; else hi = m; }
+    aSol = 1 / (0.5 * (lo + hi)); isHigh = false;
+  } else {
+    let lo = 1e-6, hi = uHi;
+    for (let i = 0; i < 64; i++) { const m = 0.5 * (lo + hi); if (tofA(1 / m, true) > dt) lo = m; else hi = m; }
+    aSol = 1 / (0.5 * (lo + hi)); isHigh = true;
+  }
+
+  const a0 = 2 * Math.asin(Math.min(1, Math.sqrt(s / (2 * aSol))));
+  const b0 = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, (s - c) / (2 * aSol)))));
+  const al = isHigh ? TAU - a0 : a0, be = longWay ? -b0 : b0;
+  const Av = Math.sqrt(MU_AU_DAY / (4 * aSol)) / Math.tan(0.5 * al);
+  const Bv = Math.abs(be) > 1e-10 ? Math.sqrt(MU_AU_DAY / (4 * aSol)) / Math.tan(0.5 * be) : 0;
+  const u1 = [r1[0] / R1, r1[1] / R1], u2 = [r2[0] / R2, r2[1] / R2];
+  const uc = [(r2[0] - r1[0]) / c, (r2[1] - r1[1]) / c];
+  return {
+    v1: [(Bv + Av) * uc[0] + (Bv - Av) * u1[0], (Bv + Av) * uc[1] + (Bv - Av) * u1[1]],
+    v2: [(Bv + Av) * uc[0] - (Bv - Av) * u2[0], (Bv + Av) * uc[1] - (Bv - Av) * u2[1]]
+  };
+}
+
+function propagateKeplerAU(r0, v0, dtTot, nSteps) {
   const out = [];
-  const step = (src.length - 1) / (maxPts - 1);
-  for (let i = 0; i < maxPts; i++) out.push(src[Math.round(i * step)]);
+  const sub = 6, h = dtTot / (nSteps * sub);
+  let x = r0[0], y = r0[1], vx = v0[0], vy = v0[1], t = 0;
+  const acc = (ax, ay) => {
+    const r2 = ax * ax + ay * ay + 1e-9, inv = -MU_AU_DAY / (r2 * Math.sqrt(r2));
+    return [ax * inv, ay * inv];
+  };
+  out.push([0, x, y, Math.hypot(vx, vy) * AU_DAY_KMS]);
+  for (let i = 0; i < nSteps * sub; i++) {
+    const a1 = acc(x, y);
+    const x2 = x + 0.5 * h * vx, y2 = y + 0.5 * h * vy;
+    const vx2 = vx + 0.5 * h * a1[0], vy2 = vy + 0.5 * h * a1[1];
+    const a2 = acc(x2, y2);
+    const x3 = x + 0.5 * h * vx2, y3 = y + 0.5 * h * vy2;
+    const vx3 = vx + 0.5 * h * a2[0], vy3 = vy + 0.5 * h * a2[1];
+    const a3 = acc(x3, y3);
+    const x4 = x + h * vx3, y4 = y + h * vy3;
+    const vx4 = vx + h * a3[0], vy4 = vy + h * a3[1];
+    const a4 = acc(x4, y4);
+    x += (h / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
+    y += (h / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
+    vx += (h / 6) * (a1[0] + 2 * a2[0] + 2 * a3[0] + a4[0]);
+    vy += (h / 6) * (a1[1] + 2 * a2[1] + 2 * a3[1] + a4[1]);
+    t += h;
+    if ((i + 1) % sub === 0) out.push([t, x, y, Math.hypot(vx, vy) * AU_DAY_KMS]);
+  }
   return out;
 }
 
-/* ---------- Cinématique analytique exacte + simulation RK4 du survol ---------- */
-function flybyTheory(Vp, vInf, b, alphaDeg) {
-  // Planète se déplaçant selon +Ox à la vitesse Vp (km/s)
-  // Dans le repère planétaire, la sonde arrive avec une vitesse v_- de norme vInf
-  // faisant un angle alpha avec +Ox : v_- = (vInf cos α, vInf sin α)
-  const alpha = alphaDeg * Math.PI / 180;
-  const vMx = vInf * Math.cos(alpha);
-  const vMy = vInf * Math.sin(alpha);
-  const VMx = vMx + Vp, VMy = vMy;
-  const Vminus = Math.hypot(VMx, VMy);
+function buildMission(key) {
+  if (missionCache.has(key)) return missionCache.get(key);
+  const def = MISSION_DEFS[key] || MISSION_DEFS.voyager2;
+  const evts = def.evts.map(e => ({
+    ...e,
+    jd: dateToJD(e.date[0], e.date[1], e.date[2]),
+    vhIn: null, vhOut: null, q: null, Q: null
+  }));
 
-  // Paramètre d'impact algébrique b (en rayons planétaires R_P) :
-  // b > 0 : passage derrière la planète (déviation tournant v vers +Ox -> accélération)
-  // b < 0 : passage devant la planète (déviation tournant v vers -Ox -> freinage)
-  const absB = Math.max(0.15, Math.abs(b));
-  const aHyp = GM_PLANET / (vInf * vInf); // demi-grand axe hyperbolique (en R_P)
-  const ecc = Math.hypot(1, absB / aHyp);
-  const rp = aHyp * (ecc - 1);            // distance au périastre
-  const sinHalf = 1 / ecc;
-  const delta = 2 * Math.asin(clamp(sinHalf, 0, 1)); // angle de déviation [0, π]
-  // Sens de rotation de v_- : si b > 0, rotation rabattant le vecteur vers +Ox (sens -sgn(sin α) * delta)
-  const sgn = (b >= 0 ? -1 : 1) * (Math.sin(alpha) >= 0 ? 1 : -1);
-  const rot = sgn * delta;
-  const vPx = vMx * Math.cos(rot) - vMy * Math.sin(rot);
-  const vPy = vMx * Math.sin(rot) + vMy * Math.cos(rot);
-  const VPx = vPx + Vp, VPy = vPy;
-  const Vplus = Math.hypot(VPx, VPy);
+  const pts = []; // [jd, xAU, yAU, vKms]
+  for (let i = 0; i < evts.length - 1; i++) {
+    const e1 = evts[i], e2 = evts[i + 1];
+    const dt = e2.jd - e1.jd;
+    const r1 = posAstreJD(e1.corps, e1.jd);
+    let vStart = null, vEnd = null;
 
-  return {
-    Vp, vInf, b, alpha, aHyp, ecc, rp,
-    collision: rp < R_PLANET,
-    deltaDeg: (delta * 180) / Math.PI,
-    vMx, vMy, vPx, vPy,
-    VMx, VMy, VPx, VPy,
-    Vminus, Vplus,
-    dV: Vplus - Vminus
-  };
-}
-
-function initFlyby(A) {
-  const th = flybyTheory(A.p.Vp, A.p.vInf, A.p.bImpact, A.p.alphaDeg);
-  // Position initiale de la sonde dans le repère de la planète : à distance L0 = 14 R_P en amont le long de v_-
-  // Décalée transversalement du paramètre d'impact b !
-  const ux = Math.cos(th.alpha), uy = Math.sin(th.alpha);
-  // Normale choisie pour que b > 0 corresponde au passage derrière la planète (côté -Ox)
-  const sgnSide = Math.sin(th.alpha) >= 0 ? -1 : 1;
-  const nx = -uy * sgnSide, ny = ux * sgnSide;
-  const L0 = 9.5;
-  const rx0 = -L0 * ux + A.p.bImpact * nx;
-  const ry0 = -L0 * uy + A.p.bImpact * ny;
-
-  // Échelle de temps visuelle douce : en ×1 le survol complet dure ~8 secondes
-  const kScale = 0.11; // conversion km/s -> R_P / s_anim
-  const px0 = -3.8;    // position initiale de la planète en repère héliocentrique
-  fly = {
-    th, kScale,
-    // Coordonnées relatives à la planète (en R_P) et vitesses relatives (en km/s)
-    rx: rx0, ry: ry0,
-    vx: th.vMx, vy: th.vMy,
-    // Position de la planète dans le repère héliocentrique
-    px: px0, py: 0,
-    trailRel: [{ x: rx0, y: ry0 }],
-    trailHelio: [{ x: px0 + rx0, y: ry0 }],
-    trailPlanet: [{ x: px0, y: 0 }],
-    fullRel: [],
-    fullHelio: [],
-    rMin: Math.hypot(rx0, ry0)
-  };
-  // Pré-calculer toute la trajectoire hyperbolique prévue (affichée en pointillé) + la vitesse maximale exacte pour fixer l'échelle Y du graphe
-  const simCopy = {
-    th, kScale: 0.35, rx: rx0, ry: ry0, vx: th.vMx, vy: th.vMy, px: px0, py: 0,
-    trailRel: [{ x: rx0, y: ry0 }], trailHelio: [{ x: px0 + rx0, y: ry0 }], trailPlanet: [], rMin: 99
-  };
-  let vPeak = Math.max(35, th.Vplus, th.Vminus, th.vInf);
-  const savedFly = fly;
-  fly = simCopy;
-  for (let k = 0; k < 165; k++) {
-    stepFlybyRK4(0.036);
-    const vr = Math.hypot(simCopy.vx, simCopy.vy);
-    const vh = Math.hypot(simCopy.vx + th.Vp, simCopy.vy);
-    if (vr > vPeak) vPeak = vr;
-    if (vh > vPeak) vPeak = vh;
+    if (e2.finalKepler) {
+      // Orbite elliptique finale (Parker Solar Probe après Vénus 7 : q = 0.046 UA, Q = 0.733 UA)
+      const qT = e2.finalKepler.q, QT = e2.finalKepler.Q;
+      const aT = 0.5 * (qT + QT), R1 = Math.hypot(r1[0], r1[1]);
+      const vMag = Math.sqrt(MU_AU_DAY * (2 / R1 - 1 / aT));
+      const hAng = Math.sqrt(MU_AU_DAY * aT * (1 - ((QT - qT) / (QT + qT)) ** 2));
+      const vTan = Math.min(vMag * 0.999, hAng / R1);
+      const vRad = -Math.sqrt(Math.max(0, vMag * vMag - vTan * vTan)); // plongeant vers le périhélie
+      const ur = [r1[0] / R1, r1[1] / R1], ut = [-ur[1], ur[0]];
+      vStart = [vRad * ur[0] + vTan * ut[0], vRad * ur[1] + vTan * ut[1]];
+      e1.q = qT; e1.Q = QT;
+    } else {
+      const r2 = posAstreJD(e2.corps, e2.jd);
+      const sol = solveLambertN(r1, r2, dt, e2.nrev || 0, e2.br || 'left');
+      if (sol) {
+        vStart = sol.v1; vEnd = sol.v2;
+        const R1 = Math.hypot(r1[0], r1[1]), V2 = vStart[0] ** 2 + vStart[1] ** 2;
+        const eps = 0.5 * V2 - MU_AU_DAY / R1;
+        const aOrb = -MU_AU_DAY / (2 * eps);
+        const hOrb = r1[0] * vStart[1] - r1[1] * vStart[0];
+        const eOrb = Math.sqrt(Math.max(0, 1 + 2 * eps * hOrb * hOrb / (MU_AU_DAY * MU_AU_DAY)));
+        e1.q = aOrb > 0 ? aOrb * (1 - eOrb) : -aOrb * (eOrb - 1);
+        e1.Q = aOrb > 0 ? aOrb * (1 + eOrb) : Infinity;
+      }
+    }
+    if (!vStart) continue;
+    const nSeg = clamp(Math.round(dt / 3.5), 40, 220);
+    const arc = propagateKeplerAU(r1, vStart, dt, nSeg);
+    e1.vhOut = Math.hypot(vStart[0], vStart[1]) * AU_DAY_KMS;
+    e2.vhIn = vEnd ? Math.hypot(vEnd[0], vEnd[1]) * AU_DAY_KMS : arc[arc.length - 1][3];
+    for (let k = (i === 0 ? 0 : 1); k < arc.length; k++) {
+      pts.push([e1.jd + arc[k][0], arc[k][1], arc[k][2], arc[k][3]]);
+    }
   }
-  fly = savedFly;
-  fly.fullRel = simCopy.trailRel;
-  fly.fullHelio = simCopy.trailHelio;
-  fly.yMaxFixed = Math.ceil((vPeak * 1.12) / 10) * 10;
-}
 
-function stepFlybyRK4(dt) {
-  if (!fly) return;
-  const h = dt * fly.kScale; // pas en R_P / (km/s)
-  const acc = (x, y) => {
-    const r2 = x * x + y * y + 0.08;
-    const invR3 = -GM_PLANET / (r2 * Math.sqrt(r2));
-    return { ax: x * invR3, ay: y * invR3 };
-  };
-  const { rx, ry, vx, vy } = fly;
-  const k1 = acc(rx, ry);
-  const k2 = acc(rx + 0.5 * h * vx, ry + 0.5 * h * vy);
-  const vx1 = vx + 0.5 * h * k1.ax, vy1 = vy + 0.5 * h * k1.ay;
-  const k3 = acc(rx + 0.5 * h * vx1, ry + 0.5 * h * vy1);
-  const vx2 = vx + 0.5 * h * k2.ax, vy2 = vy + 0.5 * h * k2.ay;
-  const k4 = acc(rx + h * vx2, ry + h * vy2);
-  const vx3 = vx + h * k3.ax, vy3 = vy + h * k3.ay;
-
-  fly.rx += (h / 6) * (vx + 2 * vx1 + 2 * vx2 + vx3);
-  fly.ry += (h / 6) * (vy + 2 * vy1 + 2 * vy2 + vy3);
-  fly.vx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
-  fly.vy += (h / 6) * (k1.ay + 2 * k2.ay + 2 * k3.ay + k4.ay);
-  fly.px += h * fly.th.Vp;
-
-  const rNow = Math.hypot(fly.rx, fly.ry);
-  if (rNow < fly.rMin) fly.rMin = rNow;
-
-  fly.trailRel.push({ x: fly.rx, y: fly.ry });
-  fly.trailHelio.push({ x: fly.px + fly.rx, y: fly.ry });
-  fly.trailPlanet.push({ x: fly.px, y: 0 });
-  if (fly.trailRel.length > 360) {
-    fly.trailRel.shift();
-    fly.trailHelio.shift();
-    fly.trailPlanet.shift();
+  let rMax = 1.15, vMin = 1e9, vMax = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const r = Math.hypot(pts[i][1], pts[i][2]);
+    if (r > rMax) rMax = r;
+    if (pts[i][3] < vMin) vMin = pts[i][3];
+    if (pts[i][3] > vMax) vMax = pts[i][3];
   }
+  const corpsSet = new Set(['mercure', 'venus', 'terre', 'mars']);
+  for (const e of evts) if (e.corps !== 'soleil') corpsSet.add(e.corps);
+  if (rMax > 3) corpsSet.add('jupiter');
+  const data = {
+    key, def, evts, pts,
+    jd0: pts[0][0], jd1: pts[pts.length - 1][0],
+    rMax, vMin, vMax: Math.max(vMax, vMin + 1),
+    corps: [...corpsSet]
+  };
+  missionCache.set(key, data);
+  return data;
 }
 
-/* ---------- Transfert de Hohmann (onglet 3 : Soleil + Terre + Planète cible) ---------- */
+function missionStateAt(m, J) {
+  const pts = m.pts;
+  if (J <= pts[0][0]) return [pts[0][1], pts[0][2], pts[0][3], 0];
+  let lo = 0, hi = pts.length - 1;
+  if (J >= pts[hi][0]) return [pts[hi][1], pts[hi][2], pts[hi][3], hi];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid][0] <= J) lo = mid; else hi = mid; }
+  const u = (J - pts[lo][0]) / Math.max(1e-9, pts[hi][0] - pts[lo][0]);
+  return [
+    pts[lo][1] + u * (pts[hi][1] - pts[lo][1]),
+    pts[lo][2] + u * (pts[hi][2] - pts[lo][2]),
+    pts[lo][3] + u * (pts[hi][3] - pts[lo][3]),
+    lo
+  ];
+}
+
+/* ---------- Transfert de Hohmann (intérieur & extérieur) ---------- */
 function initHohmann(A) {
-  // Unités astronomiques : R1 = 1 UA (Terre), R2 = A.p.rTarget UA, GM_Sun = 4π² (T_Terre = 1 an)
-  const GM = 4 * Math.PI * Math.PI;
-  const r1 = 1.0;
-  const r2 = A.p.rTarget;
-  const v1 = Math.sqrt(GM / r1);
-  const v2 = Math.sqrt(GM / r2);
+  const GM = 4 * PI * PI; // UA³ / an² (T_Terre = 1 an)
+  const r1 = 1.0, r2 = A.p.rTarget;
+  const v1 = Math.sqrt(GM / r1), v2 = Math.sqrt(GM / r2);
   const aTrans = 0.5 * (r1 + r2);
-  const vTransPer = Math.sqrt(GM * (2 / r1 - 1 / aTrans));
-  const vTransApo = Math.sqrt(GM * (2 / r2 - 1 / aTrans));
-  const dv1Hoh = vTransPer - v1;
-  const dv2Hoh = v2 - vTransApo;
-  const tTrans = Math.PI * Math.sqrt((aTrans ** 3) / GM); // demi-période en années
-  // Angle d'avance optimal de la planète cible au tir : φ_opt = π - ω₂ * tTrans
+  const vTrans1 = Math.sqrt(GM * (2 / r1 - 1 / aTrans));
+  const vTrans2 = Math.sqrt(GM * (2 / r2 - 1 / aTrans));
+  const dv1Hoh = vTrans1 - v1; // < 0 si r2 < 1 (transfert intérieur : freinage !)
+  const dv2Hoh = v2 - vTrans2; // < 0 si r2 < 1 (freinage à l'arrivée)
+  const tTrans = PI * Math.sqrt((aTrans ** 3) / GM);
   const om2 = v2 / r2;
-  const phiOptDeg = ((Math.PI - om2 * tTrans) * 180) / Math.PI;
+  let phiOptDeg = ((PI - om2 * tTrans) * 180) / PI;
+  while (phiOptDeg > 180) phiOptDeg -= 360;
+  while (phiOptDeg < -180) phiOptDeg += 360;
 
-  const dvFactor = A.p.dvRatio; // 1.00 = Hohmann exact
-  const v0 = v1 + dv1Hoh * dvFactor;
-  const phi2 = (phiOptDeg + A.p.dPhiDeg) * Math.PI / 180;
+  const v0 = v1 + dv1Hoh * A.p.dvRatio;
+  const phi2 = (phiOptDeg + A.p.dPhiDeg) * DEG;
+
+  // Identification de la planète cible la plus proche
+  let plTarget = 'mars', bestD = 99;
+  for (const k of ['mercure', 'venus', 'mars', 'jupiter', 'saturne']) {
+    const d = Math.abs(PLANETES[k].a - r2);
+    if (d < bestD) { bestD = d; plTarget = k; }
+  }
+  const targetLabel = bestD < 0.12 ? PLANETES[plTarget].nom : `Cible (${FM.fix(r2, 2)} UA)`;
+  const targetKey = bestD < 0.12 ? plTarget : (r2 < 0.55 ? 'mercure' : r2 < 0.9 ? 'venus' : r2 < 2.4 ? 'mars' : r2 < 7 ? 'jupiter' : 'saturne');
 
   hoh = {
     GM, r1, r2, v1, v2, aTrans, dv1Hoh, dv2Hoh, tTrans, phiOptDeg,
+    targetLabel, targetKey,
     th1: 0, th2: phi2,
     sx: r1, sy: 0, svx: 0, svy: v0,
+    tAn: 0,
     trail: [{ x: r1, y: 0 }],
     minDist2: Infinity
   };
@@ -1327,375 +1892,1368 @@ function initHohmann(A) {
 
 function stepHohmann(dt) {
   if (!hoh) return;
-  const h = dt * 0.085; // cadence douce en ×1 (~7 s pour un transfert Terre -> Mars)
+  const h = dt * 0.085 * Math.max(0.45, Math.min(2.6, hoh.tTrans / 0.72));
   const GM = hoh.GM;
   const acc = (x, y) => {
-    const r2 = x * x + y * y + 1e-4;
+    const r2 = x * x + y * y + 1e-5;
     const invR3 = -GM / (r2 * Math.sqrt(r2));
-    return { ax: x * invR3, ay: y * invR3 };
+    return [x * invR3, y * invR3];
   };
   const { sx, sy, svx, svy } = hoh;
   const k1 = acc(sx, sy);
-  const vx1 = svx + 0.5 * h * k1.ax, vy1 = svy + 0.5 * h * k1.ay;
+  const vx1 = svx + 0.5 * h * k1[0], vy1 = svy + 0.5 * h * k1[1];
   const k2 = acc(sx + 0.5 * h * svx, sy + 0.5 * h * svy);
-  const vx2 = svx + 0.5 * h * k2.ax, vy2 = svy + 0.5 * h * k2.ay;
+  const vx2 = svx + 0.5 * h * k2[0], vy2 = svy + 0.5 * h * k2[1];
   const k3 = acc(sx + 0.5 * h * vx1, sy + 0.5 * h * vy1);
-  const vx3 = svx + h * k3.ax, vy3 = svy + h * k3.ay;
+  const vx3 = svx + h * k3[0], vy3 = svy + h * k3[1];
   const k4 = acc(sx + h * vx2, sy + h * vy2);
 
   hoh.sx += (h / 6) * (svx + 2 * vx1 + 2 * vx2 + vx3);
   hoh.sy += (h / 6) * (svy + 2 * vy1 + 2 * vy2 + vy3);
-  hoh.svx += (h / 6) * (k1.ax + 2 * k2.ax + 2 * k3.ax + k4.ax);
-  hoh.svy += (h / 6) * (k1.ay + 2 * k2.ay + 2 * k3.ay + k4.ay);
+  hoh.svx += (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+  hoh.svy += (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
 
   hoh.th1 += h * (hoh.v1 / hoh.r1);
   hoh.th2 += h * (hoh.v2 / hoh.r2);
+  hoh.tAn += h;
   const tx = hoh.r2 * Math.cos(hoh.th2), ty = hoh.r2 * Math.sin(hoh.th2);
   const d2 = Math.hypot(hoh.sx - tx, hoh.sy - ty);
   if (d2 < hoh.minDist2) hoh.minDist2 = d2;
 
   hoh.trail.push({ x: hoh.sx, y: hoh.sy });
-  if (hoh.trail.length > 360) hoh.trail.shift();
+  if (hoh.trail.length > 340) hoh.trail.shift();
 }
 
-function recordHist() {
-  if (!fly) return;
-  const vRel = Math.hypot(fly.vx, fly.vy);
-  const vHelio = Math.hypot(fly.vx + fly.th.Vp, fly.vy);
-  hist.push({ t: simTime, vRel, vHelio });
+/* ---------- Rendu cosmique, sphères procédurales & traînées lumineuses ---------- */
+function speedColor(u, darkBg) {
+  u = clamp(u, 0, 1);
+  const st = darkBg
+    ? [[0, [85, 130, 255]], [0.33, [34, 211, 238]], [0.58, [74, 222, 128]], [0.80, [250, 204, 21]], [1, [251, 113, 133]]]
+    : [[0, [29, 78, 216]],  [0.33, [2, 132, 199]],  [0.58, [21, 128, 61]],  [0.80, [180, 83, 9]],   [1, [190, 18, 60]]];
+  let k = 0;
+  while (k < st.length - 2 && u > st[k + 1][0]) k++;
+  const [a, c0] = st[k], [b, c1] = st[k + 1], t = (u - a) / (b - a);
+  return `rgb(${Math.round(c0[0] + (c1[0] - c0[0]) * t)},${Math.round(c0[1] + (c1[1] - c0[1]) * t)},${Math.round(c0[2] + (c1[2] - c0[2]) * t)})`;
 }
 
-function resetSim(A) {
-  simTime = 0;
-  initFlyby(A);
-  initHohmann(A);
-  hist = [];
-  recordHist();
-}
-
-/* ---------- Rendu Canvas gauche ---------- */
-function fillTextSub(ctx, text, x, y) {
-  const idx = text.indexOf('_');
-  if (idx < 0) {
-    ctx.fillText(text, x, y);
+function drawCosmosBg(ctx, w, h, darkBg, paperCol) {
+  if (!darkBg) {
+    ctx.fillStyle = paperCol;
+    ctx.fillRect(0, 0, w, h);
     return;
   }
-  const base = text.slice(0, idx);
-  const sub = text.slice(idx + 1);
-  ctx.font = '700 12px ' + AnimKit.FONT;
-  ctx.fillText(base, x, y);
-  const wBase = (ctx.measureText(base).width || base.length * 7);
-  ctx.font = '700 9.5px ' + AnimKit.FONT;
-  ctx.fillText(sub, x + wBase, y + 3);
+  const key = `${Math.round(w)}|${Math.round(h)}`;
+  if (!starCache.cv || starCache.key !== key) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(10, Math.round(w));
+    cv.height = Math.max(10, Math.round(h));
+    const g = cv.getContext('2d');
+    if (g && g.fillRect) {
+      g.fillStyle = '#020308';
+      g.fillRect(0, 0, cv.width, cv.height);
+      if (g.createRadialGradient) {
+        const gr = g.createRadialGradient(cv.width * 0.45, cv.height * 0.42, 8, cv.width * 0.5, cv.height * 0.5, Math.max(cv.width, cv.height) * 0.72);
+        if (gr && gr.addColorStop) {
+          gr.addColorStop(0, '#080c19');
+          gr.addColorStop(0.55, '#03050c');
+          gr.addColorStop(1, '#010205');
+          g.fillStyle = gr;
+          g.fillRect(0, 0, cv.width, cv.height);
+        }
+      }
+      // Champ d'étoiles fixe déterministe
+      let seed = 421977;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const nStars = Math.min(260, Math.max(70, Math.round((cv.width * cv.height) / 3600)));
+      for (let i = 0; i < nStars; i++) {
+        const sx = rnd() * cv.width, sy = rnd() * cv.height;
+        const mag = Math.pow(rnd(), 5), tint = rnd();
+        const col = tint < 0.16 ? '255,212,175' : tint < 0.34 ? '186,230,253' : '241,245,249';
+        g.fillStyle = `rgba(${col},${(0.14 + 0.62 * mag).toFixed(2)})`;
+        g.beginPath();
+        g.arc(sx, sy, 0.55 + 1.15 * mag, 0, TAU);
+        g.fill();
+      }
+    }
+    starCache = { key, cv };
+  }
+  ctx.drawImage(starCache.cv, 0, 0, w, h);
 }
 
-function drawArrowCanvas(ctx, x1, y1, x2, y2, col, label) {
-  const dx = x2 - x1, dy = y2 - y1;
-  const len = Math.hypot(dx, dy);
-  if (len < 4) return;
-  const an = Math.atan2(dy, dx);
-  const hl = Math.min(9, len * 0.35);
+function drawSun(ctx, x, y, r, darkBg) {
+  r = Math.max(5.5, r);
   ctx.save();
-  ctx.strokeStyle = col;
+  if (darkBg && ctx.createRadialGradient) {
+    const g1 = ctx.createRadialGradient(x, y, 0, x, y, r * 6.5);
+    if (g1 && g1.addColorStop) {
+      g1.addColorStop(0, 'rgba(255,232,160,0.62)');
+      g1.addColorStop(0.22, 'rgba(255,180,70,0.24)');
+      g1.addColorStop(0.55, 'rgba(255,120,30,0.06)');
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g1;
+      ctx.beginPath(); ctx.arc(x, y, r * 6.5, 0, TAU); ctx.fill();
+    }
+  }
+  if (ctx.createRadialGradient) {
+    const g2 = ctx.createRadialGradient(x - r * 0.22, y - r * 0.22, 0, x, y, r);
+    if (g2 && g2.addColorStop) {
+      g2.addColorStop(0, '#fffef0');
+      g2.addColorStop(0.58, '#fde047');
+      g2.addColorStop(1, darkBg ? '#f59e0b' : '#d97706');
+      ctx.fillStyle = g2;
+    } else ctx.fillStyle = '#f59e0b';
+  } else ctx.fillStyle = '#f59e0b';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- Planètes procédurales 3D éclairées par le Soleil ---------- */
+function hash3(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const L = (a, b, t) => a + (b - a) * t;
+  return L(
+    L(L(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), u), L(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), u), v),
+    L(L(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), u), L(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), u), v),
+    w
+  );
+}
+function fbm3(x, y, z, oct) {
+  let s = 0, a = 0.5;
+  for (let i = 0; i < oct; i++) { s += a * noise3(x, y, z); x *= 2.02; y *= 2.02; z *= 2.02; a *= 0.5; }
+  return s;
+}
+function mix3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+function planetAlbedo(nom, x, y, z) {
+  const lat = Math.asin(clamp(z, -1, 1)), lon = Math.atan2(y, x);
+  switch (nom) {
+    case 'terre': {
+      const h = fbm3(x * 2.4 + 1.3, y * 2.4 - 0.7, z * 2.4 + 0.4, 4);
+      let c = h > 0.53
+        ? mix3([48, 128, 66], [168, 150, 102], clamp((h - 0.53) * 4.5, 0, 1))
+        : mix3([18, 52, 132], [38, 106, 192], clamp(h * 1.9, 0, 1));
+      if (Math.abs(lat) > 1.24) c = mix3(c, [242, 246, 252], clamp((Math.abs(lat) - 1.24) * 5, 0, 1));
+      const cl = fbm3(x * 3.4 - 2.1, y * 3.4 + 1.4, z * 3.4 + 4.0, 3);
+      if (cl > 0.59) c = mix3(c, [248, 250, 255], clamp((cl - 0.59) * 3.6, 0, 0.85));
+      return c;
+    }
+    case 'jupiter': {
+      const t = fbm3(x * 2.4, y * 2.4, z * 5.8, 3);
+      const b = 0.5 + 0.5 * Math.sin(lat * 14 + 4.4 * (t - 0.5));
+      let c = mix3([192, 146, 108], [246, 232, 206], b);
+      if (Math.abs(lat) > 0.96) c = mix3(c, [148, 128, 118], 0.55);
+      const dl = (lat + 0.36) / 0.12, dn = (lon - 0.75) / 0.25;
+      const gtr = dl * dl + dn * dn;
+      if (gtr < 1) c = mix3(c, [206, 86, 56], 0.82 * (1 - gtr) + 0.18);
+      return c;
+    }
+    case 'saturne': {
+      const t = fbm3(x * 2, y * 2, z * 4.2, 3);
+      return mix3([202, 178, 130], [244, 228, 182], 0.5 + 0.5 * Math.sin(lat * 16 + t * 2));
+    }
+    case 'venus': {
+      const t = fbm3(x * 2.1 + lat * 2.5, y * 2.1, z * 2.8, 4);
+      return mix3([212, 178, 114], [250, 238, 202], t);
+    }
+    case 'mars': {
+      const t = fbm3(x * 2.8, y * 2.8, z * 2.8, 4);
+      let c = mix3([144, 58, 30], [228, 122, 72], t);
+      if (t < 0.43) c = mix3(c, [88, 44, 30], (0.43 - t) * 2.8);
+      if (Math.abs(lat) > 1.26) c = [242, 242, 248];
+      return c;
+    }
+    case 'mercure': {
+      const t = fbm3(x * 3.8, y * 3.8, z * 3.8, 4);
+      const cr = noise3(x * 11, y * 11, z * 11);
+      return mix3([96, 92, 88], [194, 188, 180], clamp(t * 0.85 + (cr > 0.64 ? 0.25 : 0), 0, 1));
+    }
+    case 'uranus':
+      return mix3([136, 214, 224], [196, 242, 246], 0.5 + 0.5 * Math.sin(lat * 5));
+    case 'neptune': {
+      const t = fbm3(x * 2.2, y * 2.2, z * 5.2, 3);
+      return mix3([46, 78, 205], [108, 152, 248], t);
+    }
+    case 'pluton': {
+      const t = fbm3(x * 3, y * 3, z * 3, 3);
+      return mix3([148, 118, 96], [238, 224, 204], t);
+    }
+    default: return [200, 200, 210];
+  }
+}
+
+function getPlanetSprite(nom, rPx, angSol, darkBg) {
+  const rq = Math.max(4, Math.min(84, Math.round(rPx)));
+  const ka = Math.round(((((angSol % TAU) + TAU) % TAU) / (5 * DEG)));
+  const key = `${nom}|${rq}|${ka}|${darkBg ? 1 : 0}`;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  if (spriteCache.size > 160) spriteCache.clear();
+
+  const N = 2 * rq + 4;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  if (!g || !g.createImageData) return null;
+  const img = g.createImageData(N, N);
+  const d = img.data;
+  const a = ka * 5 * DEG;
+  const Lx = Math.cos(a), Ly = -Math.sin(a), Lz = 0.28;
+  const ln = Math.hypot(Lx, Ly, Lz);
+  const lx = Lx / ln, ly = Ly / ln, lz = Lz / ln;
+  const incl = nom === 'uranus' ? 1.55 : nom === 'saturne' ? 0.46 : nom === 'terre' ? 0.41 : 0.14;
+  const cI = Math.cos(incl), sI = Math.sin(incl);
+  const atmMap = {
+    terre: [110, 175, 255], venus: [255, 234, 186], jupiter: [255, 224, 190],
+    saturne: [255, 232, 194], uranus: [160, 238, 255], neptune: [115, 165, 255], mars: [255, 162, 120]
+  };
+  const atm = atmMap[nom];
+  const amb = darkBg ? 0.08 : 0.26;
+
+  for (let j = 0; j < N; j++) {
+    const Y = (j + 0.5 - N * 0.5) / rq;
+    for (let i = 0; i < N; i++) {
+      const X = (i + 0.5 - N * 0.5) / rq;
+      const q = X * X + Y * Y;
+      if (q > 1) continue;
+      const Z = Math.sqrt(1 - q);
+      const px = X, py = -Y * cI + Z * sI, pz = Y * sI + Z * cI;
+      const col = planetAlbedo(nom, px, py, pz);
+      const nl = X * lx + Y * ly + Z * lz;
+      const lum = Math.pow(clamp(nl * 1.12 + 0.04, 0, 1), 0.78);
+      let rC = col[0] * (amb + (1 - amb) * lum);
+      let gC = col[1] * (amb + (1 - amb) * lum);
+      let bC = col[2] * (amb + (1 - amb) * lum);
+      if (atm) {
+        const rim = Math.pow(1 - Z, 2.8) * clamp(nl + 0.35, 0, 1) * 0.52;
+        rC += atm[0] * rim; gC += atm[1] * rim; bC += atm[2] * rim;
+      }
+      const al = clamp((1 - Math.sqrt(q)) * rq * 1.6, 0, 1);
+      const k = 4 * (j * N + i);
+      d[k] = clamp(rC, 0, 255); d[k + 1] = clamp(gC, 0, 255);
+      d[k + 2] = clamp(bC, 0, 255); d[k + 3] = Math.round(255 * al);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const res = { cv, half: N * 0.5 };
+  spriteCache.set(key, res);
+  return res;
+}
+
+function drawSaturnRings(ctx, x, y, r, behind, darkBg) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.34);
+  const bands = darkBg
+    ? [[1.25, 1.50, 'rgba(205,186,148,0.48)'], [1.53, 1.94, 'rgba(240,220,176,0.78)'], [2.03, 2.28, 'rgba(214,194,154,0.58)']]
+    : [[1.25, 1.50, 'rgba(150,126,86,0.45)'],  [1.53, 1.94, 'rgba(176,148,98,0.72)'],  [2.03, 2.28, 'rgba(155,130,88,0.52)']];
+  for (const [a, b, col] of bands) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(1, (b - a) * r);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 0.5 * (a + b) * r, 0.5 * (a + b) * r * 0.40, 0, behind ? PI : 0, behind ? TAU : PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPlanetSphere(ctx, nom, x, y, r, angSol, darkBg) {
+  r = Math.max(3.2, r);
+  if (nom === 'saturne') drawSaturnRings(ctx, x, y, r, true, darkBg);
+  if (r < 4.5) {
+    ctx.save();
+    ctx.fillStyle = (PLANETES[nom] || PLANETES.terre).coul;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.restore();
+  } else {
+    const sp = getPlanetSprite(nom, r, angSol, darkBg);
+    if (sp && sp.cv) {
+      const half = sp.half * (r / Math.max(4, Math.min(84, Math.round(r))));
+      ctx.drawImage(sp.cv, x - half, y - half, 2 * half, 2 * half);
+    } else {
+      ctx.save();
+      ctx.fillStyle = (PLANETES[nom] || PLANETES.terre).coul;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (nom === 'saturne') drawSaturnRings(ctx, x, y, r, false, darkBg);
+}
+
+function drawProbe(ctx, x, y, col, darkBg) {
+  ctx.save();
+  if (darkBg && ctx.createRadialGradient) {
+    ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 14);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.28, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.fillStyle = darkBg ? '#ffffff' : col;
+  ctx.beginPath(); ctx.arc(x, y, darkBg ? 3.2 : 4.2, 0, TAU); ctx.fill();
+  if (!darkBg) {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function parseSubTokens(txt) {
+  const s = String(txt);
+  const out = [];
+  const re = /_([A-Za-z0-9À-ÿ∞+\-−′]+)/g;
+  let last = 0, m;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > last) out.push({ t: s.slice(last, m.index), sub: false });
+    out.push({ t: m[1], sub: true });
+    last = re.lastIndex;
+  }
+  if (last < s.length) out.push({ t: s.slice(last), sub: false });
+  return out;
+}
+
+function drawTextOutline(ctx, txt, x, y, col, align, size, bold, darkBg) {
+  const sz = size || 12;
+  const wgt = bold ? '700 ' : '500 ';
+  const fMain = `${wgt}${sz}px ${AnimKit.FONT}`;
+  const fSub = `${wgt}${+(sz * 0.74).toFixed(1)}px ${AnimKit.FONT}`;
+  const s = String(txt);
+  ctx.save();
   ctx.fillStyle = col;
-  ctx.lineWidth = 2.2;
+  if (darkBg) {
+    ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(2,4,10,0.82)'; ctx.lineJoin = 'round';
+  }
+  if (!s.includes('_')) {
+    ctx.font = fMain;
+    ctx.textAlign = align || 'left';
+    if (darkBg) ctx.strokeText(s, x, y);
+    ctx.fillText(s, x, y);
+    ctx.restore();
+    return;
+  }
+  const toks = parseSubTokens(s);
+  let totW = 0;
+  for (const tk of toks) {
+    ctx.font = tk.sub ? fSub : fMain;
+    tk.w = (ctx.measureText(tk.t) && ctx.measureText(tk.t).width) || tk.t.length * sz * 0.55;
+    totW += tk.w;
+  }
+  let curX = align === 'center' ? x - totW * 0.5 : (align === 'right' ? x - totW : x);
+  ctx.textAlign = 'left';
+  for (const tk of toks) {
+    ctx.font = tk.sub ? fSub : fMain;
+    const yy = tk.sub ? y + sz * 0.26 : y;
+    if (darkBg) ctx.strokeText(tk.t, curX, yy);
+    ctx.fillText(tk.t, curX, yy);
+    curX += tk.w;
+  }
+  ctx.restore();
+}
+
+function drawArrow(ctx, x1, y1, x2, y2, col, lw, label, darkBg, offset) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  if (len < 3) return;
+  const an = Math.atan2(dy, dx), hl = Math.min(11, len * 0.38);
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = lw || 2.4; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(x1, y1);
-  ctx.lineTo(x2, y2);
+  ctx.lineTo(x2 - hl * 0.65 * Math.cos(an), y2 - hl * 0.65 * Math.sin(an));
   ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(x2, y2);
-  ctx.lineTo(x2 - hl * Math.cos(an - 0.42), y2 - hl * Math.sin(an - 0.42));
-  ctx.lineTo(x2 - hl * Math.cos(an + 0.42), y2 - hl * Math.sin(an + 0.42));
+  ctx.lineTo(x2 - hl * Math.cos(an - 0.38), y2 - hl * Math.sin(an - 0.38));
+  ctx.lineTo(x2 - hl * Math.cos(an + 0.38), y2 - hl * Math.sin(an + 0.38));
   ctx.closePath();
   ctx.fill();
+  ctx.restore();
   if (label) {
-    fillTextSub(ctx, label, x2 + 6 * Math.cos(an), y2 + 6 * Math.sin(an) + 4);
+    const d = offset || 13;
+    drawTextOutline(ctx, label, x2 + d * Math.cos(an + 0.45), y2 + d * Math.sin(an + 0.45) + 4, col, 'center', 12.5, true, darkBg);
   }
+}
+
+function drawCircleDash(ctx, x, y, r, col, dash, fillCol) {
+  if (!(r > 1)) return;
+  ctx.save();
+  if (fillCol) { ctx.fillStyle = fillCol; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
   ctx.restore();
 }
 
-function drawCleanTrail(ctx, pts, col, sx, sy, dashed = false, alpha = 1.0, lw = 2.4) {
+function drawSpeedTrace(ctx, R, tNow, projFn, vitFn, darkBg) {
+  let vmin = 1e9, vmax = 0;
+  for (let i = 0; i < R.n; i += 2) {
+    const v = vitFn(i);
+    if (v < vmin) vmin = v;
+    if (v > vmax) vmax = v;
+  }
+  const span = Math.max(0.5, vmax - vmin);
+  ctx.save();
+  ctx.lineCap = 'round';
+  let prev = null;
+  for (let i = 0; i < R.n; i++) {
+    const a = projFn(i);
+    if (!prev) { prev = a; continue; }
+    if (Math.abs(a[0] - prev[0]) + Math.abs(a[1] - prev[1]) > 1.2 || i === R.n - 1) {
+      const past = R.T[i] <= tNow;
+      const u = (vitFn(i) - vmin) / span;
+      ctx.strokeStyle = speedColor(u, darkBg);
+      ctx.globalAlpha = past ? (darkBg ? 0.96 : 0.92) : (darkBg ? 0.25 : 0.28);
+      ctx.lineWidth = past ? 2.8 : 1.5;
+      ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(a[0], a[1]); ctx.stroke();
+      prev = a;
+    }
+  }
+  ctx.restore();
+  return [vmin, vmax];
+}
+
+function drawSpeedBar(ctx, x, y, w, vmin, vmax, title, darkBg) {
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.72)' : 'rgba(255,255,255,0.88)';
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - 8, y - 19, w + 16, 42, 8); else ctx.rect(x - 8, y - 19, w + 16, 42);
+  ctx.fill(); ctx.stroke();
+  const nStep = 40;
+  for (let i = 0; i < nStep; i++) {
+    ctx.fillStyle = speedColor(i / (nStep - 1), darkBg);
+    ctx.fillRect(x + (i / nStep) * w, y, w / nStep + 0.8, 7);
+  }
+  const ink = darkBg ? '#e2e8f0' : '#1e293b';
+  const ink2 = darkBg ? '#94a3b8' : '#475569';
+  drawTextOutline(ctx, title, x, y - 6, ink, 'left', 11.5, true, darkBg);
+  drawTextOutline(ctx, `${FM.fix(vmin, 1)} km/s`, x, y + 19, ink2, 'left', 11, false, darkBg);
+  drawTextOutline(ctx, `${FM.fix(vmax, 1)} km/s`, x + w, y + 19, ink2, 'right', 11, false, darkBg);
+  ctx.restore();
+}
+
+function drawCounterBox(ctx, cx, y, mainTxt, subTxt, accent, darkBg) {
+  const bw = 276, bh = 46;
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.78)' : 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(cx - bw * 0.5, y - 22, bw, bh, 9); else ctx.rect(cx - bw * 0.5, y - 22, bw, bh);
+  ctx.fill();
+  ctx.globalAlpha = 0.6; ctx.stroke(); ctx.globalAlpha = 1;
+  drawTextOutline(ctx, mainTxt, cx, y - 1, accent, 'center', 17, true, darkBg);
+  drawTextOutline(ctx, subTxt, cx, y + 17, darkBg ? '#cbd5e1' : '#475569', 'center', 11.5, false, darkBg);
+  ctx.restore();
+}
+
+function drawCometTrail(ctx, pts, col, sx, sy, darkBg) {
   const n = pts.length;
   if (n < 2) return;
   ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  if (dashed) ctx.setLineDash([6, 5]);
-  ctx.beginPath();
-  ctx.moveTo(sx(pts[0].x), sy(pts[0].y));
-  for (let i = 1; i < n; i++) ctx.lineTo(sx(pts[i].x), sy(pts[i].y));
-  ctx.strokeStyle = col;
-  ctx.globalAlpha = alpha;
-  ctx.lineWidth = lw;
-  ctx.stroke();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const nSlices = Math.min(24, n - 1);
+  if (darkBg) ctx.globalCompositeOperation = 'screen';
+  for (let s = 0; s < nSlices; s++) {
+    const i0 = Math.floor((s * (n - 1)) / nSlices);
+    const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+    if (i1 <= i0) continue;
+    const u = (s + 0.5) / nSlices;
+    ctx.beginPath();
+    ctx.moveTo(sx(pts[i0].x), sy(pts[i0].y));
+    for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(sx(pts[i].x), sy(pts[i].y));
+    if (darkBg) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4.2 + 5.5 * u;
+      ctx.globalAlpha = 0.04 + 0.14 * u * u;
+      ctx.stroke();
+      ctx.lineWidth = 1.4 + 1.8 * u;
+      ctx.globalAlpha = 0.14 + 0.80 * u;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4 + 1.8 * u;
+      ctx.globalAlpha = 0.18 + 0.78 * u;
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }
 
-function drawCleanBody(ctx, xPx, yPx, rad, col, label, inkCol, paperCol) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(xPx, yPx, rad, 0, TAU);
-  ctx.fillStyle = col;
-  ctx.fill();
-  ctx.lineWidth = 1.8;
-  ctx.strokeStyle = paperCol;
-  ctx.stroke();
-  if (label) {
-    ctx.font = '700 12px ' + AnimKit.FONT;
-    ctx.fillStyle = inkCol;
-    ctx.fillText(label, xPx + rad + 6, yPx + 4);
+/* ---------- Onglet 1 : Survol & référentiels ---------- */
+function drawTabFlyby(A, ctx, w, h, P, darkBg) {
+  const R = TRAJ, S = R.S, O = R.O, p = S.p;
+  const colV = darkBg ? '#38bdf8' : '#0284c7';
+  const colVr = darkBg ? '#f472b6' : '#db2777';
+  const colVp = darkBg ? '#fbbf24' : '#b45309';
+  const zoom = P.zoom || 1, panX = P.panX || 0, panY = P.panY || 0;
+  const kVec = 2.6 * Math.min(w, h) / 620;
+  const q0 = posPlanetCirc(0, O), qt = posPlanetCirc(flyT, O), e = flybyState(flyT);
+  const E = flybyEnergies(flyT);
+
+  if (A.p.flyView === 'split') {
+    const w2 = w * 0.5;
+    const L = flybyCloseScale() / zoom;
+    const s = 0.44 * Math.min(w2, h - 96) / L;
+
+    for (const side of [0, 1]) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(side * w2, 0, w2, h); ctx.clip();
+      const ox = side * w2 + w2 * 0.5 + panX * 0.5;
+      const oy = (h - 62) * 0.5 + 14 + panY * 0.5;
+      const proj = side === 0
+        ? (x, y) => [ox + (x - q0[0]) * s, oy - (y - q0[1]) * s]
+        : (x, y) => [ox + x * s, oy - y * s];
+
+      if (A.p.showGrid) {
+        ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.10)' : A.C.grid;
+        ctx.lineWidth = 1;
+        const stepG = L * 0.5;
+        for (let g = -3; g <= 3; g++) {
+          const [gx] = proj(side === 0 ? q0[0] + g * stepG : g * stepG, 0);
+          const [, gy] = proj(0, side === 0 ? q0[1] + g * stepG : g * stepG);
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.moveTo(side * w2, gy); ctx.lineTo((side + 1) * w2, gy); ctx.stroke();
+        }
+      }
+
+      // Trajectoire de la planète (côté héliocentrique)
+      if (side === 0) {
+        ctx.save();
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = darkBg ? 'rgba(251,191,36,0.42)' : 'rgba(180,83,9,0.42)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let k = 0; k <= 120; k++) {
+          const tt = R.t0 + (R.t1 - R.t0) * (k / 120);
+          const q = posPlanetCirc(tt, O), pt = proj(q[0], q[1]);
+          k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Coniques raccordées en pointillé doré (côté planète : hyperbole pure ; côté Soleil : arcs képlériens)
+      if (A.p.showConics) {
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = colVp;
+        ctx.lineWidth = 1.5;
+        if (side === 0) {
+          for (const arc of [R.pc.av, R.pc.ap]) {
+            ctx.beginPath();
+            for (let k = 0; k < arc.length; k++) {
+              const pt = proj(arc[k][1], arc[k][2]);
+              k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+            }
+            ctx.stroke();
+          }
+        } else {
+          const pHyp = S.rp * (1 + S.e), nuMax = Math.acos(-1 / S.e) * 0.992;
+          const ang0 = Math.atan2(S.rpd[1], S.rpd[0]);
+          ctx.beginPath();
+          let started = false;
+          for (let k = 0; k <= 140; k++) {
+            const nu = -nuMax + 2 * nuMax * (k / 140);
+            const rH = pHyp / (1 + S.e * Math.cos(nu));
+            if (rH > L * 2.5) continue;
+            const pt = proj(rH * Math.cos(ang0 + S.s * nu), rH * Math.sin(ang0 + S.s * nu));
+            if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; } else ctx.lineTo(pt[0], pt[1]);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Trajectoire colorée par vitesse
+      drawSpeedTrace(
+        ctx, R, flyT,
+        side === 0
+          ? i => proj(R.X[i], R.Y[i])
+          : i => { const q = posPlanetCirc(R.T[i], O); return proj(R.X[i] - q[0], R.Y[i] - q[1]); },
+        side === 0
+          ? i => Math.hypot(R.VX[i], R.VY[i])
+          : i => { const q = posPlanetCirc(R.T[i], O); return Math.hypot(R.VX[i] - q[2], R.VY[i] - q[3]); },
+        darkBg
+      );
+
+      // Planète + sphère d'influence
+      const pp = side === 0 ? proj(qt[0], qt[1]) : proj(0, 0);
+      if (A.p.showZones) {
+        drawCircleDash(ctx, pp[0], pp[1], R.Z.laplace * s, darkBg ? 'rgba(251,113,133,0.68)' : 'rgba(190,18,60,0.55)', [7, 5], darkBg ? 'rgba(251,113,133,0.04)' : null);
+      }
+      const angSol = Math.atan2(-qt[1], -qt[0]);
+      drawPlanetSphere(ctx, A.p.planete, pp[0], pp[1], Math.max(p.R * s, 7.5), angSol, darkBg);
+
+      // Sonde & vecteurs
+      const sp = side === 0 ? proj(e[0], e[1]) : proj(e[0] - qt[0], e[1] - qt[1]);
+      if (A.p.showVec) {
+        if (side === 0) {
+          drawArrow(ctx, pp[0], pp[1], pp[0] + qt[2] * kVec, pp[1] - qt[3] * kVec, colVp, 2.5, 'V_P', darkBg, 13);
+          drawArrow(ctx, sp[0], sp[1], sp[0] + e[2] * kVec, sp[1] - e[3] * kVec, colV, 2.5, 'v', darkBg, 13);
+        } else {
+          drawArrow(ctx, sp[0], sp[1], sp[0] + (e[2] - qt[2]) * kVec, sp[1] - (e[3] - qt[3]) * kVec, colVr, 2.5, 'v′', darkBg, 13);
+        }
+      }
+      drawProbe(ctx, sp[0], sp[1], side === 0 ? colV : colVr, darkBg);
+      ctx.restore();
+    }
+
+    // Séparateur central + en-têtes + compteurs
+    ctx.save();
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.28)' : A.C.rule;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(w2, 0); ctx.lineTo(w2, h); ctx.stroke();
+    drawTextOutline(ctx, 'Référentiel héliocentrique (Soleil)', w2 * 0.5, 24, colV, 'center', 13.5, true, darkBg);
+    drawTextOutline(ctx, `Référentiel de ${p.nom} (translation)`, w2 * 1.5, 24, colVr, 'center', 13.5, true, darkBg);
+    drawCounterBox(ctx, w2 * 0.5, h - 34, `‖v‖ = ${FM.fix(E.v, 2)} km/s`, `entrée ${FM.fix(S.Vmin, 1)} → sortie ${FM.fix(S.Vout, 1)} km/s (ΔV = ${S.gain >= 0 ? '+' : ''}${FM.fix(S.gain, 1)})`, colV, darkBg);
+    drawCounterBox(ctx, w2 * 1.5, h - 34, `‖v′‖ = ${FM.fix(E.vr, 2)} km/s`, `v_∞ = ${FM.fix(S.vInf, 1)} km/s conservée · δ = ${FM.fix(S.deltaDeg, 1)}°`, colVr, darkBg);
+    ctx.restore();
+  } else if (A.p.flyView === 'systeme') {
+    // Vue Système solaire (héliocentrique ou référentiel tournant avec la planète)
+    const rotFrame = !!A.p.rotFrame;
+    const rotP = (x, y, t) => {
+      if (!rotFrame) return [x, y];
+      const c = Math.cos(-O.w * t), s = Math.sin(-O.w * t);
+      return [x * c - y * s, x * s + y * c];
+    };
+    const s = 0.42 * Math.min(w, h) / O.a * zoom;
+    const ox = w * 0.5 + panX, oy = h * 0.5 + panY;
+    const proj = (x, y) => [ox + x * s, oy - y * s];
+
+    // Orbite circulaire de la planète
+    drawCircleDash(ctx, ox, oy, O.a * s, darkBg ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.18)');
+    drawSun(ctx, ox, oy, Math.max(696000 * s, 9), darkBg);
+
+    // Coniques raccordées
+    if (A.p.showConics) {
+      ctx.save();
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = colVp; ctx.lineWidth = 1.6;
+      for (const arc of [R.pc.av, R.pc.ap]) {
+        ctx.beginPath();
+        for (let k = 0; k < arc.length; k++) {
+          const qp = rotP(arc[k][1], arc[k][2], arc[k][0]), pt = proj(qp[0], qp[1]);
+          k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const [vmin, vmax] = drawSpeedTrace(
+      ctx, R, flyT,
+      i => { const q = rotP(R.X[i], R.Y[i], R.T[i]); return proj(q[0], q[1]); },
+      i => Math.hypot(R.VX[i], R.VY[i]),
+      darkBg
+    );
+
+    const qp = rotP(qt[0], qt[1], flyT), pp = proj(qp[0], qp[1]);
+    if (A.p.showZones) {
+      drawCircleDash(ctx, pp[0], pp[1], R.Z.hill * s, darkBg ? 'rgba(167,139,250,0.52)' : 'rgba(109,40,217,0.45)', [3, 5]);
+      drawCircleDash(ctx, pp[0], pp[1], R.Z.laplace * s, darkBg ? 'rgba(251,113,133,0.82)' : 'rgba(190,18,60,0.72)', [8, 5], darkBg ? 'rgba(251,113,133,0.06)' : null);
+    }
+    const rPlan = Math.max(p.R * s, 8.5);
+    drawPlanetSphere(ctx, A.p.planete, pp[0], pp[1], rPlan, Math.atan2(-qp[1], -qp[0]), darkBg);
+    drawTextOutline(ctx, p.nom, pp[0], pp[1] + rPlan + 14, darkBg ? '#f8fafc' : A.C.ink, 'center', 12, true, darkBg);
+
+    const ep = rotP(e[0], e[1], flyT), sp = proj(ep[0], ep[1]);
+    if (A.p.showVec && !rotFrame) {
+      drawArrow(ctx, pp[0], pp[1], pp[0] + qt[2] * kVec, pp[1] - qt[3] * kVec, colVp, 2.5, 'V_P', darkBg, 13);
+      drawArrow(ctx, sp[0], sp[1], sp[0] + e[2] * kVec, sp[1] - e[3] * kVec, colV, 2.5, 'v', darkBg, 13);
+    }
+    drawProbe(ctx, sp[0], sp[1], colV, darkBg);
+
+    drawTextOutline(ctx, rotFrame ? `Référentiel tournant avec ${p.nom} (non galiléen)` : `Système solaire — survol de ${p.nom} (${FM.fix(p.a, 2)} UA)`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `t = ${flyT >= 0 ? '+' : '−'}${FM.fix(Math.abs(flyT) / JOUR, Math.abs(flyT) < 5 * JOUR ? 1 : 0)} j · ‖v‖ = ${FM.fix(E.v, 2)} km/s · ‖v′‖ = ${FM.fix(E.vr, 2)} km/s`, 16, 43, colV, 'left', 12, false, darkBg);
+    drawSpeedBar(ctx, 18, h - 38, Math.min(220, w * 0.34), vmin, vmax, 'vitesse héliocentrique', darkBg);
+  } else {
+    // Vue Planète fixe seule (zoom hyperbole + asymptotes + angle δ)
+    const L = flybyCloseScale() * 0.72 / zoom;
+    const s = 0.44 * Math.min(w, h) / L;
+    const ox = w * 0.5 + panX, oy = h * 0.5 + panY;
+    const proj = (x, y) => [ox + x * s, oy - y * s];
+
+    if (A.p.showZones) {
+      drawCircleDash(ctx, ox, oy, R.Z.laplace * s, darkBg ? 'rgba(251,113,133,0.68)' : 'rgba(190,18,60,0.55)', [8, 5]);
+    }
+    // Asymptotes théoriques
+    ctx.save();
+    ctx.setLineDash([4, 5]); ctx.strokeStyle = darkBg ? 'rgba(244,114,182,0.38)' : 'rgba(219,39,119,0.35)'; ctx.lineWidth = 1.2;
+    const lenA = L * 1.1;
+    for (const [ux, uy] of [[-S.uin[0], -S.uin[1]], [S.uout[0], S.uout[1]]]) {
+      const a0 = proj(0, 0), a1 = proj(ux * lenA, uy * lenA);
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+    }
+    ctx.restore();
+
+    const [vmin, vmax] = drawSpeedTrace(
+      ctx, R, flyT,
+      i => { const q = posPlanetCirc(R.T[i], O); return proj(R.X[i] - q[0], R.Y[i] - q[1]); },
+      i => { const q = posPlanetCirc(R.T[i], O); return Math.hypot(R.VX[i] - q[2], R.VY[i] - q[3]); },
+      darkBg
+    );
+    const rPlan = Math.max(p.R * s, 9);
+    drawPlanetSphere(ctx, A.p.planete, ox, oy, rPlan, Math.atan2(-qt[1], -qt[0]), darkBg);
+
+    const sp = proj(e[0] - qt[0], e[1] - qt[1]);
+    if (A.p.showVec) {
+      drawArrow(ctx, sp[0], sp[1], sp[0] + (e[2] - qt[2]) * kVec, sp[1] - (e[3] - qt[3]) * kVec, colVr, 2.6, 'v′', darkBg, 13);
+    }
+    drawProbe(ctx, sp[0], sp[1], colVr, darkBg);
+
+    drawTextOutline(ctx, `Référentiel de ${p.nom} : hyperbole symétrique (δ = ${FM.fix(S.deltaDeg, 1)}°)`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `r_p = ${FM.fix(S.rpR, 2)} R_P · e = ${FM.fix(S.e, 2)} · ‖v′‖ = ${FM.fix(E.vr, 2)} km/s (v_∞ = ${FM.fix(S.vInf, 1)} km/s)`, 16, 43, colVr, 'left', 12, false, darkBg);
+    drawSpeedBar(ctx, 18, h - 38, Math.min(220, w * 0.34), vmin, vmax, `vitesse / ${p.nom}`, darkBg);
   }
+}
+
+/* ---------- Onglet 2 : Hodographe & Zones d'influence ---------- */
+function drawRacketInset(ctx, x0, y0, w, h, darkBg) {
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.82)' : 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x0, y0, w, h, 10); else ctx.rect(x0, y0, w, h);
+  ctx.fill(); ctx.stroke();
+
+  const colV = darkBg ? '#38bdf8' : '#0284c7';
+  const colVp = darkBg ? '#fbbf24' : '#b45309';
+  const colVr = darkBg ? '#f472b6' : '#db2777';
+  drawTextOutline(ctx, 'Analogie : balle & raquette en mouvement', x0 + 10, y0 + 18, darkBg ? '#f8fafc' : '#0f172a', 'left', 12, true, darkBg);
+
+  const U = 2.0, v0 = 5.0, tc = 1.6, t = tRaq;
+  const xs = x => x0 + 16 + ((x + 1.5) / 18.5) * (w - 32);
+  const yb = y0 + 54;
+  const xr = 6 + U * (t - tc);
+  const xb = t < tc ? 6 + v0 * (tc - t) : 6 + (v0 + 2 * U) * (t - tc);
+
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.25)' : 'rgba(15,23,42,0.15)';
+  ctx.beginPath(); ctx.moveTo(x0 + 12, yb + 15); ctx.lineTo(x0 + w - 12, yb + 15); ctx.stroke();
+
+  ctx.fillStyle = colVp;
+  ctx.fillRect(xs(xr) - 6, yb - 16, 6, 30);
+  if (xb < 16.5) {
+    ctx.fillStyle = colV;
+    ctx.beginPath(); ctx.arc(xs(xb), yb, 5.5, 0, TAU); ctx.fill();
+  }
+  drawTextOutline(ctx, 'repère raquette : 7 m/s avant et après', x0 + 10, y0 + 88, colVr, 'left', 11, false, darkBg);
+  drawTextOutline(ctx, 'repère sol : 5 m/s → 5 + 2×2 = 9 m/s', x0 + 10, y0 + 104, colV, 'left', 11, false, darkBg);
   ctx.restore();
+}
+
+function getZoneMapCanvas(plKey, w, h, L, s, darkBg) {
+  const key = `${plKey}|${Math.round(w)}|${Math.round(h)}|${Math.round(s * 1e9)}|${darkBg ? 1 : 0}`;
+  if (zoneCache.cv && zoneCache.key === key) return zoneCache.cv;
+  const n = 150;
+  const cv = zoneCache.cv || document.createElement('canvas');
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d');
+  if (!g || !g.createImageData) return null;
+  const img = g.createImageData(n, n), d = img.data;
+  const O = orbitOf(plKey), p = O.p;
+  for (let j = 0; j < n; j++) {
+    const y = (0.5 - j / n) * 2 * L * 1.05;
+    for (let i = 0; i < n; i++) {
+      const x = (i / n - 0.5) * 2 * L * 1.05;
+      const d2 = x * x + y * y + 1, r2 = (O.a + x) * (O.a + x) + y * y + 1;
+      const rap = (p.mu / d2) / (MU_S / r2);
+      const u = clamp((Math.log10(rap) + 2) / 4, 0, 1);
+      const col = u > 0.5
+        ? [Math.round(240 * (u - 0.5) * 2), Math.round(70 * (1 - u)), Math.round(100 * (1 - u))]
+        : [Math.round(35 * u), Math.round(50 + 130 * u), Math.round(145 + 110 * u)];
+      const k = 4 * (j * n + i);
+      d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2];
+      d[k + 3] = darkBg ? 74 : 46;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  zoneCache = { key, cv };
+  return cv;
+}
+
+function drawTabAnalysis(A, ctx, w, h, P, darkBg) {
+  const R = TRAJ, S = R.S, O = R.O, p = S.p, Z = R.Z;
+  const colV = darkBg ? '#38bdf8' : '#0284c7';
+  const colVr = darkBg ? '#f472b6' : '#db2777';
+  const colVp = darkBg ? '#fbbf24' : '#b45309';
+  const colDv = darkBg ? '#4ade80' : '#15803d';
+
+  if (A.p.anView === 'hodo') {
+    // Diagramme vectoriel v = V_P + v' (V_P horizontal vers la droite)
+    const cands = [
+      [0, 0], S.vin, S.vout, S.Vh,
+      [S.Vh[0] + S.vInf, S.Vh[1]], [S.Vh[0] - S.vInf, S.Vh[1]],
+      [S.Vh[0], S.Vh[1] + S.vInf], [S.Vh[0], S.Vh[1] - S.vInf]
+    ];
+    let xa = 1e9, xb = -1e9, ya = 1e9, yb = -1e9;
+    for (const v of cands) {
+      xa = Math.min(xa, v[1]); xb = Math.max(xb, v[1]);
+      ya = Math.min(ya, v[0]); yb = Math.max(yb, v[0]);
+    }
+    const padBot = 132, padTop = 58;
+    const wAv = Math.max(120, w - 64), hAv = Math.max(120, h - padTop - padBot);
+    const k = Math.min(wAv / Math.max(1, xb - xa), hAv / Math.max(1, yb - ya)) * 0.88 * (P.zoom || 1);
+    const ox = 32 + (wAv - (xb - xa) * k) * 0.5 - xa * k + (P.panX || 0);
+    const oy = padTop + (hAv - (yb - ya) * k) * 0.5 + yb * k + (P.panY || 0);
+    const pt = v => [ox + v[1] * k, oy - v[0] * k];
+
+    const O0 = pt([0, 0]), A0 = pt(S.vin), B0 = pt(S.vout), Vt = pt(S.Vh);
+
+    // Cercle des vitesses relatives de norme v_inf
+    drawCircleDash(ctx, Vt[0], Vt[1], S.vInf * k, darkBg ? 'rgba(244,114,182,0.58)' : 'rgba(219,39,119,0.52)', [6, 5], darkBg ? 'rgba(244,114,182,0.05)' : 'rgba(219,39,119,0.04)');
+
+    // Trace exacte de la vitesse instantanée de la sonde (tournée pour fixer V_P)
+    ctx.save();
+    ctx.strokeStyle = darkBg ? 'rgba(226,232,240,0.34)' : 'rgba(15,23,42,0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    let first = true;
+    for (let i = 0; i < R.n; i++) {
+      if (R.T[i] > flyT) break;
+      const cc = Math.cos(-O.w * R.T[i]), ss = Math.sin(-O.w * R.T[i]);
+      const q = pt([R.VX[i] * cc - R.VY[i] * ss, R.VX[i] * ss + R.VY[i] * cc]);
+      if (first) { ctx.moveTo(q[0], q[1]); first = false; } else ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    drawArrow(ctx, O0[0], O0[1], Vt[0], Vt[1], colVp, 3.2, 'V_P', darkBg, 16);
+    drawArrow(ctx, Vt[0], Vt[1], A0[0], A0[1], darkBg ? 'rgba(244,114,182,0.72)' : 'rgba(219,39,119,0.68)', 2.3, 'v′₋', darkBg, 14);
+    drawArrow(ctx, Vt[0], Vt[1], B0[0], B0[1], colVr, 2.9, 'v′₊', darkBg, 14);
+    drawArrow(ctx, O0[0], O0[1], A0[0], A0[1], darkBg ? 'rgba(56,189,248,0.58)' : 'rgba(2,132,199,0.55)', 2.3, 'v₋', darkBg, 14);
+    drawArrow(ctx, O0[0], O0[1], B0[0], B0[1], colV, 3.2, 'v₊', darkBg, 14);
+    drawArrow(ctx, A0[0], A0[1], B0[0], B0[1], colDv, 2.2, 'Δv', darkBg, 14);
+
+    // Arc d'angle δ
+    const a1 = Math.atan2(A0[1] - Vt[1], A0[0] - Vt[0]);
+    const a2 = Math.atan2(B0[1] - Vt[1], B0[0] - Vt[0]);
+    const diffA = (((a2 - a1 + 3 * PI) % TAU) - PI);
+    ctx.save();
+    ctx.strokeStyle = darkBg ? '#f8fafc' : '#0f172a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(Vt[0], Vt[1], S.vInf * k * 0.34, a1, a2, diffA < 0); ctx.stroke();
+    const am = a1 + diffA * 0.5;
+    drawTextOutline(ctx, `δ = ${FM.fix(S.deltaDeg, 0)}°`, Vt[0] + S.vInf * k * 0.50 * Math.cos(am), Vt[1] + S.vInf * k * 0.50 * Math.sin(am) + 4, darkBg ? '#f8fafc' : '#0f172a', 'center', 12, true, darkBg);
+    ctx.restore();
+
+    // Point courant exact
+    const e = flybyState(flyT), cc = Math.cos(-O.w * flyT), ss = Math.sin(-O.w * flyT);
+    const Cc = pt([e[2] * cc - e[3] * ss, e[2] * ss + e[3] * cc]);
+    ctx.save();
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = darkBg ? 'rgba(255,255,255,0.65)' : 'rgba(15,23,42,0.45)';
+    ctx.beginPath(); ctx.moveTo(Vt[0], Vt[1]); ctx.lineTo(Cc[0], Cc[1]); ctx.stroke();
+    ctx.restore();
+    drawProbe(ctx, Cc[0], Cc[1], '#f8fafc', darkBg);
+
+    drawTextOutline(ctx, `Hodographe des vitesses : v = V_P + v′ (${p.nom})`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `‖Δv‖ = 2 v_∞ sin(δ/2) = ${FM.fix(S.dvNorm, 2)} km/s · recul de ${p.nom} (sonde 800 kg) : ${S.recoil.toExponential(1)} m/s`, 16, 42, colDv, 'left', 12, false, darkBg);
+
+    drawRacketInset(ctx, 14, h - 124, Math.min(274, w - 28), 114, darkBg);
+  } else {
+    // Carte des zones d'influence autour de la planète (Soleil à gauche)
+    const L = 1.65 * Z.hill / (P.zoom || 1);
+    const s = 0.45 * Math.min(w, h) / L;
+    const cx = w * 0.5 + (P.panX || 0), cy = h * 0.5 + (P.panY || 0);
+    const proj = (x, y) => [cx + x * s, cy - y * s];
+
+    const zcv = getZoneMapCanvas(A.p.planete, w, h, L, s, darkBg);
+    if (zcv) {
+      const half = L * 1.05 * s;
+      ctx.drawImage(zcv, cx - half, cy - half, 2 * half, 2 * half);
+    }
+
+    drawSpeedTrace(
+      ctx, R, flyT,
+      i => {
+        const q = posPlanetCirc(R.T[i], O), a = -O.w * R.T[i];
+        const dx = R.X[i] - q[0], dy = R.Y[i] - q[1];
+        return proj(dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a));
+      },
+      i => { const q = posPlanetCirc(R.T[i], O); return Math.hypot(R.VX[i] - q[2], R.VY[i] - q[3]); },
+      darkBg
+    );
+
+    if (A.p.showConics) {
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = colVp; ctx.lineWidth = 1.6;
+      const pHyp = S.rp * (1 + S.e), nuMax = Math.acos(-1 / S.e) * 0.994;
+      const ang0 = Math.atan2(S.rpd[1], S.rpd[0]);
+      ctx.beginPath(); let st = false;
+      for (let k = 0; k <= 160; k++) {
+        const nu = -nuMax + 2 * nuMax * (k / 160), rH = pHyp / (1 + S.e * Math.cos(nu));
+        if (rH > Z.hill * 1.3) continue;
+        const pt = proj(rH * Math.cos(ang0 + S.s * nu), rH * Math.sin(ang0 + S.s * nu));
+        if (!st) { ctx.moveTo(pt[0], pt[1]); st = true; } else ctx.lineTo(pt[0], pt[1]);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+
+    const rings = [
+      [Z.hill,    'Sphère de Hill',              darkBg ? '#a78bfa' : '#6d28d9', [3, 5]],
+      [Z.laplace, 'Sphère d’influence (Laplace)', darkBg ? '#fb7185' : '#be123c', [8, 5]],
+      [Z.egal,    'Attractions égales',          darkBg ? '#38bdf8' : '#0284c7', [2, 3]]
+    ];
+    for (const [rad, lbl, col, dash] of rings) {
+      drawCircleDash(ctx, cx, cy, rad * s, col, dash);
+      if (rad * s > 18 && rad * s < Math.min(w, h) * 0.49) {
+        drawTextOutline(ctx, lbl, cx + rad * s * 0.71 + 4, cy - rad * s * 0.71 - 3, col, 'left', 11.5, true, darkBg);
+      }
+    }
+    drawPlanetSphere(ctx, A.p.planete, cx, cy, Math.max(p.R * s, 6.5), PI, darkBg);
+    const e = flybyState(flyT), q = posPlanetCirc(flyT, O), a = -O.w * flyT;
+    const dx = e[0] - q[0], dy = e[1] - q[1];
+    const sp = proj(dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a));
+    drawProbe(ctx, sp[0], sp[1], colVr, darkBg);
+
+    drawTextOutline(ctx, `Zones d’influence de ${p.nom} (rouge : planète · bleu : Soleil)`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `Laplace : ${fmtInt(Z.laplace / 1000)} × 10³ km (${fmtInt(Z.laplace / p.R)} R_P) · traversée ≈ ${FM.fix(2 * Z.laplace / (S.vInf * JOUR), 1)} j`, 16, 43, darkBg ? '#fda4af' : '#be123c', 'left', 12, false, darkBg);
+    drawTextOutline(ctx, '← vers le Soleil', 16, cy - 8, colVp, 'left', 12, true, darkBg);
+  }
+}
+
+/* ---------- Onglet 3 : Missions spatiales réelles ---------- */
+function drawTabMissions(A, ctx, w, h, P, darkBg) {
+  const m = MS;
+  const hBar = 92;
+  const useSqrt = !!A.p.sqrtScale && m.rMax > 2.2;
+  const rLim = useSqrt ? Math.sqrt(m.rMax * 1.08) : m.rMax * 1.08;
+  const R0 = 0.42 * Math.min(w, h - hBar - 44) * (P.zoom || 1);
+  const cx = w * 0.5 + (P.panX || 0);
+  const cy = (h - hBar) * 0.5 + 24 + (P.panY || 0);
+  const proj = (x, y) => {
+    const r = Math.hypot(x, y) || 1e-9;
+    const rr = useSqrt ? Math.sqrt(r) : r;
+    const k = (rr / rLim) * R0 / r;
+    return [cx + x * k, cy - y * k];
+  };
+
+  // Soleil
+  drawSun(ctx, cx, cy, useSqrt ? 7.5 : Math.max(7.5, 0.012 / rLim * R0), darkBg);
+
+  // Orbites et planètes à la date courante misJd
+  for (const c of m.corps) {
+    ctx.save();
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const per = c === 'comete' ? 2350 : 365.25 * Math.pow(ELEM[c][0][0], 1.5);
+    for (let k = 0; k <= 180; k++) {
+      const q = posAstreJD(c, misJd + per * (k / 180)), a = proj(q[0], q[1]);
+      k ? ctx.lineTo(a[0], a[1]) : ctx.moveTo(a[0], a[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const q = posAstreJD(c, misJd), a = proj(q[0], q[1]);
+    if (c === 'comete') {
+      ctx.save();
+      ctx.fillStyle = darkBg ? '#e2e8f0' : '#475569';
+      ctx.beginPath(); ctx.arc(a[0], a[1], 3.2, 0, TAU); ctx.fill();
+      ctx.restore();
+      drawTextOutline(ctx, '67P', a[0] + 7, a[1] - 5, darkBg ? '#cbd5e1' : '#334155', 'left', 11.5, true, darkBg);
+    } else {
+      const rr = (c === 'jupiter' || c === 'saturne') ? 8.5 : (c === 'uranus' || c === 'neptune') ? 7 : 5.5;
+      drawPlanetSphere(ctx, c, a[0], a[1], rr, Math.atan2(-q[1], -q[0]), darkBg);
+      const isFlybyBody = m.evts.some(ev => ev.corps === c);
+      if (isFlybyBody || m.rMax < 6 || c === 'terre') {
+        drawTextOutline(ctx, PLANETES[c].nom, a[0] + rr + 4, a[1] - rr + 2, darkBg ? 'rgba(241,245,249,0.86)' : '#1e293b', 'left', 11.5, false, darkBg);
+      }
+    }
+  }
+
+  // Trajectoire : futur en pointillés, passé coloré selon la vitesse héliocentrique
+  const pts = m.pts;
+  const [px, py, vcour, ic] = missionStateAt(m, misJd);
+  const vSpan = Math.max(1, m.vMax - m.vMin);
+
+  ctx.save();
+  ctx.setLineDash([3, 5]);
+  ctx.strokeStyle = darkBg ? 'rgba(226,232,240,0.22)' : 'rgba(15,23,42,0.20)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  for (let i = ic; i < pts.length; i++) {
+    const a = proj(pts[i][1], pts[i][2]);
+    i === ic ? ctx.moveTo(a[0], a[1]) : ctx.lineTo(a[0], a[1]);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineWidth = 2.4;
+  let prev = proj(pts[0][1], pts[0][2]);
+  for (let i = 1; i <= ic; i++) {
+    const a = proj(pts[i][1], pts[i][2]);
+    ctx.strokeStyle = speedColor((pts[i][3] - m.vMin) / vSpan, darkBg);
+    ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(a[0], a[1]); ctx.stroke();
+    prev = a;
+  }
+  const curPx = proj(px, py);
+  ctx.strokeStyle = speedColor((vcour - m.vMin) / vSpan, darkBg);
+  ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(curPx[0], curPx[1]); ctx.stroke();
+  ctx.restore();
+
+  // Anneaux aux survols déjà passés
+  for (const ev of m.evts) {
+    if (ev.jd <= misJd) {
+      const q = missionStateAt(m, ev.jd), b = proj(q[0], q[1]);
+      drawCircleDash(ctx, b[0], b[1], 6, darkBg ? 'rgba(255,255,255,0.75)' : 'rgba(15,23,42,0.65)');
+    }
+  }
+  drawProbe(ctx, curPx[0], curPx[1], darkBg ? '#38bdf8' : '#0284c7', darkBg);
+  drawTextOutline(ctx, m.def.nom.split(' (')[0], curPx[0] + 10, curPx[1] + 14, darkBg ? '#f8fafc' : A.C.ink, 'left', 12, true, darkBg);
+
+  // HUD haut gauche
+  drawTextOutline(ctx, `${m.def.nom}  ·  ${jdToDateStr(misJd)}`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14.5, true, darkBg);
+  drawTextOutline(ctx, `r = ${FM.fix(Math.hypot(px, py), 2)} UA · V_hélio = ${FM.fix(vcour, 1)} km/s${useSqrt ? ' · échelle radiale √r' : ''}`, 16, 43, darkBg ? '#67e8f9' : '#0284c7', 'left', 12, false, darkBg);
+
+  // Fiche événement automatique à proximité d'un survol
+  let nearEv = null, nearDist = 1e9;
+  const winDays = Math.max(28, (m.jd1 - m.jd0) * 0.032);
+  for (const ev of m.evts) {
+    const d = Math.abs(ev.jd - misJd);
+    if (d < winDays && d < nearDist) { nearDist = d; nearEv = ev; }
+  }
+  if (nearEv) {
+    const bw = 258, bh = 108, bx = w - bw - 14, by = 52;
+    const idxE = m.evts.indexOf(nearEv);
+    ctx.save();
+    ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.84)' : 'rgba(255,255,255,0.94)';
+    ctx.strokeStyle = darkBg ? 'rgba(56,189,248,0.65)' : 'rgba(2,132,199,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 10); else ctx.rect(bx, by, bw, bh);
+    ctx.fill(); ctx.stroke();
+
+    const nomC = nearEv.corps === 'comete' ? 'comète 67P' : (nearEv.corps === 'soleil' ? 'Soleil' : PLANETES[nearEv.corps].nom);
+    const titreE = idxE === 0 ? `Lancement (${nomC})` : (idxE === m.evts.length - 1 ? `Objectif : ${nomC}` : `Survol de ${nomC}`);
+    drawTextOutline(ctx, titreE, bx + 12, by + 21, darkBg ? '#7dd3fc' : '#0369a1', 'left', 13, true, darkBg);
+    drawTextOutline(ctx, `${jdToDateStr(nearEv.jd)} · ${nearEv.alt}`, bx + 12, by + 40, darkBg ? '#e2e8f0' : '#1e293b', 'left', 11.5, false, darkBg);
+    if (nearEv.vhIn && nearEv.vhOut) {
+      const g = nearEv.vhOut - nearEv.vhIn;
+      drawTextOutline(ctx, `V : ${FM.fix(nearEv.vhIn, 1)} → ${FM.fix(nearEv.vhOut, 1)} km/s`, bx + 12, by + 60, darkBg ? '#38bdf8' : '#0284c7', 'left', 12, true, darkBg);
+      drawTextOutline(ctx, `${g >= 0 ? 'Gain +' : 'Freinage '}${FM.fix(g, 1)} km/s`, bx + 12, by + 79, g >= 0 ? (darkBg ? '#4ade80' : '#15803d') : (darkBg ? '#fb7185' : '#be123c'), 'left', 12.5, true, darkBg);
+    } else if (nearEv.vhOut) {
+      drawTextOutline(ctx, `V_hélio départ : ${FM.fix(nearEv.vhOut, 1)} km/s`, bx + 12, by + 62, darkBg ? '#38bdf8' : '#0284c7', 'left', 12, true, darkBg);
+    } else if (nearEv.vhIn) {
+      drawTextOutline(ctx, `V_hélio arrivée : ${FM.fix(nearEv.vhIn, 1)} km/s`, bx + 12, by + 62, darkBg ? '#38bdf8' : '#0284c7', 'left', 12, true, darkBg);
+    }
+    if (nearEv.q && isFinite(nearEv.Q)) {
+      drawTextOutline(ctx, `orbite : ${FM.fix(nearEv.q, 2)} – ${FM.fix(nearEv.Q, 2)} UA`, bx + 12, by + 97, darkBg ? '#fbbf24' : '#b45309', 'left', 11.5, false, darkBg);
+    }
+    ctx.restore();
+  }
+
+  // Bandeau temporel cliquable V_hélio(t) en bas du canvas
+  const gx0 = 44, gy0 = h - hBar + 10, gw = Math.max(120, w - 62), gh = hBar - 28;
+  misBar = { x0: gx0, y0: gy0, w: gw, h: gh, jd0: m.jd0, jd1: m.jd1 };
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(5,8,18,0.82)' : 'rgba(248,250,252,0.92)';
+  ctx.fillRect(0, h - hBar, w, hBar);
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.24)' : 'rgba(15,23,42,0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h - hBar); ctx.lineTo(w, h - hBar); ctx.stroke();
+  ctx.strokeRect(gx0, gy0, gw, gh);
+
+  const Xm = J => gx0 + ((J - m.jd0) / Math.max(1, m.jd1 - m.jd0)) * gw;
+  const Ym = v => gy0 + gh - ((v - m.vMin * 0.9) / Math.max(1, m.vMax * 1.06 - m.vMin * 0.9)) * gh;
+
+  ctx.strokeStyle = darkBg ? '#38bdf8' : '#0284c7';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const x = Xm(pts[i][0]), y = Ym(pts[i][3]);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.stroke();
+
+  let lastLblX = -99;
+  for (const ev of m.evts) {
+    const x = Xm(ev.jd);
+    ctx.save();
+    ctx.setLineDash([2, 3]);
+    ctx.strokeStyle = darkBg ? 'rgba(251,191,36,0.55)' : 'rgba(180,83,9,0.55)';
+    ctx.beginPath(); ctx.moveTo(x, gy0); ctx.lineTo(x, gy0 + gh); ctx.stroke();
+    ctx.restore();
+    if (x - lastLblX > 22) {
+      const code = ev.corps === 'comete' ? '67P' : (ev.corps === 'soleil' ? '☉' : PLANETES[ev.corps].nom.slice(0, 3));
+      drawTextOutline(ctx, code, x, gy0 + gh + 13, darkBg ? '#fde047' : '#92400e', 'center', 10.5, true, darkBg);
+      lastLblX = x;
+    }
+  }
+  const xc = Xm(misJd);
+  ctx.strokeStyle = darkBg ? '#ffffff' : '#0f172a'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(xc, gy0); ctx.lineTo(xc, gy0 + gh); ctx.stroke();
+
+  drawTextOutline(ctx, 'V_hélio(t) · cliquer pour sauter à une date', gx0 + 6, gy0 + 13, darkBg ? '#cbd5e1' : '#334155', 'left', 11, false, darkBg);
+  drawTextOutline(ctx, `${FM.fix(m.vMax, 0)}`, gx0 - 6, gy0 + 10, darkBg ? '#94a3b8' : '#475569', 'right', 10.5, false, darkBg);
+  drawTextOutline(ctx, `${FM.fix(m.vMin, 0)}`, gx0 - 6, gy0 + gh, darkBg ? '#94a3b8' : '#475569', 'right', 10.5, false, darkBg);
+  ctx.restore();
+}
+
+/* ---------- Onglet 4 : Transfert de Hohmann ---------- */
+function drawTabHohmann(A, ctx, w, h, P, darkBg) {
+  const maxR = Math.max(1.35, hoh.r2 * 1.18, hoh.r1 * 1.18);
+  const sc = (Math.min(w, h) * 0.43) / maxR * (P.zoom || 1);
+  const ox = w * 0.5 + (P.panX || 0), oy = h * 0.5 + (P.panY || 0);
+  const sx = x => ox + x * sc, sy = y => oy - y * sc;
+
+  const colT = darkBg ? '#38bdf8' : '#0284c7';
+  const colC = darkBg ? '#fb923c' : '#ea580c';
+  const colS = darkBg ? '#4ade80' : '#15803d';
+
+  drawCircleDash(ctx, ox, oy, hoh.r1 * sc, darkBg ? 'rgba(56,189,248,0.34)' : 'rgba(2,132,199,0.32)');
+  drawCircleDash(ctx, ox, oy, hoh.r2 * sc, darkBg ? 'rgba(251,146,60,0.40)' : 'rgba(234,88,12,0.35)');
+
+  // Ellipse de Hohmann théorique (fonctionne pour r2 > r1 ET r2 < r1 !)
+  const a = hoh.aTrans;
+  const cEll = 0.5 * (hoh.r2 - hoh.r1); // foyer au Soleil en (0,0), centre en (-cEll, 0)
+  const b = Math.sqrt(Math.max(1e-4, a * a - cEll * cEll));
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = colS; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(sx(-cEll), sy(0), a * sc, b * sc, 0, 0, TAU); ctx.stroke();
+  ctx.restore();
+
+  drawCometTrail(ctx, hoh.trail, colS, sx, sy, darkBg);
+  drawSun(ctx, ox, oy, 10, darkBg);
+
+  const ex = hoh.r1 * Math.cos(hoh.th1), ey = hoh.r1 * Math.sin(hoh.th1);
+  drawPlanetSphere(ctx, 'terre', sx(ex), sy(ey), 7.2, Math.atan2(-ey, -ex), darkBg);
+  drawTextOutline(ctx, 'Terre', sx(ex) + 10, sy(ey) + 4, colT, 'left', 12, true, darkBg);
+
+  const tx = hoh.r2 * Math.cos(hoh.th2), ty = hoh.r2 * Math.sin(hoh.th2);
+  const rTargPx = (hoh.targetKey === 'jupiter' || hoh.targetKey === 'saturne') ? 10 : 7.5;
+  drawPlanetSphere(ctx, hoh.targetKey, sx(tx), sy(ty), rTargPx, Math.atan2(-ty, -tx), darkBg);
+  drawTextOutline(ctx, hoh.targetLabel, sx(tx) + rTargPx + 5, sy(ty) + 4, colC, 'left', 12, true, darkBg);
+
+  drawProbe(ctx, sx(hoh.sx), sy(hoh.sy), colS, darkBg);
+
+  const vEarth = 29.78;
+  const dv1 = vEarth * (Math.sqrt((2 * hoh.r2) / (1 + hoh.r2)) - 1);
+  const dv2 = (vEarth / Math.sqrt(hoh.r2)) * (1 - Math.sqrt(2 / (1 + hoh.r2)));
+  const isIn = hoh.r2 < 1;
+  drawTextOutline(ctx, `Transfert de Hohmann ${isIn ? 'intérieur' : 'extérieur'} : Terre → ${hoh.targetLabel}`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14.5, true, darkBg);
+  drawTextOutline(ctx, `durée = ${FM.fix(hoh.tTrans * 12, 1)} mois · Δv_tot = ${FM.fix(Math.abs(dv1) + Math.abs(dv2), 2)} km/s (${isIn ? 'freinage rétrograde au départ' : 'accélération prograde au départ'})`, 16, 43, colS, 'left', 12, false, darkBg);
 }
 
 function drawScene(A) {
   const P = A.panels.scene;
-  const ctx = P.ctx;
-  const w = P.w, h = P.h;
+  const ctx = P.ctx, w = P.w, h = P.h;
+  const darkBg = !!(A.C.dark && A.p.darkSky);
   ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = A.C.paper;
-  ctx.fillRect(0, 0, w, h);
+  drawCosmosBg(ctx, w, h, darkBg, A.C.paper);
 
-  if (A.tab === 2) {
-    drawHohmannScene(A, ctx, w, h, P);
-    return;
-  }
-
-  const baseSc = Math.min(w, h) * 0.032;
-  const sc = baseSc * (P.zoom || 1);
-  const ox = w * 0.48 + (P.panX || 0);
-  const oy = h * 0.52 + (P.panY || 0);
-  viewMap = { ox, oy, sc };
-  const sx = x => ox + x * sc;
-  const sy = y => oy - y * sc;
-
-  // Grille
-  ctx.save();
-  ctx.strokeStyle = A.C.grid;
-  ctx.lineWidth = 1;
-  for (let g = -6; g <= 6; g++) {
-    ctx.beginPath();
-    ctx.moveTo(sx(g * 2.5), 0); ctx.lineTo(sx(g * 2.5), h);
-    ctx.moveTo(0, sy(g * 2.5)); ctx.lineTo(w, sy(g * 2.5));
-    ctx.stroke();
-  }
-
-  const inPlanetFrame = A.p.refFrame === 'planet';
-  const trProbe = inPlanetFrame ? fly.trailRel : fly.trailHelio;
-  const fullCurve = inPlanetFrame ? fly.fullRel : fly.fullHelio;
-  const pX = inPlanetFrame ? 0 : fly.px;
-  const pY = 0;
-  const sX = inPlanetFrame ? fly.rx : fly.px + fly.rx;
-  const sY = fly.ry;
-
-  // 1) Trajectoire complète prévue de la sonde en pointillé bleu (si activée)
-  if (A.p.showPred && fullCurve && fullCurve.length >= 2) {
-    drawCleanTrail(ctx, fullCurve, '#38bdf8', sx, sy, true, 0.42, 1.7);
-  }
-
-  // 2) Trajectoire rectiligne de la planète en repère héliocentrique (pointillé orange)
-  if (!inPlanetFrame) {
-    drawCleanTrail(ctx, [{ x: -11, y: 0 }, { x: Math.max(9.5, fly.px), y: 0 }], '#fb923c', sx, sy, true, 0.55, 1.7);
-  }
-
-  // Flèche vitesse de la planète V_P
-  if (!inPlanetFrame) {
-    drawArrowCanvas(ctx, sx(pX), sy(pY), sx(pX) + 46, sy(pY), '#fb923c', 'V_P');
-  }
-
-  // 3) Trajectoire active parcourue par la sonde (trait plein net, aucun glow)
-  drawCleanTrail(ctx, trProbe, '#38bdf8', sx, sy, false, 1.0, 2.5);
-
-  // Planète (rayon R_PLANET) + Sonde (disques nets)
-  const rPlanPx = Math.max(8.5, R_PLANET * sc);
-  drawCleanBody(ctx, sx(pX), sy(pY), rPlanPx, '#fb923c', 'Planète', A.C.ink, A.C.paper);
-  drawCleanBody(ctx, sx(sX), sy(sY), 6.0, '#38bdf8', 'Sonde', A.C.ink, A.C.paper);
-  const vxDraw = inPlanetFrame ? fly.vx : fly.vx + fly.th.Vp;
-  const vyDraw = fly.vy;
-  drawArrowCanvas(ctx, sx(sX), sy(sY), sx(sX) + vxDraw * 1.8, sy(sY) - vyDraw * 1.8, '#38bdf8', inPlanetFrame ? 'v' : 'V');
-
-  // Encadré pédagogique du triangle des vitesses V = v + V_P en bas à gauche
-  const boxW = 185, boxH = 112, bx = 12, by = h - boxH - 12;
-  ctx.fillStyle = A.C.card;
-  ctx.strokeStyle = A.C.rule;
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.roundRect ? ctx.roundRect(bx, by, boxW, boxH, 6) : ctx.rect(bx, by, boxW, boxH);
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = '700 12px ' + AnimKit.FONT;
-  ctx.fillStyle = A.C.ink;
-  fillTextSub(ctx, 'Composition V = v + V_P', bx + 10, by + 18);
-  const oxTri = bx + 42, oyTri = by + 78, kTri = 2.1;
-  const th = fly.th;
-  drawArrowCanvas(ctx, oxTri, oyTri, oxTri + th.Vp * kTri, oyTri, '#fb923c', 'V_P');
-  const tipPx = oxTri + th.Vp * kTri;
-  drawArrowCanvas(ctx, tipPx, oyTri, tipPx + th.vMx * kTri, oyTri - th.vMy * kTri, A.C.ink2, 'v₋');
-  drawArrowCanvas(ctx, tipPx, oyTri, tipPx + th.vPx * kTri, oyTri - th.vPy * kTri, '#38bdf8', 'v₊');
-  drawArrowCanvas(ctx, oxTri, oyTri, oxTri + th.VPx * kTri, oyTri - th.VPy * kTri, A.C.v, 'V₊');
-
-  // Titre de scène
-  ctx.font = '600 12.5px ' + AnimKit.FONT;
-  ctx.fillStyle = A.C.ink;
-  const modeStr = inPlanetFrame
-    ? `Référentiel planétaire : ||v₊|| = ||v₋|| = ${FM.fix(th.vInf, 1)} km/s (déviation δ = ${FM.fix(th.deltaDeg, 0)}°)`
-    : `Référentiel solaire : V passe de ${FM.fix(th.Vminus, 1)} à ${FM.fix(th.Vplus, 1)} km/s (ΔV = ${th.dV >= 0 ? '+' : ''}${FM.fix(th.dV, 1)} km/s)`;
-  ctx.fillText(modeStr, 14, 22);
-  ctx.restore();
+  if (A.tab === 0) drawTabFlyby(A, ctx, w, h, P, darkBg);
+  else if (A.tab === 1) drawTabAnalysis(A, ctx, w, h, P, darkBg);
+  else if (A.tab === 2) drawTabMissions(A, ctx, w, h, P, darkBg);
+  else drawTabHohmann(A, ctx, w, h, P, darkBg);
 }
 
-function drawHohmannScene(A, ctx, w, h, P) {
-  const maxR = Math.max(1.8, hoh.r2 * 1.25);
-  const baseSc = (Math.min(w, h) * 0.44) / maxR;
-  const sc = baseSc * (P.zoom || 1);
-  const ox = w * 0.5 + (P.panX || 0);
-  const oy = h * 0.5 + (P.panY || 0);
-  viewMap = { ox, oy, sc };
-  const sx = x => ox + x * sc;
-  const sy = y => oy - y * sc;
-
-  ctx.save();
-  // Orbites circulaires Terre (r1) et Cible (r2) nettes
-  for (const [r, col] of [[hoh.r1, '#38bdf8'], [hoh.r2, '#fb923c']]) {
-    ctx.beginPath();
-    ctx.arc(sx(0), sy(0), r * sc, 0, TAU);
-    ctx.strokeStyle = col;
-    ctx.globalAlpha = 0.45;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+/* ---------- Rendu SVG droit (courbes & diagrammes interactifs) ---------- */
+function ensureFlybyCurves() {
+  if (graphCurveCache.key === flyKey && graphCurveCache.d) return graphCurveCache;
+  const R = TRAJ, Z = R.Z, S = R.S;
+  const tw = Math.min(2.2 * Z.laplace / Math.max(1, S.vInf), Math.max(-R.t0, R.t1));
+  const N = 220, d = [];
+  for (let i = 0; i <= N; i++) {
+    const t = -tw + (2 * tw * i) / N;
+    d.push([t / JOUR, flybyEnergies(t)]);
   }
-  ctx.globalAlpha = 1;
-
-  // Ellipse de Hohmann théorique en pointillé vert
-  const a = hoh.aTrans;
-  const c = 0.5 * (hoh.r2 - hoh.r1);
-  const b = Math.sqrt(Math.max(0.01, a * a - c * c));
-  ctx.save();
-  ctx.setLineDash([5, 5]);
-  ctx.beginPath();
-  ctx.ellipse(sx(-c), sy(0), a * sc, b * sc, 0, 0, TAU);
-  ctx.strokeStyle = A.C.v;
-  ctx.globalAlpha = 0.65;
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  ctx.restore();
-
-  // Trajectoire réelle de la sonde (trait plein net)
-  drawCleanTrail(ctx, hoh.trail, A.C.v, sx, sy, false, 1.0, 2.5);
-
-  // Soleil au foyer
-  drawCleanBody(ctx, sx(0), sy(0), 10.5, '#fbbf24', 'Soleil', A.C.ink, A.C.paper);
-
-  // Terre
-  const ex = hoh.r1 * Math.cos(hoh.th1), ey = hoh.r1 * Math.sin(hoh.th1);
-  drawCleanBody(ctx, sx(ex), sy(ey), 6.2, '#38bdf8', 'Terre', A.C.ink, A.C.paper);
-
-  // Planète cible (Mars / Jupiter)
-  const tx = hoh.r2 * Math.cos(hoh.th2), ty = hoh.r2 * Math.sin(hoh.th2);
-  drawCleanBody(ctx, sx(tx), sy(ty), 7.8, '#fb923c', hoh.r2 < 2.2 ? 'Mars' : 'Cible', A.C.ink, A.C.paper);
-
-  // Sonde
-  drawCleanBody(ctx, sx(hoh.sx), sy(hoh.sy), 5.5, A.C.v, 'Sonde', A.C.ink, A.C.paper);
-
-  ctx.font = '600 12.5px ' + AnimKit.FONT;
-  ctx.fillStyle = A.C.ink;
-  ctx.fillText(`Transfert Terre (1 UA) → ${FM.fix(hoh.r2, 2)} UA · durée Hohmann = ${FM.fix(hoh.tTrans * 12, 1)} mois`, 14, 22);
-  ctx.restore();
+  graphCurveCache = { key: flyKey, d, tw: tw / JOUR };
+  return graphCurveCache;
 }
 
-/* ---------- Rendu SVG droit ---------- */
 function drawGraph(A) {
+  if (A.panelVisible && !A.panelVisible('graph')) return;
   const S = A.S, C = A.C;
   const P = A.panels.graph;
   const W = P.w, H = P.h;
+  const colV = C.dark ? '#38bdf8' : '#0284c7';
+  const colVr = C.dark ? '#f472b6' : '#db2777';
+  const colVp = C.dark ? '#fbbf24' : '#b45309';
   let svg = '';
+  hodoGraphs = { gRp: null, gPhi: null };
 
   if (A.tab === 0) {
-    // Vitesses v(t) (repère planète) et V(t) (repère Soleil) avec échelles X et Y fixes (sans sauts)
-    const lastT = hist.length ? hist[hist.length - 1].t : 0;
-    const tMin = A.p.keepHist ? 0 : Math.floor(Math.max(0, lastT - 8) / 2) * 2;
-    const tMax = A.p.keepHist ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + 8;
-    const pts = sampleHist(hist, tMin);
-    const yMax = fly.yMaxFixed || 50;
+    // 2 graphes empilés : normes des vitesses + énergies mécaniques massiques
+    const gc = ensureFlybyCurves();
+    const D = gc.d, tw = gc.tw;
+    const tCurJ = clamp(flyT / JOUR, -tw, tw);
+    const hHalf = Math.max(110, (H - 36) * 0.5);
 
-    const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: tMin, xmax: tMax, ymin: 0, ymax: yMax,
-      xlab: `Temps  ${S.v('t')} (s)`, ylab: 'Vitesse de la sonde  (km/s)', ny: 5
-    });
-    svg += S.clip('cl_cat_v', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, `Vitesse dans le repère Soleil ${S.v('V')}(${S.v('t')}) vs repère Planète ${S.v('v')}(${S.v('t')})`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
-
-    // Asymptotes théoriques V_- et V_+
-    svg += S.line(G.x0, G.Y(fly.th.Vminus), G.x0 + G.w, G.Y(fly.th.Vminus), { c: C.ink2, w: 1.2, dash: '4,4' });
-    svg += S.text(G.x0 + 6, G.Y(fly.th.Vminus) - 7, `${S.v('V', '−')} initial = ${FM.fix(fly.th.Vminus, 1)} km/s`, { anchor: 'start', size: 12, c: C.ink2 });
-    svg += S.line(G.x0, G.Y(fly.th.Vplus), G.x0 + G.w, G.Y(fly.th.Vplus), { c: C.v, w: 1.4, dash: '5,4' });
-    svg += S.text(G.x0 + G.w - 4, G.Y(fly.th.Vplus) - 7, `${S.v('V', '+')} final = ${FM.fix(fly.th.Vplus, 1)} km/s`, { anchor: 'end', size: 12, c: C.v, weight: 700 });
-
-    if (pts.length >= 2) {
-      let inner = '';
-      inner += S.curve(pts.map(q => [q.t, q.vRel]), G, { c: '#38bdf8', w: 2.1, dash: '6,4' });
-      inner += S.curve(pts.map(q => [q.t, q.vHelio]), G, { c: '#22c55e', w: 2.6 });
-      svg += `<g clip-path="url(#cl_cat_v)">${inner}</g>`;
+    let vMax = 10;
+    let eMin = 1e9, eMax = -1e9;
+    for (const [, e] of D) {
+      vMax = Math.max(vMax, e.v, e.vr);
+      eMin = Math.min(eMin, e.Eh, e.Ep);
+      eMax = Math.max(eMax, e.Eh, e.Ep);
     }
+    vMax = Math.ceil((vMax * 1.12) / 5) * 5;
+    const ePad = Math.max(20, (eMax - eMin) * 0.14);
+
+    const G1 = S.graph({
+      x: 10, y: 20, w: W - 20, h: hHalf - 16,
+      xmin: -tw, xmax: tw, ymin: 0, ymax: vMax,
+      xlab: `${S.v('t')} (jours, périapse à 0)`, ylab: 'Vitesse (km/s)', ny: 4
+    });
+    svg += S.clip('cl_cat_v1', G1) + G1.svg;
+    svg += S.text(G1.x0 + G1.w * 0.5, 13, `Vitesses ‖${S.v('v')}‖ (Soleil) et ‖${S.v('v')}′‖ (${TRAJ.S.p.nom})`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in1 = S.curve(D.map(q => [q[0], q[1].v]), G1, { c: colV, w: 2.4 });
+    in1 += S.curve(D.map(q => [q[0], q[1].vr]), G1, { c: colVr, w: 2.1, dash: '6,4' });
+    in1 += S.line(G1.X(tCurJ), G1.y0, G1.X(tCurJ), G1.y0 + G1.h, { c: C.ink, w: 1.3, op: 0.65 });
+    svg += `<g clip-path="url(#cl_cat_v1)">${in1}</g>`;
+
+    const G2 = S.graph({
+      x: 10, y: hHalf + 26, w: W - 20, h: H - hHalf - 34,
+      xmin: -tw, xmax: tw, ymin: eMin - ePad, ymax: eMax + ePad,
+      xlab: `${S.v('t')} (jours)`, ylab: `${S.v('E', 'm')} (km²/s²)`, ny: 4
+    });
+    svg += S.clip('cl_cat_e2', G2) + G2.svg;
+    svg += S.text(G2.x0 + G2.w * 0.5, hHalf + 19, `Énergie massique : conservée / ${TRAJ.S.p.nom}, saute / Soleil`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in2 = S.curve(D.map(q => [q[0], q[1].Eh]), G2, { c: colV, w: 2.4 });
+    in2 += S.curve(D.map(q => [q[0], q[1].Ep]), G2, { c: colVr, w: 2.1, dash: '6,4' });
+    in2 += S.line(G2.X(tCurJ), G2.y0, G2.X(tCurJ), G2.y0 + G2.h, { c: C.ink, w: 1.3, op: 0.65 });
+    svg += `<g clip-path="url(#cl_cat_e2)">${in2}</g>`;
   } else if (A.tab === 1) {
-    // Gain héliocentrique ΔV(b) en fonction du paramètre d'impact b ∈ [-8, +8] R_P
-    const bMin = -8, bMax = 8;
-    const yMax = Math.ceil(Math.max(15, 2 * A.p.Vp * 1.05) / 5) * 5;
-    const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: bMin, xmax: bMax, ymin: -yMax, ymax: yMax,
-      xlab: `Paramètre d’impact  ${S.v('b')} / ${S.v('R', 'P')}  (< 0 : devant · > 0 : derrière)`,
-      ylab: `Gain héliocentrique  Δ${S.v('V')}  (km/s)`, ny: 5
-    });
-    svg += S.clip('cl_cat_b', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, `Gain de vitesse Δ${S.v('V')}(${S.v('b')}) : catapulte (${S.v('b')} > 0) vs freinage (${S.v('b')} < 0)`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    if (A.p.anView === 'hodo') {
+      // 2 graphes interactifs cliquables : ΔV(log10(rp/R)) et ΔV(φ)
+      const hHalf = Math.max(115, (H - 36) * 0.5);
+      const yLim = Math.ceil(Math.max(4, 2 * A.p.vInf * 1.05) / 2) * 2;
 
-    const curvePos = [], curveNeg = [];
-    for (let i = 1; i <= 70; i++) {
-      const b = 0.25 + (i / 70) * (bMax - 0.25);
-      const tPos = flybyTheory(A.p.Vp, A.p.vInf, b, A.p.alphaDeg);
-      const tNeg = flybyTheory(A.p.Vp, A.p.vInf, -b, A.p.alphaDeg);
-      curvePos.push([b, tPos.dV]);
-      curveNeg.unshift([-b, tNeg.dV]);
+      const G1 = S.graph({
+        x: 10, y: 20, w: W - 20, h: hHalf - 18,
+        xmin: 0.04, xmax: 1.80, ymin: -yLim, ymax: yLim,
+        xlab: `log₁₀(${S.v('r', 'p')}/${S.v('R', 'P')}) · cliquer pour régler`, ylab: `Δ${S.v('V')} (km/s)`, ny: 4
+      });
+      hodoGraphs.gRp = G1;
+      svg += S.clip('cl_cat_rp', G1) + G1.svg;
+      svg += S.text(G1.x0 + G1.w * 0.5, 13, `Gain Δ${S.v('V')} selon le périapse ${S.v('r', 'p')} (derrière vs devant)`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      const cBack = [], cFront = [];
+      for (let i = 0; i <= 60; i++) {
+        const lr = 0.04 + (i / 60) * 1.76;
+        const rpr = Math.pow(10, lr);
+        cBack.push([lr, flybyAnalytic(A.p.planete, A.p.vInf, rpr, A.p.phiDeg, 'derriere').gain]);
+        cFront.push([lr, flybyAnalytic(A.p.planete, A.p.vInf, rpr, A.p.phiDeg, 'devant').gain]);
+      }
+      let in1 = S.line(G1.x0, G1.Y(0), G1.x0 + G1.w, G1.Y(0), { c: C.rule, w: 1.2, dash: '4,4' });
+      in1 += S.curve(cBack, G1, { c: C.v, w: 2.3 });
+      in1 += S.curve(cFront, G1, { c: C.F, w: 2.1, dash: '5,4' });
+      in1 += S.circle(G1.X(A.p.logRp), G1.Y(TRAJ.S.gain), 5.5, { fill: C.c, c: C.paper, w: 1.5 });
+      svg += `<g clip-path="url(#cl_cat_rp)">${in1}</g>`;
+
+      const G2 = S.graph({
+        x: 10, y: hHalf + 26, w: W - 20, h: H - hHalf - 34,
+        xmin: 0, xmax: 360, ymin: -yLim, ymax: yLim,
+        xlab: `Direction d’arrivée ${S.v('φ')} (°) · cliquer pour régler`, ylab: `Δ${S.v('V')} (km/s)`, ny: 4
+      });
+      hodoGraphs.gPhi = G2;
+      svg += S.clip('cl_cat_phi', G2) + G2.svg;
+      svg += S.text(G2.x0 + G2.w * 0.5, hHalf + 19, `Gain Δ${S.v('V')}(${S.v('φ')}) selon la direction d’arrivée`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      const rpCur = Math.pow(10, A.p.logRp);
+      const pBack = [], pFront = [];
+      for (let deg = 0; deg <= 360; deg += 4) {
+        pBack.push([deg, flybyAnalytic(A.p.planete, A.p.vInf, rpCur, deg, 'derriere').gain]);
+        pFront.push([deg, flybyAnalytic(A.p.planete, A.p.vInf, rpCur, deg, 'devant').gain]);
+      }
+      let in2 = S.line(G2.x0, G2.Y(0), G2.x0 + G2.w, G2.Y(0), { c: C.rule, w: 1.2, dash: '4,4' });
+      in2 += S.curve(pBack, G2, { c: C.v, w: 2.3 });
+      in2 += S.curve(pFront, G2, { c: C.F, w: 2.1, dash: '5,4' });
+      in2 += S.circle(G2.X(A.p.phiDeg), G2.Y(TRAJ.S.gain), 5.5, { fill: C.c, c: C.paper, w: 1.5 });
+      svg += `<g clip-path="url(#cl_cat_phi)">${in2}</g>`;
+    } else {
+      // Barres comparatives des sphères d'influence (Laplace) des 8 planètes en échelle log
+      const padL = 78, padR = 24, padT = 36, padB = 34;
+      const gw = Math.max(120, W - padL - padR), gh = Math.max(160, H - padT - padB);
+      const minLog = 5.0, maxLog = 8.1; // 10^5 km (100 000 km) à ~1.25e8 km
+      svg += S.text(W * 0.5, 18, `Sphère d’influence de Laplace ${S.v('r', 'SOI')} = ${S.v('a')}(${S.v('m')}/${S.v('M', '☉')})${S.sup('2/5')}`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      const rowH = gh / ORDER_8.length;
+      for (let e = 5; e <= 8; e++) {
+        const x = padL + ((e - minLog) / (maxLog - minLog)) * gw;
+        svg += S.line(x, padT, x, padT + gh, { c: C.grid, w: 1 });
+        svg += S.text(x, padT + gh + 16, `10${S.sup(e)} km`, { anchor: 'middle', size: 12, c: C.ink2 });
+      }
+      ORDER_8.forEach((k, idx) => {
+        const pl = PLANETES[k], z = zonesOf(k);
+        const y = padT + idx * rowH + rowH * 0.16;
+        const bh = Math.max(12, rowH * 0.64);
+        const u = clamp((Math.log10(z.laplace) - minLog) / (maxLog - minLog), 0.04, 1);
+        const active = k === A.p.planete;
+        svg += S.rect(padL, y, u * gw, bh, { fill: active ? colVp : colV, fop: active ? 0.92 : 0.48, rx: 4 });
+        svg += S.text(padL - 8, y + bh * 0.66, pl.nom, { anchor: 'end', size: 12, c: active ? C.ink : C.ink2, weight: active ? 700 : 500 });
+        const lbl = z.laplace >= 1e6 ? `${FM.fix(z.laplace / 1e6, 1)} M km` : `${Math.round(z.laplace / 1e3)} k km`;
+        svg += S.text(padL + u * gw + 6, y + bh * 0.66, lbl, { anchor: 'start', size: 12, c: active ? colVp : C.ink2, weight: active ? 700 : 500 });
+      });
     }
-    let inner = S.line(G.X(0), G.y0, G.X(0), G.y0 + G.h, { c: C.rule, w: 1.3, dash: '4,4' });
-    inner += S.curve(curveNeg, G, { c: C.F, w: 2.3 });
-    inner += S.curve(curvePos, G, { c: C.v, w: 2.5 });
-    const cur = fly.th;
-    inner += S.circle(G.X(A.p.bImpact), G.Y(cur.dV), 5.5, { fill: cur.collision ? C.F : C.c, c: C.paper, w: 1.5 });
-    svg += `<g clip-path="url(#cl_cat_b)">${inner}</g>`;
+  } else if (A.tab === 2) {
+    // Missions réelles (si showGraph coché) : V_hélio(t) + distance au Soleil r(t)
+    const m = MS, pts = m.pts;
+    const t0 = 0, t1 = (m.jd1 - m.jd0) / 365.25;
+    const tCur = (misJd - m.jd0) / 365.25;
+    const hHalf = Math.max(110, (H - 36) * 0.5);
+
+    const G1 = S.graph({
+      x: 10, y: 20, w: W - 20, h: hHalf - 18,
+      xmin: t0, xmax: Math.max(0.5, t1), ymin: 0, ymax: Math.ceil((m.vMax * 1.1) / 10) * 10,
+      xlab: 'Temps depuis le lancement (ans)', ylab: `${S.v('V', 'hélio')} (km/s)`, ny: 4
+    });
+    svg += S.clip('cl_mis_v', G1) + G1.svg;
+    svg += S.text(G1.x0 + G1.w * 0.5, 13, `${m.def.nom.split(' (')[0]} · sauts de vitesse aux survols`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in1 = S.curve(pts.map(q => [(q[0] - m.jd0) / 365.25, q[3]]), G1, { c: colV, w: 2.2 });
+    for (const ev of m.evts) {
+      const x = G1.X((ev.jd - m.jd0) / 365.25);
+      in1 += S.line(x, G1.y0, x, G1.y0 + G1.h, { c: colVp, w: 1.1, dash: '3,3' });
+    }
+    in1 += S.line(G1.X(tCur), G1.y0, G1.X(tCur), G1.y0 + G1.h, { c: C.ink, w: 1.4, op: 0.7 });
+    svg += `<g clip-path="url(#cl_mis_v)">${in1}</g>`;
+
+    const G2 = S.graph({
+      x: 10, y: hHalf + 26, w: W - 20, h: H - hHalf - 34,
+      xmin: t0, xmax: Math.max(0.5, t1), ymin: 0, ymax: Math.ceil(m.rMax * 1.08 * 2) * 0.5,
+      xlab: 'Temps depuis le lancement (ans)', ylab: `Distance ${S.v('r')} (UA)`, ny: 4
+    });
+    svg += S.clip('cl_mis_r', G2) + G2.svg;
+    svg += S.text(G2.x0 + G2.w * 0.5, hHalf + 19, `Distance au Soleil (Hohmann : Δ${S.v('v')} ≈ ${FM.fix(m.def.dvHoh, 1)} km/s)`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in2 = S.curve(pts.map(q => [(q[0] - m.jd0) / 365.25, Math.hypot(q[1], q[2])]), G2, { c: C.v, w: 2.3 });
+    in2 += S.line(G2.X(tCur), G2.y0, G2.X(tCur), G2.y0 + G2.h, { c: C.ink, w: 1.4, op: 0.7 });
+    svg += `<g clip-path="url(#cl_mis_r)">${in2}</g>`;
   } else {
-    // Onglet 3 : Bilan de Δv total du transfert de Hohmann en fonction du rayon cible R2 / R1
-    const rMin = 1.1, rMax = 6.0;
+    // Onglet 4 : Coût énergétique Δv1, Δv2, Δv_tot de Hohmann (de Mercure 0.35 UA à Saturne 10 UA)
+    const rMin = 0.35, rMax = 10.0, vEarth = 29.78;
     const G = S.graph({
       x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: rMin, xmax: rMax, ymin: 0, ymax: 18,
-      xlab: `Rayon orbital cible  ${S.v('R', '2')} / ${S.v('R', '1')}  (UA)`,
-      ylab: `Impulsions  Δ${S.v('v', '1')}, Δ${S.v('v', '2')}, Δ${S.v('v', 'tot')}  (km/s)`, ny: 5
+      xmin: rMin, xmax: rMax, ymin: 0, ymax: 22,
+      xlab: `Rayon orbital cible ${S.v('R', '2')} (UA) · Terre = 1 UA`,
+      ylab: `Impulsions |Δ${S.v('v', '1')}|, |Δ${S.v('v', '2')}|, Δ${S.v('v', 'tot')} (km/s)`, ny: 5
     });
     svg += S.clip('cl_cat_h', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, `Coût énergétique du transfert de Hohmann (${S.v('v', 'Terre')} ≈ 29.8 km/s)`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0 + G.w * 0.5, 13, `Coût d’un Hohmann direct : pourquoi Mercure coûte si cher`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
 
-    const vEarth = 29.78;
     const c1 = [], c2 = [], cTot = [];
-    for (let i = 0; i <= 60; i++) {
-      const r = rMin + (i / 60) * (rMax - rMin);
-      const dv1 = vEarth * (Math.sqrt((2 * r) / (1 + r)) - 1);
-      const dv2 = (vEarth / Math.sqrt(r)) * (1 - Math.sqrt(2 / (1 + r)));
-      c1.push([r, dv1]);
-      c2.push([r, dv2]);
-      cTot.push([r, dv1 + dv2]);
+    for (let i = 0; i <= 120; i++) {
+      const r = rMin + (i / 120) * (rMax - rMin);
+      const dv1 = Math.abs(vEarth * (Math.sqrt((2 * r) / (1 + r)) - 1));
+      const dv2 = Math.abs((vEarth / Math.sqrt(r)) * (1 - Math.sqrt(2 / (1 + r))));
+      c1.push([r, dv1]); c2.push([r, dv2]); cTot.push([r, dv1 + dv2]);
     }
-    let inner = '';
-    inner += S.curve(c1, G, { c: '#38bdf8', w: 2.1 });
-    inner += S.curve(c2, G, { c: '#fb923c', w: 2.1 });
-    inner += S.curve(cTot, G, { c: '#22c55e', w: 2.6 });
+    let inner = S.line(G.X(1.0), G.y0, G.X(1.0), G.y0 + G.h, { c: C.rule, w: 1.2, dash: '4,4' });
+    inner += S.curve(c1, G, { c: colV, w: 2.0 });
+    inner += S.curve(c2, G, { c: colVp, w: 2.0 });
+    inner += S.curve(cTot, G, { c: C.v, w: 2.6 });
     const rCur = hoh.r2;
-    const dv1Cur = vEarth * (Math.sqrt((2 * rCur) / (1 + rCur)) - 1);
-    const dv2Cur = (vEarth / Math.sqrt(rCur)) * (1 - Math.sqrt(2 / (1 + rCur)));
-    inner += S.circle(G.X(rCur), G.Y(dv1Cur + dv2Cur), 5.5, { fill: '#22c55e', c: C.paper, w: 1.5 });
+    const dv1Cur = Math.abs(vEarth * (Math.sqrt((2 * rCur) / (1 + rCur)) - 1));
+    const dv2Cur = Math.abs((vEarth / Math.sqrt(rCur)) * (1 - Math.sqrt(2 / (1 + rCur))));
+    inner += S.circle(G.X(rCur), G.Y(dv1Cur + dv2Cur), 5.5, { fill: C.v, c: C.paper, w: 1.5 });
+    for (const [rr, nm] of [[0.39, 'Me'], [0.72, 'Vé'], [1.52, 'Ma'], [5.20, 'Ju'], [9.54, 'Sa']]) {
+      inner += S.line(G.X(rr), G.y0 + G.h - 10, G.X(rr), G.y0 + G.h, { c: C.ink2, w: 1.1 });
+      inner += S.text(G.X(rr), G.y0 + G.h - 14, nm, { anchor: 'middle', size: 12, c: C.ink2 });
+    }
     svg += `<g clip-path="url(#cl_cat_h)">${inner}</g>`;
   }
 
@@ -1704,147 +3262,306 @@ function drawGraph(A) {
 
 /* ---------- Métriques, légende, horloge ---------- */
 function updateReadout(A) {
-  const th = fly.th;
-  A.clock(`t = ${FM.fix(simTime, 1)} s`);
+  const C = A.C;
+  const colV = C.dark ? '#38bdf8' : '#0284c7';
+  const colVr = C.dark ? '#f472b6' : '#db2777';
+  const colVp = C.dark ? '#fbbf24' : '#b45309';
 
   if (A.tab === 0 || A.tab === 1) {
+    const S = TRAJ.S, Z = TRAJ.Z;
+    A.clock(`t = ${flyT >= 0 ? '+' : '−'}${FM.fix(Math.abs(flyT) / JOUR, Math.abs(flyT) < 5 * JOUR ? 1 : 0)} j`);
     A.metrics([
       {
         label: `Gain héliocentrique Δ${mv('V')}`,
-        value: `${th.dV >= 0 ? '+' : ''}${FM.fix(th.dV, 1)}`,
+        value: `${S.gain >= 0 ? '+' : ''}${FM.fix(S.gain, 2)}`,
         unit: 'km/s',
-        hint: `de ${FM.fix(th.Vminus, 1)} à ${FM.fix(th.Vplus, 1)} km/s`,
-        warn: th.collision
+        hint: `de ${FM.fix(S.Vmin, 1)} à ${FM.fix(S.Vout, 1)} km/s (${S.derriere ? 'derrière' : 'devant'})`,
+        warn: S.gain < 0
       },
       {
-        label: `Déviation ${mv('δ')} (repère planète)`,
-        value: FM.fix(th.deltaDeg, 1),
+        label: `Déviation ${mv('δ')} (${S.p.nom})`,
+        value: FM.fix(S.deltaDeg, 1),
         unit: '°',
-        hint: th.collision ? `IMPACT (${mv('r', 'p')} = ${FM.fix(th.rp, 2)} ${mv('R', 'P')} < 1)` : `périastre ${mv('r', 'p')} = ${FM.fix(th.rp, 2)} ${mv('R', 'P')} · ${mv('e')} = ${FM.fix(th.ecc, 2)}`,
-        warn: th.collision
+        hint: `${mv('r', 'p')} = ${FM.fix(S.rpR, 2)} ${mv('R', 'P')} · ${mv('e')} = ${FM.fix(S.e, 2)} · SOI = ${fmtInt(Z.laplace / 1e3)} k km`
       }
     ]);
     A.legend([
-      { c: '#38bdf8', label: 'Sonde (trait plein : parcouru · pointillé : trajectoire prévue)' },
-      { c: '#fb923c', dash: true, label: `Trajectoire de la planète (${mv('V', 'P')})` },
-      { c: '#22c55e', label: `Vitesse repère Soleil ${mv('V')}(${mv('t')})` },
-      { c: '#38bdf8', dash: true, label: `Vitesse repère Planète ${mv('v')}(${mv('t')})` }
+      { c: colV,  label: `Vitesse Soleil ${mv('v')}` },
+      { c: colVr, label: `Vitesse / ${S.p.nom} ${mv('v')}′` },
+      { c: colVp, label: `Planète ${mv('V', 'P')} (${FM.fix(S.O.V, 1)} km/s)` },
+      { c: C.v,   label: `Impulsion Δ${mv('v')} (${FM.fix(S.dvNorm, 1)} km/s)` }
     ]);
-  } else {
-    const vEarth = 29.78;
-    const r = hoh.r2;
-    const dv1 = vEarth * (Math.sqrt((2 * r) / (1 + r)) - 1);
-    const dv2 = (vEarth / Math.sqrt(r)) * (1 - Math.sqrt(2 / (1 + r)));
+  } else if (A.tab === 2) {
+    const m = MS;
+    const [px, py, vcour] = missionStateAt(m, misJd);
+    A.clock(jdToDateStr(misJd));
     A.metrics([
-      { label: `Bilan Hohmann Δ${mv('v', '1')} + Δ${mv('v', '2')}`, value: FM.fix(dv1 + dv2, 2), unit: 'km/s', hint: `départ : ${FM.fix(dv1, 2)} · arrivée : ${FM.fix(dv2, 2)} km/s` },
-      { label: 'Approche minimale cible', value: isFinite(hoh.minDist2) ? FM.fix(hoh.minDist2, 2) : '—', unit: 'UA', hint: `avance optimale ${mv('φ', '0')} = ${FM.fix(hoh.phiOptDeg, 0)}°`, warn: hoh.minDist2 > 0.25 }
+      {
+        label: 'Vitesse héliocentrique',
+        value: FM.fix(vcour, 1),
+        unit: 'km/s',
+        hint: `r = ${FM.fix(Math.hypot(px, py), 2)} UA · ${m.evts.length - 2} survols`
+      },
+      {
+        label: 'Hohmann direct équivalent',
+        value: `~${FM.fix(m.def.dvHoh, 1)}`,
+        unit: 'km/s',
+        hint: m.def.cible
+      }
     ]);
     A.legend([
-      { c: '#22c55e', label: `Trajectoire sonde & Δ${mv('v', 'tot')}` },
-      { c: '#22c55e', dash: true, label: 'Ellipse de Hohmann théorique' },
-      { c: '#38bdf8', label: `Terre (Δ${mv('v', '1')})` },
-      { c: '#fb923c', label: `Cible (Δ${mv('v', '2')})` }
+      { c: colV, label: 'Trajectoire (couleur = vitesse héliocentrique)' },
+      { c: colVp, dash: true, label: 'Dates des survols planétaires' }
+    ]);
+  } else {
+    const vEarth = 29.78, r = hoh.r2;
+    const dv1 = vEarth * (Math.sqrt((2 * r) / (1 + r)) - 1);
+    const dv2 = (vEarth / Math.sqrt(r)) * (1 - Math.sqrt(2 / (1 + r)));
+    A.clock(`t = ${FM.fix(hoh.tAn * 12, 1)} mois`);
+    A.metrics([
+      {
+        label: `Coût Hohmann |Δ${mv('v', '1')}| + |Δ${mv('v', '2')}|`,
+        value: FM.fix(Math.abs(dv1) + Math.abs(dv2), 2),
+        unit: 'km/s',
+        hint: `départ : ${dv1 >= 0 ? '+' : ''}${FM.fix(dv1, 2)} · arrivée : ${dv2 >= 0 ? '+' : ''}${FM.fix(dv2, 2)} km/s`,
+        warn: (Math.abs(dv1) + Math.abs(dv2)) > 12
+      },
+      {
+        label: 'Approche minimale cible',
+        value: isFinite(hoh.minDist2) ? FM.fix(hoh.minDist2, 2) : '—',
+        unit: 'UA',
+        hint: `fenêtre optimale ${mv('φ', '0')} = ${FM.fix(hoh.phiOptDeg, 0)}° · durée ${FM.fix(hoh.tTrans * 12, 1)} mois`,
+        warn: hoh.minDist2 > 0.25
+      }
+    ]);
+    A.legend([
+      { c: C.v,   label: `Trajectoire sonde & Δ${mv('v', 'tot')}` },
+      { c: C.v,   dash: true, label: 'Ellipse de Hohmann théorique' },
+      { c: colV,  label: `Terre (Δ${mv('v', '1')})` },
+      { c: colVp, label: `${hoh.targetLabel} (Δ${mv('v', '2')})` }
     ]);
   }
 }
 
 /* ---------- Assemblage AnimKit ---------- */
 AnimKit.app({
-  code: '',
+  code: 'Mécanique céleste',
   sommaire: 'divers',
-  chapitre: 'Mécanique spatiale',
+  chapitre: 'Assistance gravitationnelle',
   titre: 'Catapulte gravitationnelle et transferts orbitaux',
-  sousTitre: 'Changement de référentiel (planète vs Soleil), déviation hyperbolique δ = 2 arcsin(1/e) et transfert de Hohmann',
+  titreFenetre: 'Catapulte gravitationnelle et transferts orbitaux · Mécanique céleste · TIPE',
+  sousTitre: 'Survol 3 corps (Soleil + planète), référentiels, hodographe, zones d’influence, 9 missions spatiales réelles et transfert de Hohmann',
   partie: 'TurquoiseLagon',
   menuCommun: true,
   temps: true,
-  pas: 0.04,
+  pas: 0.03,
   vitesse: 1,
   fichier: 'Catapulte',
-  onglets: ['Changement de référentiel (Planète / Soleil)', 'Déviation δ et gain ΔV(b)', 'Transfert de Hohmann'],
+  onglets: [
+    'Survol & référentiels',
+    'Hodographe & influence',
+    'Missions réelles',
+    'Transfert de Hohmann'
+  ],
   panneaux: [
-    { id: 'scene', type: 'canvas', titre: 'Trajectoire spatiale & triangle des vitesses (molette : zoom)', poids: 1.15, ratioTel: 0.95, zoom: true },
-    { id: 'graph', type: 'svg', titre: 'Vitesses V(t) et v(t) / Gain ΔV(b) / Coût Hohmann', poids: 1.0, ratioTel: 0.85 }
+    { id: 'scene', type: 'canvas', titre: 'Scène spatiale (glisser : déplacer · molette : zoom)', poids: 1.55, ratioTel: 0.95, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Courbes et diagrammes', poids: 1.0, ratioTel: 0.85, si: A => A.tab === 1 || !!A.p.showGraph }
   ],
   reglages: [
     {
-      titre: 'Situations',
+      titre: 'Situations caractéristiques',
+      onglets: [0, 1],
       presets: [
-        { label: 'Catapulte arrière (ΔV > 0)', valeurs: { refFrame: 'helio', Vp: 13.0, vInf: 10.0, bImpact: 2.2, alphaDeg: 115 }, onglets: [0, 1], lecture: true },
-        { label: 'Vue repère planète (||v₊|| = ||v₋||)', valeurs: { refFrame: 'planet', Vp: 13.0, vInf: 10.0, bImpact: 2.2, alphaDeg: 115 }, onglets: [0, 1], lecture: true },
-        { label: 'Freinage avant (ΔV < 0)', valeurs: { refFrame: 'helio', Vp: 13.0, vInf: 10.0, bImpact: -2.2, alphaDeg: 115 }, onglets: [0, 1], lecture: true },
-        { label: 'Hohmann Terre → Mars (1.52 UA)', valeurs: { rTarget: 1.52, dvRatio: 1.0, dPhiDeg: 0 }, onglets: [2], lecture: true },
-        { label: 'Hohmann Terre → Jupiter (5.2 UA)', valeurs: { rTarget: 5.20, dvRatio: 1.0, dPhiDeg: 0 }, onglets: [2], lecture: true }
+        { label: 'Jupiter · catapulte (+8 km/s)',   valeurs: { planete: 'jupiter', vInf: 6.0, logRp: 0.90, phiDeg: 165, side: 'derriere', flyView: 'split' }, onglets: [0, 1], lecture: true },
+        { label: 'Jupiter · freinage (devant)',     valeurs: { planete: 'jupiter', vInf: 6.0, logRp: 0.90, phiDeg: 40,  side: 'devant',   flyView: 'split' }, onglets: [0, 1], lecture: true },
+        { label: 'Vénus · freinage (Parker/Bepi)',  valeurs: { planete: 'venus',   vInf: 7.0, logRp: 0.08, phiDeg: 55,  side: 'devant',   flyView: 'split' }, onglets: [0, 1], lecture: true },
+        { label: 'Terre · rase-mottes (Juno/Rosetta)', valeurs: { planete: 'terre', vInf: 7.5, logRp: 0.08, phiDeg: 155, side: 'derriere', flyView: 'split' }, onglets: [0, 1], lecture: true }
       ]
     },
     {
-      titre: 'Paramètres du survol',
+      titre: 'Paramètres du survol (3 corps)',
       onglets: [0, 1],
       items: [
         {
-          id: 'refFrame', type: 'seg', label: 'Référentiel d’observation', value: 'helio',
-          options: [['helio', 'Soleil (héliocentrique)'], ['planet', 'Planète fixe']]
+          id: 'flyView', type: 'seg', label: 'Vue de la scène', value: 'split', onglets: [0],
+          options: [['split', 'Côte à côte'], ['systeme', 'Système solaire'], ['planet', 'Planète']]
         },
-        { id: 'bImpact', label: `Paramètre d’impact ${mv('b')} / ${mv('R', 'P')}`, min: -7.0, max: 7.0, step: 0.2, value: 2.2, digits: 1, reinit: true },
-        { id: 'Vp', label: `Vitesse planétaire ${mv('V', 'P')}`, min: 5, max: 25, step: 1, value: 13, unit: 'km/s', digits: 0, reinit: true },
-        { id: 'vInf', label: `Vitesse relative ${mv('v', '∞')}`, min: 4, max: 22, step: 1, value: 10, unit: 'km/s', digits: 0, reinit: true },
-        { id: 'alphaDeg', label: `Angle d’approche ${mv('α')}`, min: 45, max: 165, step: 5, value: 115, unit: '°', digits: 0, reinit: true }
+        {
+          id: 'anView', type: 'seg', label: 'Mode d’analyse', value: 'hodo', onglets: [1],
+          options: [['hodo', 'Hodographe'], ['zones', 'Sphère d’influence']]
+        },
+        {
+          id: 'planete', type: 'select', label: 'Planète survolée', value: 'jupiter', reinit: true,
+          options: ORDER_8.map(k => [k, `${PLANETES[k].nom} (${FM.fix(PLANETES[k].a, 2)} UA)`])
+        },
+        {
+          id: 'side', type: 'seg', label: 'Côté de passage', value: 'derriere', reinit: true,
+          options: [['derriere', 'Derrière (accélère)'], ['devant', 'Devant (freine)']]
+        },
+        { id: 'vInf',   label: `Vitesse relative ${mv('v', '∞')}`, min: 2.0, max: 18.0, step: 0.5, value: 6.0, unit: 'km/s', digits: 1, reinit: true },
+        { id: 'logRp',  label: `Périapse log₁₀(${mv('r', 'p')}/${mv('R', 'P')})`, min: 0.04, max: 1.80, step: 0.02, value: 0.90, digits: 2, reinit: true },
+        {
+          type: 'note',
+          html: A => {
+            const rpR = Math.pow(10, A.p.logRp);
+            const S = flybyAnalytic(A.p.planete, A.p.vInf, rpR, A.p.phiDeg, A.p.side);
+            const base = `${mv('r', 'p')} = <b>${FM.fix(rpR, rpR < 10 ? 2 : 1)} ${mv('R', 'P')}</b> (${fmtInt(S.rp)} km) · ${mv('v', 'p')} = ${FM.fix(S.vp, 1)} km/s`;
+            return S.forced ? `${base}<br>Avec cet angle ${mv('φ')}, le passage se fait forcément <b>${S.derriere ? 'derrière' : 'devant'}</b> ${S.p.nom}.` : base;
+          }
+        },
+        { id: 'phiDeg', label: `Angle d’arrivée ${mv('φ')}`, min: 0, max: 355, step: 5, value: 165, unit: '°', digits: 0, reinit: true }
       ]
     },
     {
-      titre: 'Paramètres du transfert orbital',
+      titre: 'Missions spatiales réelles',
       onglets: [2],
       items: [
-        { id: 'rTarget', label: `Rayon cible ${mv('R', '2')}`, min: 1.20, max: 5.50, step: 0.05, value: 1.52, unit: 'UA', digits: 2, reinit: true },
-        { id: 'dvRatio', label: `Impulsion Δ${mv('v', '1')} / Δ${mv('v', 'Hohmann')}`, min: 0.50, max: 1.35, step: 0.05, value: 1.00, digits: 2, reinit: true },
-        { id: 'dPhiDeg', label: `Écart fenêtre de tir Δ${mv('φ', '0')}`, min: -45, max: 45, step: 3, value: 0, unit: '°', digits: 0, reinit: true }
+        {
+          id: 'mission', type: 'select', label: 'Mission historique', value: 'voyager2', reinit: true,
+          options: Object.keys(MISSION_DEFS).map(k => [k, MISSION_DEFS[k].nom])
+        },
+        {
+          type: 'note',
+          html: A => (MISSION_DEFS[A.p.mission] || MISSION_DEFS.voyager2).resume
+        },
+        { id: 'sqrtScale', type: 'check', label: 'Échelle radiale √r (missions lointaines)', value: true }
+      ]
+    },
+    {
+      titre: 'Transferts classiques',
+      onglets: [3],
+      presets: [
+        { label: 'Terre → Mars (1,52 UA)',    valeurs: { rTarget: 1.52, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Vénus (0,72 UA)',   valeurs: { rTarget: 0.72, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Mercure (0,39 UA)', valeurs: { rTarget: 0.39, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Jupiter (5,20 UA)', valeurs: { rTarget: 5.20, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Saturne (9,54 UA)', valeurs: { rTarget: 9.54, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true }
+      ]
+    },
+    {
+      titre: 'Paramètres du transfert',
+      onglets: [3],
+      items: [
+        { id: 'rTarget', label: `Rayon cible ${mv('R', '2')}`, min: 0.35, max: 9.80, step: 0.05, value: 1.52, unit: 'UA', digits: 2, reinit: true },
+        { id: 'dvRatio', label: `Impulsion Δ${mv('v', '1')} / Δ${mv('v', 'Hoh')}`, min: 0.50, max: 1.35, step: 0.05, value: 1.00, digits: 2, reinit: true },
+        { id: 'dPhiDeg', label: `Écart fenêtre Δ${mv('φ', '0')}`, min: -45, max: 45, step: 3, value: 0, unit: '°', digits: 0, reinit: true }
       ]
     },
     {
       titre: 'Affichage',
-      onglets: [0, 1],
       items: [
-        { id: 'showPred', type: 'check', label: 'Afficher la trajectoire prévue (pointillé)', value: true, onglets: [0, 1] },
-        { id: 'keepHist', type: 'check', label: 'Conserver tout l’historique', value: true, onglets: [0] }
+        { id: 'showGraph',  type: 'check', label: 'Afficher les courbes', value: false, onglets: [0, 2, 3] },
+        { id: 'showVec',    type: 'check', label: 'Vecteurs vitesse', value: true, onglets: [0] },
+        { id: 'showZones',  type: 'check', label: 'Sphère d’influence', value: true, onglets: [0] },
+        { id: 'showConics', type: 'check', label: 'Comparer aux coniques raccordées', value: false, onglets: [0, 1] },
+        { id: 'rotFrame',   type: 'check', label: 'Référentiel tournant (vue Système)', value: false, onglets: [0], si: A => A.p.flyView === 'systeme' },
+        { id: 'darkSky',    type: 'check', label: 'Fond stellaire sombre', value: true },
+        { id: 'showGrid',   type: 'check', label: 'Grille de repère', value: false, onglets: [0] }
       ]
     }
   ],
+  change(A, id, v) {
+    if (id === 'planete' && PLANETES[v]) {
+      const pl = PLANETES[v];
+      A.set('vInf', pl.defV, { silent: true });
+      A.set('logRp', +Math.log10(pl.defRp).toFixed(2), { silent: true });
+    }
+  },
   aide: {
-    voit: `Une sonde effectuant un survol hyperbolique autour d’une planète en mouvement de vitesse ${mv('V', 'P')}, observée soit dans le référentiel de la planète soit dans le référentiel du Soleil (onglets 1 et 2), puis une ellipse de transfert interplanétaire de Hohmann (onglet 3).`,
-    faire: `<ul><li>Onglet 1 : basculer entre « Planète fixe » (où la vitesse finale ${mv('v', '+')} reprend exactement la norme initiale ${mv('v', '∞')} après le pic au périastre) et « Soleil » (où la sonde gagne durablement Δ${mv('V')} > 0 en passant derrière la planète, ${mv('b')} > 0, ou freine en passant devant, ${mv('b')} < 0).</li><li>Onglet 2 : faire varier le paramètre d’impact ${mv('b')} pour trouver le gain maximal sans percuter la planète (${mv('r', 'p')} > ${mv('R', 'P')}).</li><li>Onglet 3 : observer l’importance de la fenêtre de tir Δ${mv('φ', '0')} et de l’impulsion Δ${mv('v', '1')} pour intercepter Mars ou Jupiter.</li></ul>`,
-    retenu: `Dans le référentiel de la planète, le champ gravitationnel est statique et conservatif : ||${mv('v', '+')}|| = ||${mv('v', '−')}|| = ${mv('v', '∞')}, seule la direction tourne de δ = 2 arcsin(1/e). C’est la composition vectorielle ${mv('V')} = ${mv('v')} + ${mv('V', 'P')} lors du changement de référentiel qui produit le gain d’énergie héliocentrique !`
+    voit: 'Un survol gravitationnel intégré exactement dans le problème à 3 corps (Soleil + planète réelle), observé simultanément dans les référentiels héliocentrique et planétaire (onglet 1), son hodographe et ses zones d’influence (onglet 2), 9 missions spatiales réelles (onglet 3) et un transfert de Hohmann intérieur ou extérieur (onglet 4).',
+    faire: `<ul><li>Onglet 1 : comparer en temps réel les deux référentiels côte à côte (‖${mv('v')}′‖ reprend exactement ${mv('v', '∞')} alors que ‖${mv('v')}‖ saute durablement), activer « Coniques raccordées » en vue Système solaire et afficher les courbes pour voir la conservation de ${mv('E', 'm')}′ vs le saut de ${mv('E', 'm')}.</li><li>Onglet 2 : cliquer sur les courbes Δ${mv('V')}(${mv('r', 'p')}) et Δ${mv('V')}(${mv('φ')}) pour optimiser le gain ou le freinage, puis basculer sur « Sphère d’influence » pour comparer Laplace et Hill.</li><li>Onglet 3 : parcourir les 9 missions réelles (accélérations de Voyager 2 / Cassini / JUICE vs freinages de BepiColombo / Parker) et cliquer sur le graphe ${mv('V')}(${mv('t')}) en bas pour sauter à un survol.</li><li>Onglet 4 : tester un transfert vers Mercure (0,39 UA) ou Saturne (9,54 UA) pour constater le coût Δ${mv('v')} prohibitif d’un Hohmann direct.</li></ul>`,
+    modele: `Intégration adaptative Dormand–Prince 5(4) de l’équation à 3 corps (Soleil + planète en orbite circulaire) initialisée au périapse (${mv('t')} = 0) puis intégrée vers le passé et le futur. Missions réelles reconstruites par arcs képlériens (solveur de Lambert multi-révolutions) entre les positions planétaires réelles (éléments moyens JPL de Standish).`,
+    cours: `Dans le référentiel planétaire (quasi galiléen dans la sphère d’influence ${mv('r', 'SOI')} = ${mv('a')}(${mv('m')}/${mv('M', '☉')})<sup>2/5</sup>), la force centrale est conservative : ‖${mv('v')}′<sub>+</sub>‖ = ‖${mv('v')}′<sub>−</sub>‖ = ${mv('v', '∞')} et seule la direction tourne de ${mv('δ')} = 2 arcsin(1/${mv('e')}). Par composition ${mv('v')} = ${mv('V', 'P')} + ${mv('v')}′, passer derrière la planète rabat ${mv('v')}′ vers ${mv('V', 'P')} (gain), passer devant freine la sonde.`
   },
   init(A) {
     A.drag('scene', {
       start(x, y, e) {
         if (e && e.type === 'dblclick') return false;
+        this._scrubMis = false;
+        if (A.tab === 2 && misBar && y >= misBar.y0 - 8 && x >= misBar.x0 - 6 && x <= misBar.x0 + misBar.w + 6) {
+          this._scrubMis = true;
+          const u = clamp((x - misBar.x0) / Math.max(1, misBar.w), 0, 1);
+          misJd = misBar.jd0 + u * (misBar.jd1 - misBar.jd0);
+          A.render();
+          return;
+        }
         this._lx = x; this._ly = y;
       },
       move(x, y) {
+        if (this._scrubMis && A.tab === 2 && misBar) {
+          const u = clamp((x - misBar.x0) / Math.max(1, misBar.w), 0, 1);
+          misJd = misBar.jd0 + u * (misBar.jd1 - misBar.jd0);
+          A.render();
+          return;
+        }
         const P = A.panels.scene;
         P.panX = (P.panX || 0) + (x - this._lx);
         P.panY = (P.panY || 0) + (y - this._ly);
         this._lx = x; this._ly = y;
         A.render();
       },
+      end() { this._scrubMis = false; }
+    });
+
+    // Clic interactif sur les graphes ΔV(rp) et ΔV(φ) dans l'onglet 2
+    A.drag('graph', {
+      hit(x, y) {
+        if (A.tab !== 1 || A.p.anView !== 'hodo') return false;
+        const g1 = hodoGraphs.gRp, g2 = hodoGraphs.gPhi;
+        return (g1 && x >= g1.x0 && x <= g1.x0 + g1.w && y >= g1.y0 && y <= g1.y0 + g1.h)
+            || (g2 && x >= g2.x0 && x <= g2.x0 + g2.w && y >= g2.y0 && y <= g2.y0 + g2.h);
+      },
+      start(x, y) {
+        const g1 = hodoGraphs.gRp, g2 = hodoGraphs.gPhi;
+        if (g1 && x >= g1.x0 && x <= g1.x0 + g1.w && y >= g1.y0 && y <= g1.y0 + g1.h) {
+          const lr = clamp(Math.round(g1.xv(x) * 50) / 50, 0.04, 1.80);
+          A.set('logRp', lr, { silent: true });
+          A.reset();
+        } else if (g2 && x >= g2.x0 && x <= g2.x0 + g2.w && y >= g2.y0 && y <= g2.y0 + g2.h) {
+          const phi = clamp(Math.round(g2.xv(x) / 5) * 5, 0, 355);
+          A.set('phiDeg', phi, { silent: true });
+          A.reset();
+        }
+      },
+      move() {},
       end() {}
     });
   },
   reset(A) {
-    resetSim(A);
+    flyKey = '';
+    computeFlyby(A);
+    MS = buildMission(A.p.mission);
+    misJd = MS.jd0;
+    initHohmann(A);
   },
   step(A, dt) {
-    const cdt = Math.min(dt, 0.04);
-    const nSub = 6;
-    const subDt = cdt / nSub;
-    for (let k = 0; k < nSub; k++) {
-      stepFlybyRK4(subDt);
-      if (A.tab === 2) stepHohmann(subDt);
+    const cdt = Math.min(dt, 0.05);
+    tRaq = (tRaq + cdt * 0.85) % 3.4;
+
+    if (A.tab === 0 || A.tab === 1) {
+      const R = TRAJ, E = flybyEnergies(flyT), L = flybyCloseScale();
+      let rate;
+      if (A.tab === 0 && A.p.flyView === 'systeme') {
+        rate = (R.t1 - R.t0) / 18;
+      } else {
+        // Ralentit automatiquement près du périastre pour bien observer la déviation
+        const dNear = clamp(E.d / Math.max(1, L * 0.45), 0.16, 2.2);
+        rate = Math.max((0.20 * L / Math.max(0.5, E.vr)) * dNear, (R.t1 - R.t0) / 65);
+      }
+      flyT += cdt * rate;
+      if (flyT > R.t1) flyT = R.t0;
+    } else if (A.tab === 2) {
+      const dur = Math.max(1, MS.jd1 - MS.jd0);
+      misJd += cdt * (dur / 28);
+      if (misJd > MS.jd1) misJd = MS.jd0;
+    } else {
+      const nSub = 6, subDt = cdt / nSub;
+      for (let k = 0; k < nSub; k++) stepHohmann(subDt);
     }
-    simTime += cdt;
-    recordHist();
   },
   draw(A) {
+    computeFlyby(A);
+    if (!MS || MS.key !== A.p.mission) { MS = buildMission(A.p.mission); misJd = MS.jd0; }
     drawScene(A);
     drawGraph(A);
     updateReadout(A);

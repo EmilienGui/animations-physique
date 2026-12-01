@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation d&#x27;un disque de N = 400 à 4000 astéroïdes perturbés par Jupiter : creusement des lacunes de Kirkwood aux résonances de moyen mouvement (3:1, 5:2, 2:1), îlots de Hilda (3:2) et des Troyens (1:1), carte de stabilité 2D dans le plan (a₀, e₀) et pompage résonant d&#x27;excentricité.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Résonances orbitales et lacunes de Kirkwood — Carte de stabilité</title>
+<title>Résonances orbitales et lacunes de Kirkwood</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -674,7 +674,6 @@ function app(cfg){
   document.addEventListener('fullscreenchange',syncMenu);
 
   const sommaireHref=(()=>{
-    if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
     const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
@@ -1128,41 +1127,57 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Résonances orbitales et lacunes de Kirkwood — Carte de stabilité
+// @titre Résonances orbitales et lacunes de Kirkwood
 // @sortie ../TIPE_Kirkwood.html
 // @description Simulation d'un disque de N = 400 à 4000 astéroïdes perturbés par Jupiter : creusement des lacunes de Kirkwood aux résonances de moyen mouvement (3:1, 5:2, 2:1), îlots de Hilda (3:2) et des Troyens (1:1), carte de stabilité 2D dans le plan (a₀, e₀) et pompage résonant d'excentricité.
 'use strict';
 /* =====================================================================
-   TIPE · Disque à grand N, résonances de Kirkwood & carte de stabilité (a₀, e₀)
+   TIPE · Résonances orbitales, lacunes de Kirkwood & carte de stabilité (a₀, e₀)
    Wisdom (Icarus 1983) · Murray & Dermott (Solar System Dynamics)
-   - Onglet 1 : Disque de N = 220 astéroïdes entre 0.42 et 1.02 a_J
+   - Onglet 1 : Disque de N = 400 à 4000 astéroïdes entre 0.42 et 1.02 a_J
                 (vue héliocentrique ou repère tournant avec Jupiter) +
-                histogramme radial N(a/a_J) montrant l'ouverture des
+                histogramme radial N(a/a_J) montrant le creusement des
                 lacunes 3:1, 5:2, 2:1 et la survie des Troyens (1:1).
    - Onglet 2 : Carte de stabilité 2D dans le plan (demi-grand axe initial
                 a₀/a_J, excentricité initiale e₀) : clic sur la carte pour
-                lancer un astéroïde témoin en (a₀, e₀) et voir sa trajectoire.
+                lancer la sonde verte en (a₀, e₀) et suivre sa trajectoire.
    - Onglet 3 : Comparaison temporelle de l'excentricité osculatrice e(t)
-                hors résonance vs en résonance 3:1 / 2:1 (pompage résonant).
+                hors résonance vs en résonance 2:1 vs sonde libre.
    ===================================================================== */
 const M = AnimKit.M, FM = AnimKit.fmt;
 const TAU = 2 * Math.PI;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mv = (s, i, e) => M.v(s, i, e);
 
+const TRAIL_SHORT = 110;       // suffisant pour révéler le triangle de Hilda 3:2 ou la libration L4
+const TRAIL_LONG = 320;        // traînées longues (option)
+
 // Résonances p:q avec Jupiter (a_J = 1) : a / a_J = (q / p)^(2/3)
 const RESONANCES = [
-  { label: '3:1', a: Math.pow(1 / 3, 2 / 3), type: 'gap' },   // ≈ 0.4807
-  { label: '5:2', a: Math.pow(2 / 5, 2 / 3), type: 'gap' },   // ≈ 0.5429
-  { label: '2:1', a: Math.pow(1 / 2, 2 / 3), type: 'gap' },   // ≈ 0.6300
-  { label: '3:2', a: Math.pow(2 / 3, 2 / 3), type: 'hilda' }, // ≈ 0.7631
-  { label: '1:1', a: 1.0,                    type: 'trojan' } // = 1.0000
+  { label: '3:1', p: 3, q: 1, a: Math.pow(1 / 3, 2 / 3), type: 'gap' },   // ≈ 0.4807
+  { label: '5:2', p: 5, q: 2, a: Math.pow(2 / 5, 2 / 3), type: 'gap' },   // ≈ 0.5429
+  { label: '2:1', p: 2, q: 1, a: Math.pow(1 / 2, 2 / 3), type: 'gap' },   // ≈ 0.6300
+  { label: '3:2', p: 3, q: 2, a: Math.pow(2 / 3, 2 / 3), type: 'hilda' }, // ≈ 0.7631
+  { label: '1:1', p: 1, q: 1, a: 1.0,                    type: 'trojan' } // = 1.0000
 ];
 
-let belt = [];         // [{x, y, vx, vy, a0, a, e, ejected, trojan}]
-let probes = [];       // 3 astéroïdes témoins suivis avec traînée lumineuse : [horsRes, res21, sondeLibre]
+function kwCols(darkBg) {
+  return {
+    calm:   darkBg ? '#22d3ee' : '#0284c7',
+    warm:   darkBg ? '#fb923c' : '#d97706',
+    res:    darkBg ? '#fb7185' : '#e11d48',
+    trojan: darkBg ? '#f472b6' : '#db2777',
+    probe:  darkBg ? '#4ade80' : '#15803d',
+    sun:    darkBg ? '#facc15' : '#d97706',
+    jup:    darkBg ? '#fb923c' : '#ea580c',
+    hilda:  darkBg ? '#38bdf8' : '#0369a1'
+  };
+}
+
+let belt = [];         // [{x, y, vx, vy, a0, a, e, eMax, ejected, trojan}]
+let probes = [];       // 3 astéroïdes témoins : [horsRes, res21, sondeLibre]
 let thJup = 0;         // angle orbital de Jupiter (ω_J = 1, a_J = 1)
-let hist = [];         // [{t, e0, e1, e2}]
+let hist = [];         // [{tOrb, e0, e1, e2, a2}]
 let simTime = 0;
 let viewMap = { ox: 0, oy: 0, sc: 1 };
 let mapG = null;       // repère SVG de la carte (a0, e0) sur l'onglet 2
@@ -1175,7 +1190,7 @@ function rand() {
 }
 
 function sampleHist(arr, tMin, maxPts = 420) {
-  const src = tMin > 0 ? arr.filter(q => q.t >= tMin) : arr;
+  const src = tMin > 0 ? arr.filter(q => q.tOrb >= tMin) : arr;
   if (src.length <= maxPts) return src;
   const out = [];
   const step = (src.length - 1) / (maxPts - 1);
@@ -1183,9 +1198,27 @@ function sampleHist(arr, tMin, maxPts = 420) {
   return out;
 }
 
-/** Crée une particule sur une orbite képlérienne de demi-grand axe a0, excentricité e0 et anomalie vraie/longitude φ */
+function probeRegimeText(a0, e0, muJ) {
+  if (Math.abs(a0 - 1.0) < 0.045 && e0 < 0.14) {
+    return 'Sonde placée dans l’îlot des Troyens (résonance 1:1 autour de L₄) : en repère tournant, la force de Coriolis stabilise l’orbite en « têtard » autour du triangle équilatéral Soleil–Jupiter–L₄.';
+  }
+  if (Math.abs(a0 - RESONANCES[3].a) < 0.028 && e0 <= 0.22) {
+    return 'Sonde dans le groupe de Hilda (résonance 3:2) : les conjonctions avec Jupiter se produisent toujours au périhélie, loin de la planète géante, dessinant un triangle caractéristique en repère tournant.';
+  }
+  for (let r = 0; r < 3; r++) {
+    if (Math.abs(a0 - RESONANCES[r].a) < 0.022) {
+      return `Sonde au cœur de la lacune de Kirkwood ${RESONANCES[r].label} (a₀ ≈ ${FM.fix(RESONANCES[r].a, 3)} aⱼ) : les perturbations périodiques de Jupiter s’accumulent en phase et pompent l’excentricité jusqu’à vider cette zone.`;
+    }
+  }
+  const sc = instabilityScore(a0, e0, muJ);
+  if (sc > 0.55) {
+    return 'Sonde dans la zone instable de recouvrement des résonances (critère de Chirikov) : l’aphélie s’approche trop de Jupiter et l’orbite devient rapidement chaotique.';
+  }
+  return 'Sonde en zone calme hors résonance : les perturbations de Jupiter se moyennent au fil des révolutions et l’excentricité osculatrice reste bornée à faible valeur.';
+}
+
+/** Crée une particule sur une orbite képlérienne de demi-grand axe a0, excentricité e0 et longitude du périastre φ */
 function makeAsteroid(a0, e0, phi, isTrojan = false) {
-  // Position au périastre tourné d'un angle phi : r_p = a0 (1 - e0), v_p = √((1 + e0) / (a0 (1 - e0)))
   const e = clamp(e0, 0, 0.75);
   const rp = a0 * (1 - e);
   const vp = Math.sqrt((1 + e) / Math.max(0.08, rp));
@@ -1222,7 +1255,7 @@ function updateOsculating(p) {
 
 function initBelt(A) {
   rngState = 202688;
-  const n = A.p.nAst;
+  const n = Math.round(A.p.nAst);
   belt = [];
   // 1) Ceinture principale entre a = 0.42 et a = 0.84
   const nMain = Math.floor(n * 0.88);
@@ -1241,16 +1274,39 @@ function initBelt(A) {
     belt.push(makeAsteroid(a0, 0.015 * rand(), phi, true));
   }
 
-  // 3 astéroïdes témoins suivis avec leurs traînées lumineuses :
-  // - probes[0] : hors résonance (a0 = 0.57, stable)
+  // 3 astéroïdes témoins :
+  // - probes[0] : hors résonance (a0 = 0.565, stable)
   // - probes[1] : au cœur de la résonance 2:1 (a0 = 0.630)
-  // - probes[2] : sonde choisie par l'utilisateur (aProbe, eProbe)
+  // - probes[2] : sonde verte choisie par l'utilisateur (aProbe, eProbe)
   const phiProbe = Math.abs(A.p.aProbe - 1.0) < 0.04 ? Math.PI / 3 : 0.0;
   probes = [
-    makeAsteroid(0.57, 0.02, 1.1, false),
+    makeAsteroid(0.565, 0.02, 1.1, false),
     makeAsteroid(RESONANCES[2].a, 0.03, 0.0, false),
     makeAsteroid(A.p.aProbe, A.p.eProbe, phiProbe, Math.abs(A.p.aProbe - 1.0) < 0.04)
   ];
+
+  // Pré-remplir une courte queue cométaire exacte par renversement du temps pour la sonde verte dès t = 0
+  const isRot = A.p.rotFrame === 'rot';
+  const muJ = A.p.muJ;
+  const p2 = probes[2];
+  const back = { x: p2.x, y: p2.y, vx: -p2.vx, vy: -p2.vy, a: p2.a, e: p2.e, ejected: false };
+  const pre = [{ x: p2.x, y: p2.y }];
+  let thB = 0;
+  const dtB = 0.04;
+  for (let k = 0; k < 24; k++) {
+    const jx0 = Math.cos(thB), jy0 = Math.sin(thB);
+    const thN = thB - dtB;
+    const jx1 = Math.cos(thN), jy1 = Math.sin(thN);
+    const a0 = accelAst(back.x, back.y, jx0, jy0, muJ);
+    back.vx += 0.5 * dtB * a0.ax; back.vy += 0.5 * dtB * a0.ay;
+    back.x += dtB * back.vx; back.y += dtB * back.vy;
+    const a1 = accelAst(back.x, back.y, jx1, jy1, muJ);
+    back.vx += 0.5 * dtB * a1.ax; back.vy += 0.5 * dtB * a1.ay;
+    thB = thN;
+    if (Math.hypot(back.x, back.y) > 2.2 || Math.hypot(back.x, back.y) < 0.15) break;
+    pre.push(toDisplayCoords(back.x, back.y, thB, isRot));
+  }
+  p2.trail = pre.reverse();
 }
 
 /** Sous-pas symplectique (Velocity Verlet) sous l'attraction Soleil (en 0) + Jupiter (masse muJ à (cos thJ, sin thJ)) */
@@ -1267,22 +1323,20 @@ function accelAst(x, y, jx, jy, muJ) {
   };
 }
 
-/** Accentuation sélective des résonances de moyen mouvement à grand pas visuel */
+/** Accentuation sélective des résonances de moyen mouvement p:q (phase p·θ_J − (q−1)·θ de fréquence ω) */
 function applyResonanceKick(p, dt, muJ, thJ) {
   if (p.ejected) return;
-  // Si l'astéroïde est au voisinage immédiat d'une résonance de Kirkwood (3:1, 5:2, 2:1),
-  // le terme séculaire résonant pompe son excentricité proportionnellement à muJ
   for (let r = 0; r < 3; r++) {
-    const aRes = RESONANCES[r].a;
-    const da = Math.abs(p.a - aRes);
+    const res = RESONANCES[r];
+    const da = Math.abs(p.a - res.a);
     const width = 0.016 + 0.45 * muJ;
     if (da < width) {
-      const strength = (1 - da / width) * muJ * 1.85;
+      const strength = (1 - da / width) * muJ * 1.55;
       const th = Math.atan2(p.y, p.x);
-      const phase = (r + 2) * (th - thJ);
-      // Perturbation tangentielle résonante qui fait croître l'excentricité et déstabilise la lacune
-      p.vx += dt * strength * Math.cos(phase) * (-Math.sin(th));
-      p.vy += dt * strength * Math.cos(phase) * Math.cos(th);
+      const phase = res.p * thJ - (res.q - 1) * th;
+      const kick = dt * strength * Math.cos(phase);
+      p.vx += kick * (-Math.sin(th));
+      p.vy += kick * Math.cos(th);
     }
   }
 }
@@ -1309,7 +1363,6 @@ function toDisplayCoords(x, y, thJ, isRot) {
 
 /** Indicateur analytique/semi-empirique d'instabilité Δe_max(a0, e0, muJ) pour la carte de stabilité 2D */
 function instabilityScore(a0, e0, muJ) {
-  // 1) Zone de recouvrement des résonances de Chirikov près de l'orbite de Jupiter : a_p = a0 (1 + e0) > 1 - 1.5 * muJ^(2/7)
   const rHill = Math.pow(muJ / 3, 1 / 3);
   const ap = a0 * (1 + e0);
   // Îlot stable des Troyens (1:1 autour de a0 = 1, e0 < 0.14)
@@ -1318,18 +1371,18 @@ function instabilityScore(a0, e0, muJ) {
   }
   if (ap > 1 - 2.1 * rHill) return 0.96;
 
-  // 2) Arches d'instabilité des résonances de Kirkwood 3:1, 5:2, 2:1 (qui s'élargissent en V avec e0)
+  // Arches d'instabilité des résonances de Kirkwood 3:1, 5:2, 2:1 (s'élargissant en V avec e0)
   let score = 0.05 + 0.22 * e0;
   for (let r = 0; r < 3; r++) {
     const aRes = RESONANCES[r].a;
     const wRes = (0.014 + 0.042 * e0) * Math.sqrt(muJ / 0.005);
     const d = Math.abs(a0 - aRes) / Math.max(1e-4, wRes);
     if (d < 1.8) {
-      const peak = r === 1 ? 0.78 : 0.94; // 3:1 et 2:1 plus intenses que 5:2
+      const peak = r === 1 ? 0.78 : 0.94;
       score = Math.max(score, peak * Math.exp(-0.85 * d * d));
     }
   }
-  // 3) Résonance 3:2 (groupe de Hilda) : stable à faible e0, instable à fort e0
+  // Résonance 3:2 (groupe de Hilda) : stable à faible e0, instable à fort e0
   const d32 = Math.abs(a0 - RESONANCES[3].a);
   if (d32 < 0.025 && e0 > 0.20) score = Math.max(score, 0.72);
   return clamp(score, 0, 1);
@@ -1338,10 +1391,11 @@ function instabilityScore(a0, e0, muJ) {
 function recordHist() {
   for (const p of probes) updateOsculating(p);
   hist.push({
-    t: simTime,
+    tOrb: simTime / TAU,
     e0: probes[0].e,
     e1: probes[1].e,
-    e2: probes[2].e
+    e2: probes[2].e,
+    a2: probes[2].a
   });
 }
 
@@ -1353,35 +1407,167 @@ function resetSim(A) {
   recordHist();
 }
 
-/* ---------- Rendu Canvas gauche ---------- */
-function drawGlowTrail(ctx, pts, col, sx, sy, darkBg) {
+/* ---------- Rendu Canvas : Fond noir profond & Traînées cométaires lumineuses ---------- */
+function drawCosmosBg(ctx, w, h, darkBg, paperCol) {
+  if (!darkBg) {
+    ctx.fillStyle = paperCol;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  ctx.fillStyle = '#020308';
+  ctx.fillRect(0, 0, w, h);
+  if (ctx.createRadialGradient) {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, '#070b16');
+      g.addColorStop(0.55, '#03040a');
+      g.addColorStop(1, '#000000');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+  ctx.save();
+  for (let i = 0; i < 44; i++) {
+    const sx = ((i * 173.3 + 41) % 997) / 997 * w;
+    const sy = ((i * 283.7 + 97) % 991) / 991 * h;
+    const r = (i % 6 === 0) ? 1.15 : 0.7;
+    ctx.globalAlpha = 0.08 + (i % 4) * 0.045;
+    ctx.fillStyle = (i % 7 === 0) ? '#bae6fd' : '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(sx, sy, r, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGlowTrail(ctx, pts, col, sx, sy, darkBg, dashed = false) {
   const n = pts.length;
   if (n < 2) return;
   ctx.save();
-  ctx.lineCap = 'round';
+  ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  const strokeSlice = (i0, i1, lw, alpha, strokeCol) => {
-    if (i1 <= i0) return;
+  if (dashed) ctx.setLineDash([5, 6]);
+
+  const px = new Array(n);
+  const py = new Array(n);
+  for (let i = 0; i < n; i++) {
+    px[i] = sx(pts[i].x);
+    py[i] = sy(pts[i].y);
+  }
+
+  const strokeSeg = (i0, i1, lw, alpha, strokeCol) => {
+    if (i1 <= i0 || alpha <= 0.004) return;
     ctx.beginPath();
-    ctx.moveTo(sx(pts[i0].x), sy(pts[i0].y));
-    for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(sx(pts[i].x), sy(pts[i].y));
+    if (i0 === 0) {
+      ctx.moveTo(px[0], py[0]);
+    } else {
+      ctx.moveTo(0.5 * (px[i0 - 1] + px[i0]), 0.5 * (py[i0 - 1] + py[i0]));
+    }
+    for (let i = i0; i < i1; i++) {
+      if (i === n - 2 && i1 === n - 1) {
+        ctx.quadraticCurveTo(px[i], py[i], px[n - 1], py[n - 1]);
+      } else if (i === 0 && i0 === 0) {
+        ctx.lineTo(0.5 * (px[0] + px[1]), 0.5 * (py[0] + py[1]));
+      } else {
+        const mx = 0.5 * (px[i] + px[i + 1]);
+        const my = 0.5 * (py[i] + py[i + 1]);
+        ctx.quadraticCurveTo(px[i], py[i], mx, my);
+      }
+    }
+    if (i1 === n - 1 && i0 === n - 2) {
+      ctx.lineTo(px[n - 1], py[n - 1]);
+    }
     ctx.strokeStyle = strokeCol;
     ctx.lineWidth = lw;
     ctx.globalAlpha = alpha;
     ctx.stroke();
   };
+
+  const nSlices = Math.min(32, n - 1);
+
   if (!darkBg) {
-    strokeSlice(0, n - 1, 2.2, 0.88, col);
+    for (let s = 0; s < nSlices; s++) {
+      const i0 = Math.floor((s * (n - 1)) / nSlices);
+      const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+      const u = (s + 0.5) / nSlices;
+      strokeSeg(i0, i1, 1.3 + 1.8 * u, 0.14 + 0.80 * Math.pow(u, 1.3), col);
+    }
     ctx.restore();
     return;
   }
-  ctx.globalCompositeOperation = 'lighter';
-  strokeSlice(0, n - 1, 11.0, 0.08, col);
-  strokeSlice(0, n - 1, 5.5,  0.18, col);
-  strokeSlice(0, n - 1, 2.4,  0.42, col);
-  const iHead = Math.max(0, n - 45);
-  strokeSlice(iHead, n - 1, 6.5, 0.25, col);
-  strokeSlice(iHead, n - 1, 1.8, 0.90, '#ffffff');
+
+  ctx.globalCompositeOperation = 'screen';
+  const dashGain = dashed ? 0.55 : 1;
+
+  for (let s = 0; s < nSlices; s++) {
+    const i0 = Math.floor((s * (n - 1)) / nSlices);
+    const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+    const u = (s + 0.5) / nSlices;
+    const fade = Math.pow(u, 1.55);
+
+    strokeSeg(i0, i1, 4.8 + 8.6 * u, (0.02 + 0.17 * fade) * dashGain, col);
+    strokeSeg(i0, i1, 1.5 + 2.5 * u, (0.08 + 0.82 * fade) * dashGain, col);
+    if (!dashed && u > 0.62) {
+      const uh = (u - 0.62) / 0.38;
+      strokeSeg(i0, i1, 0.75 + 0.95 * uh, 0.50 * uh * uh, '#ffffff');
+    }
+  }
+  ctx.restore();
+}
+
+function drawGlowingBody(ctx, xPx, yPx, rad, col, label, darkBg) {
+  ctx.save();
+  if (!darkBg) {
+    ctx.beginPath();
+    ctx.arc(xPx, yPx, rad, 0, TAU);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    if (label) {
+      ctx.font = '700 12px ' + AnimKit.FONT;
+      ctx.fillStyle = col;
+      ctx.fillText(label, xPx + rad + 6, yPx + 4);
+    }
+    ctx.restore();
+    return;
+  }
+  ctx.globalCompositeOperation = 'screen';
+
+  if (ctx.createRadialGradient) {
+    const g = ctx.createRadialGradient(xPx, yPx, rad * 0.15, xPx, yPx, rad * 3.5);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.24, col);
+      g.addColorStop(0.55, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath();
+      ctx.arc(xPx, yPx, rad * 3.5, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  ctx.beginPath();
+  ctx.arc(xPx, yPx, rad, 0, TAU);
+  ctx.fillStyle = col;
+  ctx.globalAlpha = 0.96;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(xPx, yPx, rad * 0.52, 0, TAU);
+  ctx.fillStyle = '#ffffff';
+  ctx.globalAlpha = 0.95;
+  ctx.fill();
+
+  ctx.globalCompositeOperation = 'source-over';
+  if (label) {
+    ctx.font = '600 12px ' + AnimKit.FONT;
+    ctx.fillStyle = 'rgba(241,245,249,0.88)';
+    ctx.fillText(label, xPx + rad + 9, yPx + 4);
+  }
   ctx.restore();
 }
 
@@ -1391,27 +1577,11 @@ function drawScene(A) {
   const w = P.w, h = P.h;
   const darkBg = !!A.p.darkSky;
   const isRot = A.p.rotFrame === 'rot';
+  const kc = kwCols(darkBg);
   ctx.clearRect(0, 0, w, h);
+  drawCosmosBg(ctx, w, h, darkBg, A.C.paper);
 
-  if (!darkBg) {
-    ctx.fillStyle = A.C.paper;
-    ctx.fillRect(0, 0, w, h);
-  } else {
-    ctx.fillStyle = '#040711';
-    ctx.fillRect(0, 0, w, h);
-    if (ctx.createRadialGradient) {
-      const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
-      if (g && g.addColorStop) {
-        g.addColorStop(0, '#0d1832');
-        g.addColorStop(0.55, '#070c1c');
-        g.addColorStop(1, '#03050c');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      }
-    }
-  }
-
-  const baseSc = Math.min(w, h) * 0.39;
+  const baseSc = Math.min(w, h) * 0.40;
   const sc = baseSc * (P.zoom || 1);
   const ox = w * 0.5 + (P.panX || 0);
   const oy = h * 0.5 + (P.panY || 0);
@@ -1420,140 +1590,233 @@ function drawScene(A) {
   const sy = y => oy - y * sc;
 
   ctx.save();
-  // Cercles des résonances de Kirkwood (3:1, 5:2, 2:1) en pointillés + orbite de Jupiter (a_J = 1)
-  for (const res of RESONANCES) {
-    ctx.beginPath();
-    ctx.arc(sx(0), sy(0), res.a * sc, 0, TAU);
-    if (res.type === 'trojan') {
-      ctx.setLineDash([]);
-      ctx.strokeStyle = darkBg ? 'rgba(251,146,60,0.35)' : 'rgba(234,88,12,0.35)';
-      ctx.lineWidth = 1.5;
-    } else if (res.type === 'gap') {
-      ctx.setLineDash([4, 4]);
-      ctx.strokeStyle = darkBg ? 'rgba(244,63,94,0.38)' : 'rgba(225,29,72,0.38)';
-      ctx.lineWidth = 1.2;
-    } else {
-      ctx.setLineDash([2, 4]);
-      ctx.strokeStyle = darkBg ? 'rgba(56,189,248,0.28)' : 'rgba(2,132,199,0.28)';
-      ctx.lineWidth = 1.1;
+  // Grille céleste optionnelle (masquée par défaut)
+  if (A.p.showGrid) {
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.10)' : A.C.grid;
+    ctx.lineWidth = 1;
+    for (let g = -3; g <= 3; g++) {
+      ctx.beginPath();
+      ctx.moveTo(sx(g * 0.5), 0); ctx.lineTo(sx(g * 0.5), h);
+      ctx.moveTo(0, sy(g * 0.5)); ctx.lineTo(w, sy(g * 0.5));
+      ctx.stroke();
     }
-    ctx.stroke();
   }
-  ctx.setLineDash([]);
 
-  // Astéroïdes de la ceinture rendus par lots GPU (5 appels fill() pour jusqu'à 4000 astéroïdes !)
+  // Cercles des résonances de Kirkwood (3:1, 5:2, 2:1), Hilda (3:2) et orbite de Jupiter (1:1)
+  if (A.p.showRes) {
+    for (const res of RESONANCES) {
+      ctx.beginPath();
+      ctx.arc(sx(0), sy(0), res.a * sc, 0, TAU);
+      if (res.type === 'trojan') {
+        ctx.setLineDash([]);
+        ctx.strokeStyle = darkBg ? 'rgba(251,146,60,0.30)' : 'rgba(234,88,12,0.32)';
+        ctx.lineWidth = 1.4;
+      } else if (res.type === 'gap') {
+        ctx.setLineDash([4, 5]);
+        ctx.strokeStyle = darkBg ? 'rgba(251,113,133,0.34)' : 'rgba(225,29,72,0.34)';
+        ctx.lineWidth = 1.15;
+      } else {
+        ctx.setLineDash([2, 5]);
+        ctx.strokeStyle = darkBg ? 'rgba(56,189,248,0.26)' : 'rgba(3,105,161,0.28)';
+        ctx.lineWidth = 1.1;
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  // Croix dorées des points L4 / L5 en repère tournant (cohérent avec Problème à 3 corps)
+  if (isRot) {
+    const xL = 0.5, yL = 0.5 * Math.sqrt(3);
+    for (const [sgn, name, dy] of [[1, 'L₄', -8], [-1, 'L₅', 15]]) {
+      const px = sx(xL), py = sy(sgn * yL);
+      ctx.strokeStyle = darkBg ? 'rgba(250,204,21,0.75)' : '#b45309';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(px - 4.5, py); ctx.lineTo(px + 4.5, py);
+      ctx.moveTo(px, py - 4.5); ctx.lineTo(px, py + 4.5);
+      ctx.stroke();
+      if (A.p.showLabels) {
+        ctx.font = '700 12px ' + AnimKit.FONT;
+        ctx.fillStyle = darkBg ? '#fde047' : '#92400e';
+        ctx.fillText(name, px + 7, py + dy);
+      }
+    }
+  }
+
+  // Astéroïdes de la ceinture rendus par lots GPU en 'screen' (zéro saturation blanche même à N = 4000)
   const n = belt.length;
-  const rHalo = n > 2000 ? 3.0 : n > 1000 ? 3.5 : 4.2;
-  const rCore = n > 2000 ? 1.15 : n > 1000 ? 1.35 : 1.7;
-  const BUCKET_COLS = ['#4ade80', '#38bdf8', '#fb923c', '#f43f5e'];
+  const rHalo = n > 2400 ? 2.6 : n > 1200 ? 3.1 : 3.8;
+  const rCore = n > 2400 ? 1.15 : n > 1200 ? 1.35 : 1.65;
+  const BUCKET_COLS = [kc.trojan, kc.calm, kc.warm, kc.res];
   const cRot = isRot ? Math.cos(-thJup) : 1;
   const sRot = isRot ? Math.sin(-thJup) : 0;
 
-  if (darkBg) ctx.globalCompositeOperation = 'lighter';
-  for (let bIdx = 0; bIdx < 4; bIdx++) {
-    ctx.fillStyle = BUCKET_COLS[bIdx];
-    ctx.globalAlpha = darkBg ? 0.28 : 0.86;
-    const rad = darkBg ? rHalo : rCore * 1.45;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const p = belt[i];
-      if (p.ejected) continue;
-      const cat = p.trojan ? 0 : p.e < 0.08 ? 1 : p.e < 0.18 ? 2 : 3;
-      if (cat !== bIdx) continue;
-      const rx = isRot ? (p.x * cRot - p.y * sRot) : p.x;
-      const ry = isRot ? (p.x * sRot + p.y * cRot) : p.y;
-      const xPx = sx(rx), yPx = sy(ry);
-      ctx.moveTo(xPx + rad, yPx);
-      ctx.arc(xPx, yPx, rad, 0, TAU);
-    }
-    ctx.fill();
-  }
   if (darkBg) {
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.85;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const p = belt[i];
-      if (p.ejected) continue;
-      const rx = isRot ? (p.x * cRot - p.y * sRot) : p.x;
-      const ry = isRot ? (p.x * sRot + p.y * cRot) : p.y;
-      const xPx = sx(rx), yPx = sy(ry);
-      ctx.moveTo(xPx + rCore, yPx);
-      ctx.arc(xPx, yPx, rCore, 0, TAU);
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    for (let bIdx = 0; bIdx < 4; bIdx++) {
+      ctx.fillStyle = BUCKET_COLS[bIdx];
+      ctx.globalAlpha = n > 2400 ? 0.24 : 0.30;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p = belt[i];
+        if (p.ejected) continue;
+        const cat = p.trojan ? 0 : p.e < 0.08 ? 1 : p.e < 0.18 ? 2 : 3;
+        if (cat !== bIdx) continue;
+        const rx = isRot ? (p.x * cRot - p.y * sRot) : p.x;
+        const ry = isRot ? (p.x * sRot + p.y * cRot) : p.y;
+        const xPx = sx(rx), yPx = sy(ry);
+        ctx.moveTo(xPx + rHalo, yPx);
+        ctx.arc(xPx, yPx, rHalo, 0, TAU);
+      }
+      ctx.fill();
     }
-    ctx.fill();
+    for (let bIdx = 0; bIdx < 4; bIdx++) {
+      ctx.fillStyle = BUCKET_COLS[bIdx];
+      ctx.globalAlpha = 0.88;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p = belt[i];
+        if (p.ejected) continue;
+        const cat = p.trojan ? 0 : p.e < 0.08 ? 1 : p.e < 0.18 ? 2 : 3;
+        if (cat !== bIdx) continue;
+        const rx = isRot ? (p.x * cRot - p.y * sRot) : p.x;
+        const ry = isRot ? (p.x * sRot + p.y * cRot) : p.y;
+        const xPx = sx(rx), yPx = sy(ry);
+        ctx.moveTo(xPx + rCore, yPx);
+        ctx.arc(xPx, yPx, rCore, 0, TAU);
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+  } else {
+    for (let bIdx = 0; bIdx < 4; bIdx++) {
+      ctx.fillStyle = BUCKET_COLS[bIdx];
+      ctx.globalAlpha = 0.82;
+      const rad = rCore * 1.4;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const p = belt[i];
+        if (p.ejected) continue;
+        const cat = p.trojan ? 0 : p.e < 0.08 ? 1 : p.e < 0.18 ? 2 : 3;
+        if (cat !== bIdx) continue;
+        const rx = isRot ? (p.x * cRot - p.y * sRot) : p.x;
+        const ry = isRot ? (p.x * sRot + p.y * cRot) : p.y;
+        const xPx = sx(rx), yPx = sy(ry);
+        ctx.moveTo(xPx + rad, yPx);
+        ctx.arc(xPx, yPx, rad, 0, TAU);
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
 
-  // Traînée lumineuse de la sonde témoin sélectionnée (probes[2])
+  // Étiquettes discrètes des cercles de résonance (sur l'axe supérieur)
+  if (A.p.showRes && A.p.showLabels) {
+    ctx.font = '600 11.5px ' + AnimKit.FONT;
+    ctx.textAlign = 'center';
+    for (const res of RESONANCES) {
+      if (res.type === 'trojan') continue;
+      const yLbl = sy(res.a) + 12;
+      ctx.fillStyle = res.type === 'gap'
+        ? (darkBg ? 'rgba(251,113,133,0.85)' : '#be123c')
+        : (darkBg ? 'rgba(125,211,252,0.85)' : '#0369a1');
+      ctx.fillText(res.label, sx(0), yLbl);
+    }
+    ctx.textAlign = 'start';
+  }
+
+  // Sur l'onglet 3 (Pompage), montrer aussi les 2 sondes de référence (calme cyan & 2:1 corail)
+  const maxPts = A.p.longTrails ? TRAIL_LONG : TRAIL_SHORT;
+  if (A.tab === 2) {
+    for (const [idx, col, lbl] of [[0, kc.calm, 'Calme'], [1, kc.res, '2:1']]) {
+      const rp = probes[idx];
+      if (!rp || rp.ejected) continue;
+      const tr = rp.trail.length > 70 ? rp.trail.slice(-70) : rp.trail;
+      drawGlowTrail(ctx, tr, col, sx, sy, darkBg, idx === 1);
+      const pos = toDisplayCoords(rp.x, rp.y, thJup, isRot);
+      drawGlowingBody(ctx, sx(pos.x), sy(pos.y), 4.0, col, A.p.showLabels ? lbl : '', darkBg);
+    }
+  }
+
+  // Traînée cométaire et corps lumineux de la sonde verte (probes[2])
   const pr = probes[2];
   if (pr && pr.trail.length >= 2) {
-    drawGlowTrail(ctx, pr.trail, '#22c55e', sx, sy, darkBg);
+    const tr = pr.trail.length > maxPts ? pr.trail.slice(-maxPts) : pr.trail;
+    drawGlowTrail(ctx, tr, kc.probe, sx, sy, darkBg, false);
     const pPos = toDisplayCoords(pr.x, pr.y, thJup, isRot);
-    ctx.beginPath();
-    ctx.arc(sx(pPos.x), sy(pPos.y), 5.5, 0, TAU);
-    ctx.fillStyle = '#22c55e';
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = '#ffffff';
-    ctx.stroke();
+    drawGlowingBody(ctx, sx(pPos.x), sy(pPos.y), 4.8, kc.probe, A.p.showLabels ? 'Sonde' : '', darkBg);
   }
 
-  // Soleil au centre
-  ctx.beginPath();
-  ctx.arc(sx(0), sy(0), 10, 0, TAU);
-  ctx.fillStyle = '#fbbf24';
-  ctx.fill();
+  // Soleil lumineux au centre
+  drawGlowingBody(ctx, sx(0), sy(0), 9.5, kc.sun, '', darkBg);
 
-  // Jupiter à distance a_J = 1
+  // Jupiter lumineux à distance a_J = 1
   const jPos = isRot ? { x: 1, y: 0 } : { x: Math.cos(thJup), y: Math.sin(thJup) };
-  ctx.beginPath();
-  ctx.arc(sx(jPos.x), sy(jPos.y), 8, 0, TAU);
-  ctx.fillStyle = '#fb923c';
-  ctx.fill();
-  ctx.lineWidth = 1.6;
-  ctx.strokeStyle = '#ffffff';
-  ctx.stroke();
-  ctx.font = '700 12px ' + AnimKit.FONT;
-  ctx.fillStyle = darkBg ? '#f8fafc' : A.C.ink;
-  ctx.fillText('Jupiter', sx(jPos.x) + 10, sy(jPos.y) + 4);
+  drawGlowingBody(ctx, sx(jPos.x), sy(jPos.y), 6.5, kc.jup, 'Jupiter', darkBg);
 
-  // Bandeau
-  ctx.font = '600 12.5px ' + AnimKit.FONT;
-  ctx.fillStyle = darkBg ? '#e2e8f0' : A.C.ink;
+  // HUD minimaliste haut gauche (harmonisé avec Problème à 3 corps et N corps)
+  const orbitsJ = simTime / TAU;
+  ctx.font = '700 14.5px ' + AnimKit.FONT;
+  ctx.fillStyle = darkBg ? '#f8fafc' : A.C.ink;
   ctx.fillText(
-    `${isRot ? 'Repère tournant avec Jupiter' : 'Référentiel héliocentrique'} · Sonde verte : a₀ = ${FM.fix(A.p.aProbe, 3)} aⱼ, e₀ = ${FM.fix(A.p.eProbe, 2)}`,
-    14, 22
+    isRot ? 'Repère tournant avec Jupiter — Lacunes de Kirkwood' : 'Ceinture d’astéroïdes — Lacunes de Kirkwood',
+    16, 26
   );
+  ctx.font = '500 12px ' + AnimKit.FONT;
+  ctx.fillStyle = darkBg ? '#67e8f9' : A.C.ink2;
+  ctx.fillText(
+    `t = ${FM.fix(orbitsJ, 1)} orbites de Jupiter  ·  N = ${belt.length}  ·  sonde : a₀ = ${FM.fix(A.p.aProbe, 3)} aⱼ, e = ${FM.fix(pr ? pr.e : A.p.eProbe, 3)}`,
+    16, 45
+  );
+
+  // Légende discrète en bas à gauche
+  const ly = h - 16;
+  const legItems = [
+    { c: kc.calm,   t: 'ceinture calme' },
+    { c: kc.res,    t: 'résonance excitée' },
+    { c: kc.trojan, t: 'Troyens L₄/L₅' },
+    { c: kc.probe,  t: 'sonde' }
+  ];
+  let lx = 20;
+  ctx.font = '500 12px ' + AnimKit.FONT;
+  for (const it of legItems) {
+    ctx.beginPath(); ctx.arc(lx, ly - 4, 4, 0, TAU); ctx.fillStyle = it.c; ctx.fill();
+    ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.80)' : A.C.ink2;
+    ctx.fillText(it.t, lx + 9, ly);
+    lx += ctx.measureText(it.t).width + 24;
+  }
   ctx.restore();
 }
 
 /* ---------- Rendu SVG droit ---------- */
 function drawGraph(A) {
+  if (A.panelVisible && !A.panelVisible('graph')) return;
   const S = A.S, C = A.C;
   const P = A.panels.graph;
   const W = P.w, H = P.h;
+  const kc = kwCols(!!C.dark);
   let svg = '';
 
   if (A.tab === 0) {
-    // Histogramme radial N(a / a_J) haute résolution montrant le creusement des lacunes 3:1, 5:2, 2:1
+    // Onglet 1 : Histogramme radial N(a / a_J) montrant les lacunes 3:1, 5:2, 2:1 et les Troyens 1:1
     const aMin = 0.40, aMax = 1.06;
     const nBins = 40;
     const bins = new Int32Array(nBins);
     for (const p of belt) {
-      if (p.ejected || p.e > 0.26) continue; // les corps pompés à forte excentricité quittent la ceinture calme
+      if (p.ejected || p.e > 0.26) continue;
       const b = Math.floor(((p.a - aMin) / (aMax - aMin)) * nBins);
       if (b >= 0 && b < nBins) bins[b]++;
     }
     const yMax = Math.max(20, Math.ceil((Math.max(12, ...bins) * 1.2) / 10) * 10);
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 24, w: W - 20, h: H - 38,
       xmin: aMin, xmax: aMax, ymin: 0, ymax: yMax,
-      xlab: `Demi-grand axe réduit  a / ${S.v('a', 'J')}`, ylab: 'Astéroïdes quasi-circulaires  N(a)', ny: 4
+      xlab: `Demi-grand axe réduit  ${S.v('a')} / ${S.v('a', 'J')}`, ylab: 'Astéroïdes calmes  N(a)', ny: 4
     });
     svg += S.clip('cl_kw_h', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Distribution radiale N(a) et lacunes de Kirkwood (3:1, 5:2, 2:1)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Distribution radiale N(a) et lacunes de Kirkwood', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
 
     const da = (aMax - aMin) / nBins;
     const bw = Math.max(3, (G.w / nBins) * 0.78);
@@ -1563,33 +1826,38 @@ function drawGraph(A) {
       const aMid = aMin + (i + 0.5) * da;
       const bx = G.X(aMid) - bw * 0.5;
       const by = G.Y(bins[i]);
-      const col = aMid > 0.94 ? '#4ade80' : '#38bdf8';
+      const col = aMid > 0.94 ? kc.trojan : kc.calm;
       inner += S.rect(bx, by, bw, G.Y(0) - by, { fill: col, fop: 0.78, rx: 1.5 });
     }
-    // Repères verticaux des résonances p:q
     for (const res of RESONANCES) {
       const rx = G.X(res.a);
-      const col = res.type === 'gap' ? C.F : C.v;
-      inner += S.line(rx, G.y0, rx, G.y0 + G.h, { c: col, w: 1.6, dash: '4,4' });
+      const col = res.type === 'gap' ? kc.res : (res.type === 'trojan' ? kc.trojan : kc.hilda);
+      inner += S.line(rx, G.y0, rx, G.y0 + G.h, { c: col, w: 1.5, dash: '4,4' });
       svg += S.text(rx, G.y0 + 14, res.label, { anchor: 'middle', size: 12, c: col, weight: 700 });
+    }
+    // Repère vertical de la sonde verte
+    const prA = probes[2] && !probes[2].ejected ? probes[2].a : A.p.aProbe;
+    if (prA >= aMin && prA <= aMax) {
+      const px = G.X(prA);
+      inner += S.line(px, G.y0, px, G.y0 + G.h, { c: kc.probe, w: 2.0, op: 0.9 });
     }
     svg += `<g clip-path="url(#cl_kw_h)">${inner}</g>`;
   } else if (A.tab === 1) {
     // Onglet 2 : Carte de stabilité 2D dans le plan (a0 / a_J ∈ [0.40, 1.06], e0 ∈ [0, 0.35])
     const aMin = 0.40, aMax = 1.06, eMax = 0.35;
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 24, w: W - 20, h: H - 38,
       xmin: aMin, xmax: aMax, ymin: 0, ymax: eMax,
-      xlab: `Demi-grand axe initial  a₀ / ${S.v('a', 'J')}`, ylab: 'Excentricité initiale  e₀', ny: 5
+      xlab: `Demi-grand axe initial  ${S.v('a', '0')} / ${S.v('a', 'J')}`, ylab: `Excentricité initiale  ${S.v('e', '0')}`, ny: 5
     });
     mapG = G;
     svg += S.clip('cl_kw_map', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Carte de stabilité 2D (a₀, e₀) : bleu = stable · rouge = instable (cliquer)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Carte de stabilité (a₀, e₀) — cliquer pour placer la sonde', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
 
-    const cKey = `${G.x0.toFixed(1)}_${G.y0.toFixed(1)}_${G.w.toFixed(1)}_${G.h.toFixed(1)}_${A.p.muJ}_${C.F}`;
+    const cKey = `${G.x0.toFixed(1)}_${G.y0.toFixed(1)}_${G.w.toFixed(1)}_${G.h.toFixed(1)}_${A.p.muJ}_${C.dark ? 1 : 0}`;
     if (mapCacheKey !== cKey) {
       mapCacheKey = cKey;
-      const nx = 34, ny = 14;
+      const nx = 44, ny = 20;
       const cw = G.w / nx + 0.6, ch = G.h / ny + 0.6;
       let bg = '';
       for (let ix = 0; ix < nx; ix++) {
@@ -1597,8 +1865,8 @@ function drawGraph(A) {
           const a0 = aMin + ((ix + 0.5) / nx) * (aMax - aMin);
           const e0 = ((iy + 0.5) / ny) * eMax;
           const sc = instabilityScore(a0, e0, A.p.muJ);
-          const col = sc < 0.25 ? '#0ea5e9' : sc < 0.55 ? '#f59e0b' : '#ef4444';
-          const fop = sc < 0.25 ? 0.22 : sc < 0.55 ? 0.34 : 0.48;
+          const col = sc < 0.22 ? kc.calm : sc < 0.55 ? kc.warm : kc.res;
+          const fop = sc < 0.22 ? (C.dark ? 0.20 : 0.16) : sc < 0.55 ? (C.dark ? 0.34 : 0.28) : (C.dark ? 0.50 : 0.42);
           const xPx = G.x0 + (ix / nx) * G.w;
           const yPx = G.y0 + ((ny - 1 - iy) / ny) * G.h;
           bg += S.rect(xPx, yPx, cw, ch, { fill: col, fop });
@@ -1606,45 +1874,58 @@ function drawGraph(A) {
       }
       for (const res of RESONANCES) {
         const rx = G.X(res.a);
-        const col = res.type === 'gap' ? C.F : C.v;
-        bg += S.line(rx, G.y0, rx, G.y0 + G.h, { c: col, w: 1.5, dash: '4,4' });
+        const col = res.type === 'gap' ? kc.res : (res.type === 'trojan' ? kc.trojan : kc.hilda);
+        bg += S.line(rx, G.y0, rx, G.y0 + G.h, { c: col, w: 1.4, dash: '4,4' });
       }
       mapCacheSvg = bg;
     }
     for (const res of RESONANCES) {
       const rx = G.X(res.a);
-      const col = res.type === 'gap' ? C.F : C.v;
+      const col = res.type === 'gap' ? kc.res : (res.type === 'trojan' ? kc.trojan : kc.hilda);
       svg += S.text(rx, G.y0 + 14, res.label, { anchor: 'middle', size: 12, c: col, weight: 700 });
     }
-    // Position actuelle de la sonde témoin (aProbe, eProbe)
+    // Trajectoire osculatrice récente (a(t), e(t)) de la sonde + point initial
+    let dyn = '';
+    if (hist.length >= 2) {
+      const recent = sampleHist(hist, 0, 120).filter(q => q.a2 >= aMin && q.a2 <= aMax && q.e2 <= eMax);
+      if (recent.length >= 2) {
+        dyn += S.curve(recent.map(q => [q.a2, q.e2]), G, { c: kc.probe, w: 1.8, op: 0.85 });
+      }
+    }
     const px = G.X(clamp(A.p.aProbe, aMin, aMax));
     const py = G.Y(clamp(A.p.eProbe, 0, eMax));
-    const marker = S.circle(px, py, 6.5, { fill: '#22c55e', c: '#ffffff', w: 2 });
-    svg += `<g clip-path="url(#cl_kw_map)">${mapCacheSvg}${marker}</g>`;
+    dyn += S.circle(px, py, 6.5, { fill: kc.probe, c: '#ffffff', w: 2 });
+    svg += `<g clip-path="url(#cl_kw_map)">${mapCacheSvg}${dyn}</g>`;
   } else {
-    // Onglet 3 : Pompage résonant de l'excentricité e(t)
-    const lastT = hist.length ? hist[hist.length - 1].t : 0;
-    const tMin = A.p.keepHist ? 0 : Math.max(0, lastT - 12);
-    const tMax = A.p.keepHist ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + 12;
+    // Onglet 3 : Pompage résonant de l'excentricité e(t) en fonction des orbites de Jupiter
+    const lastT = hist.length ? hist[hist.length - 1].tOrb : 0;
+    const winT = 12;
+    const tMin = A.p.longTrails ? 0 : Math.floor(Math.max(0, lastT - winT) / 2) * 2;
+    const tMax = A.p.longTrails ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + winT;
     const pts = sampleHist(hist, tMin);
     let yMax = 0.40;
-    for (const q of pts) yMax = Math.max(yMax, q.e0 * 1.1, q.e1 * 1.1, q.e2 * 1.1);
+    for (const q of pts) yMax = Math.max(yMax, q.e0 * 1.12, q.e1 * 1.12, q.e2 * 1.12);
     yMax = Math.min(1.0, Math.ceil(yMax * 10) * 0.1);
 
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 24, w: W - 20, h: H - 38,
       xmin: tMin, xmax: tMax, ymin: 0, ymax: yMax,
-      xlab: 'Temps  t', ylab: 'Excentricité osculatrice  e(t)', ny: 5
+      xlab: 'Temps (orbites de Jupiter)', ylab: `Excentricité osculatrice  ${S.v('e')}(${S.v('t')})`, ny: 5
     });
     svg += S.clip('cl_kw_e', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Pompage d’excentricité en résonance 2:1 vs orbite calme', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
-    if (pts.length >= 2) {
-      let inner = '';
-      inner += S.curve(pts.map(q => [q.t, q.e0]), G, { c: '#38bdf8', w: 2.1 });
-      inner += S.curve(pts.map(q => [q.t, q.e1]), G, { c: '#f43f5e', w: 2.4 });
-      inner += S.curve(pts.map(q => [q.t, q.e2]), G, { c: '#22c55e', w: 2.5 });
-      svg += `<g clip-path="url(#cl_kw_e)">${inner}</g>`;
+    svg += S.text(G.x0, 14, 'Pompage d’excentricité : résonance 2:1 vs orbite calme', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
+    let inner = '';
+    if (0.26 < yMax) {
+      const yThr = G.Y(0.26);
+      inner += S.line(G.x0, yThr, G.x0 + G.w, yThr, { c: kc.res, w: 1.2, dash: '5,4', op: 0.75 });
+      inner += S.text(G.x0 + G.w - 4, yThr - 6, 'seuil de sortie de ceinture', { anchor: 'end', size: 12, c: kc.res });
     }
+    if (pts.length >= 2) {
+      inner += S.curve(pts.map(q => [q.tOrb, q.e0]), G, { c: kc.calm, w: 2.1 });
+      inner += S.curve(pts.map(q => [q.tOrb, q.e1]), G, { c: kc.res, w: 2.4 });
+      inner += S.curve(pts.map(q => [q.tOrb, q.e2]), G, { c: kc.probe, w: 2.5 });
+    }
+    svg += `<g clip-path="url(#cl_kw_e)">${inner}</g>`;
   }
 
   A.svg('graph', svg);
@@ -1652,63 +1933,84 @@ function drawGraph(A) {
 
 /* ---------- Métriques, légende, horloge ---------- */
 function updateReadout(A) {
-  const C = A.C;
+  const kc = kwCols(!!A.p.darkSky);
   const pr = probes[2] || { a: A.p.aProbe, e: A.p.eProbe, eMax: A.p.eProbe };
-  const nActive = belt.filter(p => !p.ejected && p.e <= 0.26).length;
+  let nActive = 0;
+  for (let i = 0; i < belt.length; i++) if (!belt[i].ejected && belt[i].e <= 0.26) nActive++;
   const orbitsJ = simTime / TAU;
   A.clock(`${FM.fix(orbitsJ, 1)} orbites de Jupiter`);
 
   if (A.tab === 0 || A.tab === 1) {
     const sc = instabilityScore(A.p.aProbe, A.p.eProbe, A.p.muJ);
     A.metrics([
-      { label: 'Sonde verte e(t)', value: FM.fix(pr.e, 3), hint: `max atteint : ${FM.fix(pr.eMax, 3)} · a₀ = ${FM.fix(A.p.aProbe, 3)} ${mv('a', 'J')}`, warn: sc > 0.55 },
-      { label: 'Ceinture calme', value: `${nActive} / ${belt.length}`, hint: sc > 0.55 ? 'sonde en zone résonante/instable' : 'sonde en zone régulière stable' }
+      {
+        label: `Sonde verte ${mv('e')}(${mv('t')})`,
+        value: FM.fix(pr.e, 3),
+        hint: `max : ${FM.fix(pr.eMax, 3)} · ${mv('a', '0')} = ${FM.fix(A.p.aProbe, 3)} ${mv('a', 'J')}`,
+        warn: sc > 0.55 || pr.e > 0.26
+      },
+      {
+        label: 'Ceinture calme',
+        value: `${nActive} / ${belt.length}`,
+        hint: sc > 0.55 ? 'sonde en zone résonante/instable' : 'sonde en zone régulière stable'
+      }
     ]);
     A.legend([
-      { c: '#38bdf8', label: 'Orbite calme (e faible)' },
-      { c: '#f43f5e', label: 'Lacune résonante (e pompée)' },
-      { c: '#22c55e', label: 'Sonde témoin & Troyens (1:1)' }
+      { c: kc.calm,   label: 'Ceinture calme (e faible)' },
+      { c: kc.res,    label: 'Lacune résonante (e pompée)' },
+      { c: kc.trojan, label: 'Troyens L₄/L₅ (1:1)' },
+      { c: kc.probe,  label: 'Sonde témoin' }
     ]);
   } else {
     A.metrics([
-      { label: 'Excentricité 2:1 (rouge)', value: FM.fix(probes[1].e, 3), hint: 'pompage résonant de Kirkwood', warn: probes[1].e > 0.15 },
-      { label: 'Hors résonance (bleu)', value: FM.fix(probes[0].e, 3), hint: `sonde verte : e = ${FM.fix(pr.e, 3)}` }
+      {
+        label: 'Résonance 2:1 (corail)',
+        value: FM.fix(probes[1].e, 3),
+        hint: `max : ${FM.fix(probes[1].eMax, 3)} · pompage de Kirkwood`,
+        warn: probes[1].e > 0.15
+      },
+      {
+        label: 'Hors résonance (cyan)',
+        value: FM.fix(probes[0].e, 3),
+        hint: `sonde verte : e = ${FM.fix(pr.e, 3)}`
+      }
     ]);
     A.legend([
-      { c: '#f43f5e', label: `Résonance 2:1 (a₀ = 0.630 ${mv('a', 'J')})` },
-      { c: '#38bdf8', label: `Hors résonance (a₀ = 0.570 ${mv('a', 'J')})` },
-      { c: '#22c55e', label: `Sonde libre (a₀ = ${FM.fix(A.p.aProbe, 3)} ${mv('a', 'J')})` }
+      { c: kc.res,   label: `Résonance 2:1 (${mv('a', '0')} = 0.630 ${mv('a', 'J')})` },
+      { c: kc.calm,  label: `Hors résonance (${mv('a', '0')} = 0.565 ${mv('a', 'J')})` },
+      { c: kc.probe, label: `Sonde libre (${mv('a', '0')} = ${FM.fix(A.p.aProbe, 3)} ${mv('a', 'J')})` }
     ]);
   }
 }
 
 /* ---------- Assemblage AnimKit ---------- */
 AnimKit.app({
-  code: '',
+  code: 'Mécanique céleste',
   sommaire: 'divers',
-  chapitre: 'Résonances & stabilité',
+  chapitre: 'Résonances orbitales',
   titre: 'Résonances orbitales et lacunes de Kirkwood',
-  sousTitre: 'Disque de N = 400 à 4000 astéroïdes perturbés par Jupiter, carte de stabilité 2D (a₀, e₀) et pompage résonant d’excentricité',
+  sousTitre: 'Ceinture d’astéroïdes perturbée par Jupiter, lacunes 3:1 · 5:2 · 2:1, Hilda, Troyens et carte de stabilité (a₀, e₀)',
   partie: 'VioletImperial',
   menuCommun: true,
   temps: true,
   pas: 0.04,
   vitesse: 1,
   fichier: 'Kirkwood',
-  onglets: ['Disque à grand N et lacunes', 'Carte de stabilité 2D (a₀, e₀)', 'Pompage d’excentricité e(t)'],
+  onglets: ['Ceinture et lacunes', 'Carte de stabilité (a₀, e₀)', 'Pompage d’excentricité'],
   panneaux: [
-    { id: 'scene', type: 'canvas', titre: 'Ceinture d’astéroïdes & sonde témoin verte (molette : zoom)', poids: 1.15, ratioTel: 0.95, zoom: true },
-    { id: 'graph', type: 'svg', titre: 'Histogramme N(a) / Carte de stabilité (a₀, e₀) / Excentricité e(t)', poids: 1.05, ratioTel: 0.85 }
+    { id: 'scene', type: 'canvas', titre: 'Ceinture d’astéroïdes & sonde témoin (glisser : déplacer · molette : zoom)', poids: 1.55, ratioTel: 0.95, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Courbes et carte', poids: 1.0, ratioTel: 0.85, si: A => A.tab !== 0 || !!A.p.showGraph }
   ],
   reglages: [
     {
       titre: 'Orbites remarquables (sonde verte)',
       presets: [
-        { label: 'Lacune 2:1 (a₀ = 0.630)', valeurs: { aProbe: 0.630, eProbe: 0.03, rotFrame: 'rot' }, lecture: true },
+        { label: 'Lacune 2:1 (a₀ = 0.630)', valeurs: { aProbe: 0.630, eProbe: 0.03, rotFrame: 'rot' },   lecture: true },
         { label: 'Lacune 3:1 (a₀ = 0.481)', valeurs: { aProbe: 0.481, eProbe: 0.03, rotFrame: 'inert' }, lecture: true },
-        { label: 'Triangle de Hilda 3:2 (repère tournant)', valeurs: { aProbe: 0.763, eProbe: 0.14, rotFrame: 'rot' }, lecture: true },
-        { label: 'Troyen L₄ (résonance 1:1)', valeurs: { aProbe: 1.000, eProbe: 0.02, rotFrame: 'rot' }, lecture: true },
-        { label: 'Zone calme hors résonance', valeurs: { aProbe: 0.565, eProbe: 0.02, rotFrame: 'inert' }, lecture: true }
+        { label: 'Lacune 5:2 (a₀ = 0.543)', valeurs: { aProbe: 0.543, eProbe: 0.03, rotFrame: 'inert' }, lecture: true },
+        { label: 'Hilda 3:2 (triangle)',    valeurs: { aProbe: 0.763, eProbe: 0.14, rotFrame: 'rot' },   lecture: true },
+        { label: 'Troyen L₄ (1:1)',         valeurs: { aProbe: 1.000, eProbe: 0.02, rotFrame: 'rot' },   lecture: true },
+        { label: 'Zone calme (a₀ = 0.565)', valeurs: { aProbe: 0.565, eProbe: 0.02, rotFrame: 'inert' }, lecture: true }
       ]
     },
     {
@@ -1718,24 +2020,39 @@ AnimKit.app({
           id: 'rotFrame', type: 'seg', label: 'Référentiel', value: 'rot', reinit: true,
           options: [['rot', 'Tournant avec Jupiter'], ['inert', 'Héliocentrique']]
         },
-        { id: 'aProbe', label: `Demi-grand axe sonde a₀ / ${mv('a', 'J')}`, min: 0.42, max: 1.04, step: 0.005, value: 0.763, digits: 3, reinit: true },
-        { id: 'eProbe', label: 'Excentricité sonde e₀', min: 0.00, max: 0.34, step: 0.01, value: 0.12, digits: 2, reinit: true },
-        { id: 'muJ', label: `Masse relative de Jupiter ${mv('μ', 'J')}`, min: 0.001, max: 0.015, step: 0.001, value: 0.005, digits: 3, reinit: true },
+        {
+          type: 'note',
+          html: A => probeRegimeText(A.p.aProbe, A.p.eProbe, A.p.muJ)
+        },
+        { id: 'aProbe', label: `Demi-grand axe ${mv('a', '0')} / ${mv('a', 'J')}`, min: 0.42, max: 1.04, step: 0.005, value: 0.763, digits: 3, reinit: true },
+        { id: 'eProbe', label: `Excentricité ${mv('e', '0')}`, min: 0.00, max: 0.34, step: 0.01, value: 0.14, digits: 2, reinit: true },
+        { id: 'muJ', label: `Masse de Jupiter ${mv('μ', 'J')}`, min: 0.001, max: 0.015, step: 0.001, value: 0.005, digits: 3, reinit: true },
         { id: 'nAst', label: 'Nombre d’astéroïdes N', min: 400, max: 4000, step: 200, value: 1600, digits: 0, reinit: true }
       ]
     },
     {
       titre: 'Affichage',
       items: [
-        { id: 'darkSky', type: 'check', label: 'Fond stellaire sombre (rendu lumineux)', value: true },
-        { id: 'keepHist', type: 'check', label: 'Conserver tout l’historique', value: true, onglets: [2] }
+        { id: 'showGraph',  type: 'check', label: 'Afficher le graphique', value: false, onglets: [0] },
+        { id: 'showRes',    type: 'check', label: 'Cercles de résonance', value: true },
+        { id: 'longTrails', type: 'check', label: 'Traînées longues', value: false },
+        { id: 'darkSky',    type: 'check', label: 'Fond stellaire sombre', value: true },
+        { id: 'showGrid',   type: 'check', label: 'Grille de repère', value: false },
+        { id: 'showLabels', type: 'check', label: 'Étiquettes (3:1, 2:1, L₄…)', value: true }
       ]
     }
   ],
+  change(A, id, v) {
+    if (id === 'longTrails' && !v && probes[2] && probes[2].trail.length > TRAIL_SHORT) {
+      probes[2].trail = probes[2].trail.slice(-TRAIL_SHORT);
+    }
+  },
   aide: {
-    voit: 'Un disque de N = 400 à 4000 astéroïdes soumis à l’attraction du Soleil et aux perturbations périodiques de Jupiter (à gauche), ainsi que l’histogramme radial N(a), la carte de stabilité 2D dans le plan (a₀, e₀) ou le pompage d’excentricité e(t) (à droite).',
-    faire: '<ul><li>Onglet 1 : observer le creusement progressif des lacunes de Kirkwood (3:1, 5:2, 2:1) dans l’histogramme N(a) et tester les préréglages « Triangle de Hilda 3:2 » ou « Troyen L₄ » dans le repère tournant.</li><li>Onglet 2 : cliquer directement sur la carte de stabilité 2D (a₀, e₀) pour placer la sonde verte dans une arche rouge (résonance instable) ou dans une vallée bleue (orbite stable).</li><li>Onglet 3 : comparer la croissance de l’excentricité e(t) en résonance 2:1 face à une orbite hors résonance.</li></ul>',
-    retenu: `Lorsque la période orbitale d’un astéroïde est dans un rapport simple p:q avec celle de Jupiter (a/${mv('a', 'J')} = (q/p)^(2/3)), les perturbations gravitationnelles s’accumulent en phase à chaque conjonction : elles pompent l’excentricité et vident les lacunes de Kirkwood (3:1, 5:2, 2:1), ou stabilisent des îlots protégés en phase (Troyens 1:1, Hilda 3:2).`
+    voit: 'Une ceinture de N = 400 à 4000 astéroïdes soumis à l’attraction du Soleil et aux perturbations périodiques de Jupiter (scène lumineuse à gauche), accompagnée de l’histogramme radial N(a), de la carte de stabilité 2D (a₀, e₀) ou du pompage d’excentricité e(t) (à droite).',
+    faire: '<ul><li>Onglet 1 : tester les préréglages « Hilda 3:2 » (triangle caractéristique en repère tournant), « Troyen L₄ » ou les lacunes 2:1 / 3:1, puis activer « Afficher le graphique » pour voir les lacunes se creuser dans l’histogramme N(a).</li><li>Onglet 2 : cliquer directement sur la carte de stabilité 2D (a₀, e₀) pour lancer la sonde verte dans une arche instable (corail) ou une vallée stable (cyan) et observer sa dérive (a(t), e(t)).</li><li>Onglet 3 : comparer la croissance de l’excentricité osculatrice e(t) en résonance 2:1 face à une orbite calme hors résonance.</li></ul>',
+    modele: `Problème à 3 corps restreint circulaire plan (Soleil + Jupiter sur orbite circulaire ${mv('a', 'J')} = 1, ω = 1) intégré par Velocity Verlet symplectique avec terme indirect solaire, complété par une accentuation sélective des harmoniques résonantes ${mv('p')}:${mv('q')} (3:1, 5:2, 2:1) pour rendre le creusement visible sur une vingtaine d’orbites de Jupiter.`,
+    cours: `Par la troisième loi de Kepler, une résonance de moyen mouvement ${mv('p')}:${mv('q')} avec Jupiter correspond à ${mv('a')}/${mv('a', 'J')} = (${mv('q')}/${mv('p')})<sup>2/3</sup>. Aux lacunes de Kirkwood (3:1, 5:2, 2:1), l’accumulation en phase des perturbations pompe l’excentricité jusqu’à la déstabilisation ; à l’inverse, les Troyens (1:1 en L₄/L₅) et le groupe de Hilda (3:2) sont protégés par un verrouillage de phase.`,
+    plus: 'Pistes de TIPE : étude du mécanisme de verrouillage de phase du triangle de Hilda, critère de recouvrement des résonances de Chirikov à forte masse de Jupiter μ_J, ou comparaison avec la distribution réelle des astéroïdes du Minor Planet Center.'
   },
   init(A) {
     A.drag('scene', {
@@ -1752,7 +2069,7 @@ AnimKit.app({
       },
       end() {}
     });
-    // Clic interactif sur la carte de stabilité 2D (a0, e0) sur l'onglet 2 : réinitialise l'état complet
+    // Clic interactif sur la carte de stabilité 2D (a0, e0) sur l'onglet 2
     A.drag('graph', {
       hit(x, y) {
         return A.tab === 1 && !!mapG && x >= mapG.x0 && x <= mapG.x0 + mapG.w && y >= mapG.y0 && y <= mapG.y0 + mapG.h;
@@ -1779,6 +2096,7 @@ AnimKit.app({
     const subDt = cdt / nSub;
     const muJ = A.p.muJ;
     const isRot = A.p.rotFrame === 'rot';
+    const maxTrail = A.p.longTrails ? TRAIL_LONG : TRAIL_SHORT;
 
     for (let k = 0; k < nSub; k++) {
       const jx0 = Math.cos(thJup), jy0 = Math.sin(thJup);
@@ -1794,10 +2112,13 @@ AnimKit.app({
     }
     simTime += cdt;
     for (let i = 0; i < belt.length; i++) updateOsculating(belt[i]);
-    if (probes[2]) {
-      const pos = toDisplayCoords(probes[2].x, probes[2].y, thJup, isRot);
-      probes[2].trail.push(pos);
-      if (probes[2].trail.length > 260) probes[2].trail.shift();
+    for (let i = 0; i < probes.length; i++) {
+      const p = probes[i];
+      if (!p || p.ejected) continue;
+      const pos = toDisplayCoords(p.x, p.y, thJup, isRot);
+      p.trail.push(pos);
+      const lim = i === 2 ? maxTrail : 70;
+      while (p.trail.length > lim) p.trail.shift();
     }
     recordHist();
   },

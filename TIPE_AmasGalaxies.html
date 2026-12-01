@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Simulation gravitationnelle à grand N (jusqu&#x27;à 2400 étoiles) par arbre quadtree de Barnes-Hut O(N log N) : effondrement et relaxation vers l&#x27;équilibre du viriel (2 Ec / |Ep| -&gt; 1), instabilité de barre galactique d&#x27;Ostriker-Peebles, collision de galaxies et carte de stabilité 2D en fonction de l&#x27;état initial (Q₀, β₀).">
+<meta name="description" content="Simulation gravitationnelle 3D à grand N (jusqu&#x27;à 8000 particules) en WebGL2 HDR par octree de Barnes-Hut O(N log N) groupé : relaxation vers le viriel, halo de matière noire (Ostriker-Peebles), gaz dissipatif et formation d&#x27;étoiles, courbe de rotation v(r), collision de galaxies 3D et carte de stabilité 2D (Q₀, β₀).">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Structuration à grand N — Amas, galaxies et Barnes-Hut</title>
+<title>Amas et galaxies</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -674,7 +674,6 @@ function app(cfg){
   document.addEventListener('fullscreenchange',syncMenu);
 
   const sommaireHref=(()=>{
-    if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
     const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
@@ -893,16 +892,19 @@ function app(cfg){
     const {w,h,vx,vy,vz}=P;
     P.node.setAttribute('viewBox',P.vue==='svg'?`${vx.toFixed(2)} ${vy.toFixed(2)} ${(w/vz).toFixed(2)} ${(h/vz).toFixed(2)}`:`0 0 ${w.toFixed(1)} ${h.toFixed(1)}`);
   }
+  let _lastAkTop='';
   function measure(){
-    A.narrow=ak.clientWidth<=640; ak.style.setProperty('--ak-top',(top.offsetHeight+(tabs?tabs.offsetHeight:0))+'px');
+    A.narrow=ak.clientWidth<=640;
+    const topPx=(top.offsetHeight+(tabs?tabs.offsetHeight:0))+'px';
+    if(topPx!==_lastAkTop){_lastAkTop=topPx;ak.style.setProperty('--ak-top',topPx)}
     if(A.narrow){if(metricsWrap.parentNode!==right||right.lastElementChild!==metricsWrap)right.append(metricsWrap)}
     else{if(metricsWrap.parentNode!==right||right.firstElementChild!==metricsWrap)right.insertBefore(metricsWrap,side)}
     A.k=ak.classList.contains('is-proj')?1.5:A.narrow?1:1.05;
     for(const P of Object.values(A.panels)){
       if(P.el.hidden)continue;
-      if(A.narrow){const w=P.el.clientWidth||ak.clientWidth;P.node.style.height=Math.round(w*(P.cfg.ratioTel??.8))+'px'}else P.node.style.height='';
+      if(A.narrow){const w=P.el.clientWidth||ak.clientWidth,nh=Math.round(w*(P.cfg.ratioTel??.8))+'px';if(P.node.style.height!==nh)P.node.style.height=nh}else if(P.node.style.height)P.node.style.height='';
       const r=P.node.getBoundingClientRect(); P.w=Math.max(50,r.width); P.h=Math.max(50,r.height);
-      if(P.type==='canvas'){const d=window.devicePixelRatio||1;if(P.node.width!==Math.round(P.w*d)||P.node.height!==Math.round(P.h*d)){P.node.width=Math.round(P.w*d);P.node.height=Math.round(P.h*d)}P.ctx=P.node.getContext('2d');P.ctx.setTransform(d,0,0,d,0,0)}
+      if(P.type==='canvas'){const d=window.devicePixelRatio||1,nw=Math.round(P.w*d),nh=Math.round(P.h*d);if(!P.ctx||P.node.width!==nw||P.node.height!==nh){P.node.width=nw;P.node.height=nh;P.ctx=P.node.getContext('2d');P.ctx.setTransform(d,0,0,d,0,0)}}
       else viewBox(P);
     }
   }
@@ -1127,49 +1129,1230 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 
 </script>
 <script>
-
-// @titre Structuration à grand N — Amas, galaxies et Barnes-Hut
+// @titre Structuration à grand N — Amas, galaxies 3D et Barnes-Hut
 // @sortie ../TIPE_AmasGalaxies.html
-// @description Simulation gravitationnelle à grand N (jusqu'à 2400 étoiles) par arbre quadtree de Barnes-Hut O(N log N) : effondrement et relaxation vers l'équilibre du viriel (2 Ec / |Ep| -> 1), instabilité de barre galactique d'Ostriker-Peebles, collision de galaxies et carte de stabilité 2D en fonction de l'état initial (Q₀, β₀).
+// @description Simulation gravitationnelle 3D à grand N (jusqu'à 8000 particules) en WebGL2 HDR par octree de Barnes-Hut O(N log N) groupé : relaxation vers le viriel, halo de matière noire (Ostriker-Peebles), gaz dissipatif et formation d'étoiles, courbe de rotation v(r), collision de galaxies 3D et carte de stabilité 2D (Q₀, β₀).
 'use strict';
 /* =====================================================================
-   TIPE · Structuration gravitationnelle à grand N, viriel & Barnes–Hut
-   Ostriker & Peebles (ApJ 1973) · Barnes & Hut (Nature 1986)
-   - Onglet 1 : Simulation à grand N (200 à 2400 étoiles) avec quadtree de
-                Barnes–Hut O(N log N) affichable en direct : effondrement
-                froid -> viriel Q(t) -> 1, instabilité de barre m = 2,
-                ou collision de deux galaxies avec queues de marée.
-   - Onglet 2 : Carte de stabilité / diagramme de phases 2D de l'état
-                initial dans le plan (viriel initial Q₀, rotation β₀) :
-                clic direct sur la carte pour lancer l'état initial choisi.
-   - Onglet 3 : Comparaison algorithmique Barnes–Hut O(N log N) vs calcul
-                direct O(N²) en fonction de N et de l'angle d'ouverture θ.
+   TIPE · Structuration gravitationnelle 3D à grand N, viriel, halo & Barnes–Hut
+   Ostriker & Peebles (ApJ 1973) · Barnes & Hut (Nature 1986) · Barnes (1990)
+   Unités astrophysiques : L = 1 kpc, M = 10¹⁰ M☉, G = 1
+     => V = 207.4 km/s, T = 4.71 Ma
+   - Onglet 1 : Viriel Q(t) = 2 Ec / |W| -> 1 & mode de barre m₂(t)
+   - Onglet 2 : Courbe de rotation v(r) (baryons vs halo de matière noire)
+   - Onglet 3 : Carte de stabilité 2D cliquable (Q₀, β₀) + relevé expérimental
+   - Onglet 4 : Algorithme Barnes–Hut O(N log N) vs Direct O(N²)
    ===================================================================== */
 const M = AnimKit.M, FM = AnimKit.fmt;
 const TAU = 2 * Math.PI;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mv = (s, i, e) => M.v(s, i, e);
 
-const STAR_COLS = ['#fbbf24', '#fb923c', '#38bdf8'];
-let stars = [];        // [{m, x, y, vx, vy, pot, cIdx, bound, gal}]
-let quadBoxes = [];    // [{x, y, s}] cellules de l'arbre de Barnes-Hut pour affichage
-let lastForceOps = 0;  // nombre d'interactions évaluées par pas
-let hist = [];         // [{t, Q, fBound, m2Bar}]
-let simTime = 0;
-let viewMap = { ox: 0, oy: 0, sc: 1 };
-let rngState = 13579;
+/* ---------- Unités astrophysiques ---------- */
+const KMS = 207.4;   // 1 unité de vitesse = 207.4 km/s
+const MA  = 4.71;    // 1 unité de temps   = 4.71 Ma
+const RC_HALO = 2.0; // rayon de cœur du halo logarithmique (kpc)
+const SOFT = 0.50;   // adoucissement gravitationnel (kpc)
+const SOFT2 = SOFT * SOFT;
 
+/* ---------- État de la simulation (tableaux typés, zéro allocation par pas) ---------- */
+let N = 0;
+let X = new Float32Array(0);
+let V = new Float32Array(0);
+let Acc = new Float32Array(0);
+let Pot = new Float32Array(0);
+let typ = new Uint8Array(0);     // 0: gaz, 1: étoile jeune/cœur, 2: disque/gal1, 3: halo/gal2, 4: bulbe collision
+let birth = new Float32Array(0); // date de naissance (unités sim)
+let boundArr = new Uint8Array(0);
+let mPart = 0;
+
+// Noyaux massifs pour la collision de Toomre (1972) à très grand N
+const nuc = { M: [10, 6], x: new Float64Array(6), v: new Float64Array(6), a: new Float64Array(6), eps: [1.0, 0.775] };
+let isToomreMerger = false;
+
+let simTime = 0;
+let lastForceOps = 0;
+let lastStepMs = 0;
+let hist = [];          // [{t, Q, fBound, m2Bar, fStar}]
+let rotCurve = [];      // [{r, vMean, vSig, vBar, vTot}]
+let testedPoints = [];  // [{q0, b0, regime, Q, m2}]
+let octBoxes = [];      // [{cx, cy, cz, h}] boîtes BFS de l'octree pour affichage 3D
+
+let rngState = 202619;
 function rand() {
   rngState = (rngState * 1664525 + 1013904223) >>> 0;
   return rngState / 4294967296;
 }
-
 function randGauss() {
   const u1 = Math.max(1e-7, rand());
-  const u2 = rand();
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * u2);
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(TAU * rand());
 }
 
+function allocParticles(n) {
+  N = n;
+  if (X.length < 3 * n) {
+    X = new Float32Array(3 * n);
+    V = new Float32Array(3 * n);
+    Acc = new Float32Array(3 * n);
+    Pot = new Float32Array(n);
+    typ = new Uint8Array(n);
+    birth = new Float32Array(n);
+    boundArr = new Uint8Array(n);
+  }
+}
+
+/* ---------- Octree 3D Barnes–Hut typé + traversée par groupes (Barnes 1990) ---------- */
+let cap = 0, nN = 0;
+let ch, par, feuille, tete, cnt, nm, sx, sy, sz, cx, cy, cz, demi;
+let suiv = new Int32Array(0);
+const MAXPROF = 18, BFEUILLE = 12;
+const pile = new Int32Array(8192);
+let listeM = new Float64Array(4 * 4096);
+let listeD = new Int32Array(4096);
+
+function allocTree(c) {
+  cap = c;
+  ch = new Int32Array(8 * c);
+  par = new Int32Array(c);
+  feuille = new Uint8Array(c);
+  tete = new Int32Array(c);
+  cnt = new Int32Array(c);
+  nm = new Float64Array(c);
+  sx = new Float64Array(c);
+  sy = new Float64Array(c);
+  sz = new Float64Array(c);
+  cx = new Float64Array(c);
+  cy = new Float64Array(c);
+  cz = new Float64Array(c);
+  demi = new Float64Array(c);
+}
+
+function newNode(p, o) {
+  if (nN >= cap) return -1;
+  const k = nN++, h = demi[p] * 0.5;
+  ch.fill(-1, 8 * k, 8 * k + 8);
+  par[k] = p; feuille[k] = 1; tete[k] = -1; cnt[k] = 0; demi[k] = h;
+  cx[k] = cx[p] + ((o & 1) ? h : -h);
+  cy[k] = cy[p] + ((o & 2) ? h : -h);
+  cz[k] = cz[p] + ((o & 4) ? h : -h);
+  ch[8 * p + o] = k;
+  return k;
+}
+
+function octantOf(k, i) {
+  const i3 = 3 * i;
+  return (X[i3] >= cx[k] ? 1 : 0) | (X[i3 + 1] >= cy[k] ? 2 : 0) | (X[i3 + 2] >= cz[k] ? 4 : 0);
+}
+
+function insertPart(i) {
+  let k = 0, prof = 0;
+  for (;;) {
+    if (feuille[k] === 0) {
+      const o = octantOf(k, i);
+      let c = ch[8 * k + o];
+      if (c < 0) { c = newNode(k, o); if (c < 0) return false; }
+      k = c; prof++; continue;
+    }
+    suiv[i] = tete[k]; tete[k] = i; cnt[k]++;
+    if (cnt[k] > BFEUILLE && prof < MAXPROF) {
+      feuille[k] = 0;
+      let j = tete[k]; tete[k] = -1; cnt[k] = 0;
+      while (j >= 0) {
+        const s = suiv[j], o = octantOf(k, j);
+        let c = ch[8 * k + o];
+        if (c < 0) { c = newNode(k, o); if (c < 0) return false; }
+        suiv[j] = tete[c]; tete[c] = j; cnt[c]++;
+        j = s;
+      }
+    }
+    return true;
+  }
+}
+
+function buildOctree() {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < N; i++) {
+    const i3 = 3 * i;
+    const x = X[i3], y = X[i3 + 1], z = X[i3 + 2];
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+    if (z < z0) z0 = z; if (z > z1) z1 = z;
+  }
+  if (suiv.length < N) suiv = new Int32Array(N);
+  if (cap < N + 64) allocTree(N + 64);
+  for (;;) {
+    nN = 1;
+    ch.fill(-1, 0, 8);
+    par[0] = -1; feuille[0] = 1; tete[0] = -1; cnt[0] = 0;
+    cx[0] = 0.5 * (x0 + x1); cy[0] = 0.5 * (y0 + y1); cz[0] = 0.5 * (z0 + z1);
+    demi[0] = Math.max(x1 - x0, y1 - y0, z1 - z0, 4.0) * 0.5005 + 1e-5;
+    let ok = true;
+    for (let i = 0; i < N && ok; i++) ok = insertPart(i);
+    if (ok) break;
+    allocTree(2 * cap);
+  }
+  const m = mPart;
+  for (let k = 0; k < nN; k++) {
+    let a = 0, b = 0, c = 0;
+    if (feuille[k]) {
+      for (let j = tete[k]; j >= 0; j = suiv[j]) {
+        const j3 = 3 * j;
+        a += X[j3]; b += X[j3 + 1]; c += X[j3 + 2];
+      }
+    }
+    nm[k] = feuille[k] ? m * cnt[k] : 0;
+    sx[k] = m * a; sy[k] = m * b; sz[k] = m * c;
+  }
+  for (let k = nN - 1; k > 0; k--) {
+    const p = par[k];
+    nm[p] += nm[k]; sx[p] += sx[k]; sy[p] += sy[k]; sz[p] += sz[k];
+  }
+  for (let k = 0; k < nN; k++) {
+    if (nm[k] > 0) { sx[k] /= nm[k]; sy[k] /= nm[k]; sz[k] /= nm[k]; }
+  }
+}
+
+function collectOctreeBFS(maxBoxes = 200) {
+  octBoxes = [];
+  if (nN <= 0) return;
+  const q = [0];
+  let head = 0;
+  while (head < q.length && octBoxes.length < maxBoxes) {
+    const k = q[head++];
+    if (nm[k] <= 0) continue;
+    octBoxes.push({ cx: cx[k], cy: cy[k], cz: cz[k], h: demi[k] });
+    if (!feuille[k]) {
+      const b = 8 * k;
+      for (let o = 0; o < 8; o++) {
+        const c = ch[b + o];
+        if (c >= 0 && nm[c] > 0) q.push(c);
+      }
+    }
+  }
+}
+
+// Noyau de calcul pur sans allocation : permet la compilation FTL JIT maximale sur Safari/JSC
+function evalLeafForces(head, suivArr, XArr, AccArr, PotArr, lM, nM4, lD, nD, m, v02, rc2) {
+  for (let i = head; i >= 0; i = suivArr[i]) {
+    const i3 = 3 * i;
+    const x = XArr[i3], y = XArr[i3 + 1], z = XArr[i3 + 2];
+    let ax = 0, ay = 0, az = 0, phi = 0;
+    for (let q = 0; q < nM4; q += 4) {
+      const dx = lM[q] - x, dy = lM[q + 1] - y, dz = lM[q + 2] - z;
+      const r2 = dx * dx + dy * dy + dz * dz + SOFT2;
+      const invR = 1 / Math.sqrt(r2);
+      const mkInvR = lM[q + 3] * invR;
+      const f = mkInvR / r2;
+      ax += f * dx; ay += f * dy; az += f * dz;
+      phi -= mkInvR;
+    }
+    let bx = 0, by = 0, bz = 0, bphi = 0;
+    for (let q = 0; q < nD; q++) {
+      const j = lD[q];
+      if (j === i) continue;
+      const j3 = 3 * j;
+      const dx = XArr[j3] - x, dy = XArr[j3 + 1] - y, dz = XArr[j3 + 2] - z;
+      const r2 = dx * dx + dy * dy + dz * dz + SOFT2;
+      const invR = 1 / Math.sqrt(r2);
+      const f = invR / r2;
+      bx += f * dx; by += f * dy; bz += f * dz;
+      bphi -= invR;
+    }
+    let hx = 0, hy = 0, hz = 0;
+    if (v02 > 0) {
+      const h = v02 / (x * x + y * y + z * z + rc2);
+      hx = -h * x; hy = -h * y; hz = -h * z;
+    }
+    AccArr[i3]     = ax + m * bx + hx;
+    AccArr[i3 + 1] = ay + m * by + hy;
+    AccArr[i3 + 2] = az + m * bz + hz;
+    PotArr[i]      = phi + m * bphi;
+  }
+}
+
+function computeAccelsBH(theta, vHaloKms, recordBoxes = false) {
+  buildOctree();
+  if (recordBoxes) collectOctreeBFS(200);
+  const v0 = vHaloKms / KMS;
+  const v02 = v0 * v0;
+  const rc2 = RC_HALO * RC_HALO;
+  const m = mPart;
+  const iTh = 2.0 / Math.max(0.15, theta);
+  const _X = X, _Acc = Acc, _Pot = Pot;
+  const _feuille = feuille, _cnt = cnt, _tete = tete, _suiv = suiv;
+  const _cx = cx, _cy = cy, _cz = cz, _demi = demi;
+  const _sx = sx, _sy = sy, _sz = sz, _nm = nm, _ch = ch;
+  const _pile = pile;
+  let _lM = listeM, _lD = listeD;
+  let ops = 0;
+
+  for (let g = 0; g < nN; g++) {
+    if (!_feuille[g] || _cnt[g] === 0) continue;
+    const gx = _cx[g], gy = _cy[g], gz = _cz[g], Rg = _demi[g] * 1.7320508;
+    let nM = 0, nD = 0, sp = 0;
+    _pile[sp++] = 0;
+    while (sp > 0) {
+      const k = _pile[--sp];
+      if (_nm[k] === 0) continue;
+      let far = false;
+      if (k !== g) {
+        const dx = _sx[k] - gx, dy = _sy[k] - gy, dz = _sz[k] - gz;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) - Rg;
+        far = d > 0 && d > iTh * _demi[k] && !(_feuille[k] && _cnt[k] <= 2);
+      }
+      if (far) {
+        if (4 * nM + 4 > _lM.length) {
+          const t = new Float64Array(2 * _lM.length); t.set(_lM); _lM = listeM = t;
+        }
+        _lM[4 * nM] = _sx[k]; _lM[4 * nM + 1] = _sy[k];
+        _lM[4 * nM + 2] = _sz[k]; _lM[4 * nM + 3] = _nm[k];
+        nM++;
+      } else if (_feuille[k]) {
+        if (nD + _cnt[k] > _lD.length) {
+          const t = new Int32Array(2 * _lD.length + _cnt[k]); t.set(_lD); _lD = listeD = t;
+        }
+        for (let j = _tete[k]; j >= 0; j = _suiv[j]) _lD[nD++] = j;
+      } else {
+        const b = 8 * k;
+        for (let o = 0; o < 8; o++) {
+          const c = _ch[b + o];
+          if (c >= 0) _pile[sp++] = c;
+        }
+      }
+    }
+    ops += _cnt[g] * (nM + Math.max(0, nD - 1));
+    evalLeafForces(_tete[g], _suiv, _X, _Acc, _Pot, _lM, 4 * nM, _lD, nD, m, v02, rc2);
+  }
+  lastForceOps = ops;
+}
+
+/* ---------- Gaz dissipatif + formation d'étoiles (grille de hachage 3D) ---------- */
+const HB = 15, HT = 1 << HB, HMASK = HT - 1, CELL = 1.0;
+const hc = new Int32Array(HT), hvx = new Float32Array(HT), hvy = new Float32Array(HT), hvz = new Float32Array(HT);
+const hix = new Int32Array(HT), hiy = new Int32Array(HT), hiz = new Int32Array(HT);
+let cellKey = new Int32Array(0);
+
+function stepGasAndStars(h, coolRate) {
+  if (cellKey.length < N) cellKey = new Int32Array(N);
+  hc.fill(0); hvx.fill(0); hvy.fill(0); hvz.fill(0);
+  for (let i = 0; i < N; i++) {
+    if (typ[i] !== 0) { cellKey[i] = -1; continue; }
+    const i3 = 3 * i;
+    const ix = Math.floor(X[i3] / CELL), iy = Math.floor(X[i3 + 1] / CELL), iz = Math.floor(X[i3 + 2] / CELL);
+    let k = ((ix * 73856093) ^ (iy * 19349663) ^ (iz * 83492791)) & HMASK;
+    while (hc[k] > 0 && (hix[k] !== ix || hiy[k] !== iy || hiz[k] !== iz)) k = (k + 1) & HMASK;
+    if (hc[k] === 0) { hix[k] = ix; hiy[k] = iy; hiz[k] = iz; }
+    cellKey[i] = k; hc[k]++;
+    hvx[k] += V[i3]; hvy[k] += V[i3 + 1]; hvz[k] += V[i3 + 2];
+  }
+  const f = 1 - Math.exp(-coolRate * h);
+  const smin = 0.12;     // plancher de dispersion (~25 km/s)
+  const rhoSeuil = 0.011;
+  const vol = CELL * CELL * CELL;
+  const tauSF = 140;
+  for (let i = 0; i < N; i++) {
+    const k = cellKey[i];
+    if (k < 0) continue;
+    const c = hc[k];
+    if (c < 2) continue;
+    const i3 = 3 * i;
+    const mx = hvx[k] / c, my = hvy[k] / c, mz = hvz[k] / c;
+    const dx = V[i3] - mx, dy = V[i3 + 1] - my, dz = V[i3 + 2] - mz;
+    const s = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (s > smin && f > 0) {
+      const r = 1 - f * (1 - smin / s);
+      V[i3] = mx + dx * r; V[i3 + 1] = my + dy * r; V[i3 + 2] = mz + dz * r;
+    }
+    const rho = (c * mPart) / vol;
+    if (rho > rhoSeuil) {
+      const p = (h / tauSF) * Math.min(Math.sqrt(rho / rhoSeuil), 3.0);
+      if (rand() < p) { typ[i] = 1; birth[i] = simTime; }
+    }
+  }
+}
+
+/* ---------- Génération des conditions initiales 3D ---------- */
+function recenterCM() {
+  let mx = 0, my = 0, mz = 0, mvx = 0, mvy = 0, mvz = 0;
+  for (let i = 0; i < N; i++) {
+    const i3 = 3 * i;
+    mx += X[i3]; my += X[i3 + 1]; mz += X[i3 + 2];
+    mvx += V[i3]; mvy += V[i3 + 1]; mvz += V[i3 + 2];
+  }
+  mx /= N; my /= N; mz /= N; mvx /= N; mvy /= N; mvz /= N;
+  for (let i = 0; i < N; i++) {
+    const i3 = 3 * i;
+    X[i3] -= mx; X[i3 + 1] -= my; X[i3 + 2] -= mz;
+    V[i3] -= mvx; V[i3 + 1] -= mvy; V[i3 + 2] -= mvz;
+  }
+}
+
+function rotMat(incDeg, omega) {
+  const inc = incDeg * Math.PI / 180;
+  const ci = Math.cos(inc), si = Math.sin(inc), cw = Math.cos(omega), sw = Math.sin(omega);
+  return [cw, -sw * ci, sw * si, sw, cw * ci, -cw * si, 0, si, ci];
+}
+function applyMat(m, x, y, z) {
+  return [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
+}
+
+function vCircPlummer(M, e, r) {
+  return Math.sqrt(M * r * r / Math.pow(r * r + e * e, 1.5));
+}
+
+function accelToomre() {
+  const M1 = nuc.M[0], M2 = nuc.M[1], e1 = nuc.eps[0] * nuc.eps[0], e2 = nuc.eps[1] * nuc.eps[1];
+  const x1 = nuc.x[0], y1 = nuc.x[1], z1 = nuc.x[2], x2 = nuc.x[3], y2 = nuc.x[4], z2 = nuc.x[5];
+  for (let i = 0; i < N; i++) {
+    const i3 = 3 * i;
+    const x = X[i3], y = X[i3 + 1], z = X[i3 + 2];
+    let dx = x1 - x, dy = y1 - y, dz = z1 - z, r2 = dx * dx + dy * dy + dz * dz + e1;
+    let invR = 1 / Math.sqrt(r2), f = M1 * invR / r2;
+    let ax = f * dx, ay = f * dy, az = f * dz, phi = -M1 * invR;
+    dx = x2 - x; dy = y2 - y; dz = z2 - z; r2 = dx * dx + dy * dy + dz * dz + e2;
+    invR = 1 / Math.sqrt(r2); f = M2 * invR / r2;
+    Acc[i3] = ax + f * dx; Acc[i3 + 1] = ay + f * dy; Acc[i3 + 2] = az + f * dz;
+    Pot[i] = phi - M2 * invR;
+  }
+  const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1, r2 = dx * dx + dy * dy + dz * dz + 4.0;
+  const f = 1 / (r2 * Math.sqrt(r2));
+  nuc.a[0] = M2 * f * dx; nuc.a[1] = M2 * f * dy; nuc.a[2] = M2 * f * dz;
+  nuc.a[3] = -M1 * f * dx; nuc.a[4] = -M1 * f * dy; nuc.a[5] = -M1 * f * dz;
+  lastForceOps = 2 * N;
+}
+
+function stepToomre(h, friction) {
+  const t0 = performance.now();
+  const n3 = 3 * N;
+  for (let j = 0; j < n3; j++) V[j] += 0.5 * h * Acc[j];
+  for (let j = 0; j < 6; j++) nuc.v[j] += 0.5 * h * nuc.a[j];
+  for (let j = 0; j < n3; j++) X[j] += h * V[j];
+  for (let j = 0; j < 6; j++) nuc.x[j] += h * nuc.v[j];
+  accelToomre();
+  for (let j = 0; j < n3; j++) V[j] += 0.5 * h * Acc[j];
+  for (let j = 0; j < 6; j++) nuc.v[j] += 0.5 * h * nuc.a[j];
+  if (friction > 0) {
+    const M1 = nuc.M[0], M2 = nuc.M[1], Mt = M1 + M2;
+    const dx = nuc.x[3] - nuc.x[0], dy = nuc.x[4] - nuc.x[1], dz = nuc.x[5] - nuc.x[2];
+    const d2 = dx * dx + dy * dy + dz * dz;
+    const g = friction * Math.exp(-d2 / 450), k = 1 - Math.exp(-g * h);
+    for (let c = 0; c < 3; c++) {
+      const vr = nuc.v[3 + c] - nuc.v[c];
+      nuc.v[c] += k * vr * M2 / Mt;
+      nuc.v[3 + c] -= k * vr * M1 / Mt;
+    }
+  }
+  lastStepMs = performance.now() - t0;
+}
+
+function initCluster(A) {
+  rngState = 202619;
+  const mode = A.p.initMode;
+  const v0 = A.p.vHalo / KMS;
+  const v02 = v0 * v0;
+  const rc2 = RC_HALO * RC_HALO;
+
+  if (mode === 'merger') {
+    // Méthode de Toomre (1972) à très grand N (jusqu'à 20 000 étoiles fluides à 60 fps)
+    isToomreMerger = true;
+    const q = 0.6;
+    const ng = Math.max(8000, A.p.nStars * 3);
+    const nb = Math.round(0.12 * ng);
+    const n2 = Math.round(ng * Math.sqrt(q));
+    const nb2 = Math.round(0.12 * n2);
+    allocParticles(ng + n2);
+    const M1 = 10.0, M2 = 10.0 * q, Mt = M1 + M2;
+    mPart = Mt / N;
+    nuc.M[0] = M1; nuc.M[1] = M2; nuc.eps[0] = 1.0; nuc.eps[1] = Math.sqrt(q);
+    // Orbite relative képlérienne parabolique (e = 1) de péricentre rp
+    const rp = A.p.impactB;
+    const d0 = 70.0;
+    const L = Math.sqrt(Mt * rp * 2.0);
+    const v2 = 2.0 * Mt / d0, vt = L / d0, vr = -Math.sqrt(Math.max(v2 - vt * vt, 0));
+    nuc.x[0] = -M2 / Mt * d0; nuc.x[1] = 0; nuc.x[2] = 0;
+    nuc.x[3] =  M1 / Mt * d0; nuc.x[4] = 0; nuc.x[5] = 0;
+    nuc.v[0] = -M2 / Mt * vr; nuc.v[1] = -M2 / Mt * vt; nuc.v[2] = 0;
+    nuc.v[3] =  M1 / Mt * vr; nuc.v[4] =  M1 / Mt * vt; nuc.v[5] = 0;
+
+    const retro = !!A.p.retrograde;
+    const gal = [
+      { M: M1, e: nuc.eps[0], nd: ng - nb, nb: nb, Rd: 3.0, Rmax: 13.0, t: 2, mat: rotMat(15, 0.3), o: 0 },
+      { M: M2, e: nuc.eps[1], nd: n2 - nb2, nb: nb2, Rd: 3.0 * Math.sqrt(q), Rmax: 13.0 * Math.sqrt(q), t: 3, mat: rotMat(retro ? 145 : 60, 1.2), o: 3 }
+    ];
+    let idx = 0;
+    for (const g of gal) {
+      for (let k = 0; k < g.nd; k++) {
+        let r;
+        do { r = -g.Rd * Math.log(Math.max(1e-7, rand() * rand())); } while (r < 0.15 * g.Rd || r > g.Rmax);
+        const ph = TAU * rand(), z = 0.05 * g.Rd * randGauss();
+        const v = vCircPlummer(g.M, g.e, r);
+        const p = applyMat(g.mat, r * Math.cos(ph), r * Math.sin(ph), z);
+        const w = applyMat(g.mat, -v * Math.sin(ph), v * Math.cos(ph), 0);
+        const i3 = 3 * idx;
+        X[i3] = nuc.x[g.o] + p[0]; X[i3 + 1] = nuc.x[g.o + 1] + p[1]; X[i3 + 2] = nuc.x[g.o + 2] + p[2];
+        V[i3] = nuc.v[g.o] + w[0]; V[i3 + 1] = nuc.v[g.o + 1] + w[1]; V[i3 + 2] = nuc.v[g.o + 2] + w[2];
+        typ[idx] = g.t; birth[idx] = -1000; idx++;
+      }
+      for (let k = 0; k < g.nb; k++) {
+        const r = Math.min(-0.2 * g.Rd * Math.log(Math.max(1e-7, rand())) + 0.2, 0.8 * g.Rd);
+        let ux = randGauss(), uy = randGauss(), uz = randGauss();
+        const nu = Math.hypot(ux, uy, uz) || 1; ux /= nu; uy /= nu; uz /= nu;
+        let wx = randGauss(), wy = randGauss(), wz = randGauss();
+        const s = wx * ux + wy * uy + wz * uz;
+        wx -= s * ux; wy -= s * uy; wz -= s * uz;
+        const nw = Math.hypot(wx, wy, wz) || 1; wx /= nw; wy /= nw; wz /= nw;
+        const v = vCircPlummer(g.M, g.e, r);
+        const i3 = 3 * idx;
+        X[i3] = nuc.x[g.o] + r * ux; X[i3 + 1] = nuc.x[g.o + 1] + r * uy; X[i3 + 2] = nuc.x[g.o + 2] + r * uz;
+        V[i3] = nuc.v[g.o] + v * wx; V[i3 + 1] = nuc.v[g.o + 1] + v * wy; V[i3 + 2] = nuc.v[g.o + 2] + v * wz;
+        typ[idx] = 4; birth[idx] = -1000; idx++;
+      }
+    }
+    accelToomre();
+    return;
+  }
+
+  isToomreMerger = false;
+  const n = A.p.nStars;
+  allocParticles(n);
+
+  // Nuage unique 3D :
+  // - en mode gaz : sphère 3D de gaz en rotation différentielle adaptée au halo (s'aplatit en disque spiral)
+  // - sans gaz et β₀ élevé : disque exponentiel mince (spirales ou instabilité de barre d'Ostriker-Peebles)
+  // - sans gaz et faible rotation : sphère 3D (effondrement froid / relaxation vers le viriel)
+  const isGas = !!A.p.gasMode;
+  if (isGas) {
+    const Mtot = 3.0; // 3 × 10^10 M☉ (rapport baryon/halo réaliste -> disque spiral étendu)
+    mPart = Mtot / n;
+    const R0 = 19.0;  // 19 kpc
+    const vcR = Math.sqrt(Mtot / R0 + v02 * R0 * R0 / (R0 * R0 + rc2));
+    const vcAt = r => Math.sqrt(Mtot * r * r / (R0 * R0 * R0) + v02 * r * r / (r * r + rc2));
+    const lambda = clamp(Math.sqrt(2.2 * A.p.beta0), 0.0, 1.15);
+    const disp = clamp(Math.sqrt(A.p.Q0 * 0.5) * 0.35, 0.01, 0.45) * vcR;
+    for (let i = 0; i < n; i++) {
+      const i3 = 3 * i;
+      let sx0, sy0, sz0;
+      do { sx0 = 2 * rand() - 1; sy0 = 2 * rand() - 1; sz0 = 2 * rand() - 1; } while (sx0 * sx0 + sy0 * sy0 + sz0 * sz0 > 1);
+      const x = sx0 * R0, y = sy0 * R0, z = sz0 * R0;
+      X[i3] = x; X[i3 + 1] = y; X[i3 + 2] = z;
+      const r = Math.hypot(x, y, z) + 1e-6;
+      const om = lambda * vcAt(r) / r;
+      V[i3]     = -om * y + disp * randGauss();
+      V[i3 + 1] =  om * x + disp * randGauss();
+      V[i3 + 2] =           disp * randGauss();
+      typ[i] = 0;
+      birth[i] = 0;
+    }
+    recenterCM();
+    computeAccelsBH(A.p.thetaBH, A.p.vHalo, !!A.p.showTree);
+    return;
+  }
+
+  const Mtot = A.p.beta0 > 0.22 ? 3.4 : 5.0;
+  mPart = Mtot / n;
+  const R0 = 15.0;
+  const flatZ = clamp(1.0 - 2.4 * A.p.beta0, 0.06, 1.0);
+  const isDisk = flatZ < 0.30;
+
+  for (let i = 0; i < n; i++) {
+    const i3 = 3 * i;
+    const u = (i + 0.5) / n;
+    let x, y, z;
+    if (isDisk) {
+      // Disque exponentiel réaliste (Σ(r) ∝ exp(-r / Rd)) pour bras spiraux / barre
+      const Rd = 3.6;
+      let rad;
+      do { rad = -Rd * Math.log(Math.max(1e-6, rand() * rand())); } while (rad < 0.45 || rad > 15.5);
+      const th = TAU * rand();
+      x = rad * Math.cos(th);
+      y = rad * Math.sin(th);
+      z = 0.38 * randGauss();
+      typ[i] = rad < 2.6 ? 1 : (rad < 8.5 ? 2 : 3);
+    } else {
+      let sx0, sy0, sz0;
+      do { sx0 = 2 * rand() - 1; sy0 = 2 * rand() - 1; sz0 = 2 * rand() - 1; } while (sx0 * sx0 + sy0 * sy0 + sz0 * sz0 > 1);
+      const rScale = R0 * (0.92 + 0.14 * rand());
+      x = sx0 * rScale; y = sy0 * rScale; z = sz0 * rScale * flatZ;
+      typ[i] = u < 0.24 ? 1 : u < 0.64 ? 2 : 3;
+    }
+    X[i3] = x; X[i3 + 1] = y; X[i3 + 2] = z;
+    V[i3] = 0; V[i3 + 1] = 0; V[i3 + 2] = 0;
+    birth[i] = -200;
+  }
+  recenterCM();
+
+  // Calcul O(N log N) unique du potentiel & des accélérations initiales
+  computeAccelsBH(A.p.thetaBH, A.p.vHalo, !!A.p.showTree);
+  let absW0 = 0;
+  for (let i = 0; i < n; i++) {
+    const i3 = 3 * i;
+    const r2 = X[i3] * X[i3] + X[i3 + 1] * X[i3 + 1] + X[i3 + 2] * X[i3 + 2];
+    const wHalo = v02 > 0 ? mPart * (v02 * r2 / (r2 + rc2)) : 0;
+    absW0 += -0.5 * mPart * Pot[i] + wHalo;
+  }
+
+  // 1) Agitation aléatoire : Ec_rand = 0.5 * Q0 * |W0|
+  const vr = new Float32Array(3 * n);
+  let mvx = 0, mvy = 0, mvz = 0;
+  for (let i = 0; i < n; i++) {
+    const i3 = 3 * i;
+    vr[i3] = randGauss(); vr[i3 + 1] = randGauss(); vr[i3 + 2] = randGauss() * Math.max(0.32, flatZ);
+    mvx += vr[i3]; mvy += vr[i3 + 1]; mvz += vr[i3 + 2];
+  }
+  mvx /= n; mvy /= n; mvz /= n;
+  let ecRandRaw = 0;
+  for (let i = 0; i < n; i++) {
+    const i3 = 3 * i;
+    vr[i3] -= mvx; vr[i3 + 1] -= mvy; vr[i3 + 2] -= mvz;
+    ecRandRaw += 0.5 * mPart * (vr[i3] * vr[i3] + vr[i3 + 1] * vr[i3 + 1] + vr[i3 + 2] * vr[i3 + 2]);
+  }
+  const kRand = ecRandRaw > 1e-9 ? Math.sqrt((0.5 * A.p.Q0 * absW0) / ecRandRaw) : 0;
+
+  // 2) Rotation ordonnée autour de (Oz) : Ec_rot = beta0 * |W0|
+  const vrot = new Float32Array(3 * n);
+  let ecRotRaw = 0;
+  for (let i = 0; i < n; i++) {
+    const i3 = 3 * i;
+    const rxy = Math.hypot(X[i3], X[i3 + 1]);
+    if (rxy > 1e-5) {
+      // Profil de rotation adapté à la force radiale locale (maintient un disque étendu sans effondrement central)
+      const aRad = Math.max(0, -(Acc[i3] * X[i3] + Acc[i3 + 1] * X[i3 + 1]) / rxy);
+      const amp = isDisk ? Math.sqrt(rxy * aRad) : (rxy / Math.sqrt(rxy * rxy + 6.0));
+      vrot[i3] = -amp * (X[i3 + 1] / rxy);
+      vrot[i3 + 1] = amp * (X[i3] / rxy);
+      ecRotRaw += 0.5 * mPart * (vrot[i3] * vrot[i3] + vrot[i3 + 1] * vrot[i3 + 1]);
+    }
+  }
+  const kRot = ecRotRaw > 1e-9 ? Math.sqrt((A.p.beta0 * absW0) / ecRotRaw) : 0;
+
+  for (let i = 0; i < 3 * n; i++) {
+    V[i] = kRand * vr[i] + kRot * vrot[i];
+  }
+  recenterCM();
+}
+
+/* ---------- Diagnostics O(N) : Viriel Q(t), Barre m₂, Courbe de rotation v(r) ---------- */
+function measureDiagnostics(A) {
+  const v0 = A.p.vHalo / KMS;
+  const v02 = v0 * v0;
+  const rc2 = RC_HALO * RC_HALO;
+  const rRef = 60.0;
+  const phiHaloRef = v02 > 0 ? 0.5 * v02 * Math.log((rRef * rRef + rc2) / rc2) : 0;
+
+  let Ec = 0, absW = 0, boundCount = 0, starCount = 0;
+  let c2 = 0, s2 = 0, nBar = 0;
+
+  // Bacs radiaux pour la courbe de rotation (0 à 22 kpc)
+  const nBins = 13, rMaxBin = 22.0, dr = rMaxBin / nBins;
+  const binN = new Int32Array(nBins);
+  const binV = new Float64Array(nBins);
+  const binV2 = new Float64Array(nBins);
+  const binM = new Float64Array(nBins);
+
+  for (let i = 0; i < N; i++) {
+    const i3 = 3 * i;
+    const x = X[i3], y = X[i3 + 1], z = X[i3 + 2];
+    const vx = V[i3], vy = V[i3 + 1], vz = V[i3 + 2];
+    const v2 = vx * vx + vy * vy + vz * vz;
+    const r2 = x * x + y * y + z * z;
+    Ec += 0.5 * mPart * v2;
+    const wHalo = v02 > 0 ? mPart * (v02 * r2 / (r2 + rc2)) : 0;
+    absW += -0.5 * mPart * Pot[i] + wHalo;
+
+    const phiH = v02 > 0 ? (0.5 * v02 * Math.log((r2 + rc2) / rc2) - phiHaloRef) : 0;
+    const bound = (0.5 * v2 + Pot[i] + phiH) < 0 ? 1 : 0;
+    boundArr[i] = bound;
+    if (bound) boundCount++;
+    if (typ[i] !== 0) starCount++;
+
+    const rxy = Math.hypot(x, y);
+    if (bound && rxy > 0.6 && rxy < 24.0) {
+      const invRxy = 1 / rxy;
+      const cosT = x * invRxy, sinT = y * invRxy;
+      c2 += cosT * cosT - sinT * sinT;
+      s2 += 2 * sinT * cosT;
+      nBar++;
+    }
+    if (rxy < rMaxBin) {
+      const b = Math.min(nBins - 1, Math.floor(rxy / dr));
+      binM[b] += mPart;
+      if (bound && rxy > 0.35) {
+        const vTan = Math.abs((-y * vx + x * vy) / rxy) * KMS;
+        binN[b]++;
+        binV[b] += vTan;
+        binV2[b] += vTan * vTan;
+      }
+    }
+  }
+
+  // Construction de la courbe de rotation v(r)
+  const rc = [];
+  let mEnc = 0;
+  for (let b = 0; b < nBins; b++) {
+    mEnc += binM[b];
+    const rMid = (b + 0.5) * dr;
+    const vBar = Math.sqrt(mEnc / Math.sqrt(rMid * rMid + SOFT2)) * KMS;
+    const vH = v0 > 0 ? Math.sqrt(v02 * rMid * rMid / (rMid * rMid + rc2)) * KMS : 0;
+    const vTot = Math.hypot(vBar, vH);
+    const hasData = binN[b] >= 8;
+    const vMean = hasData ? binV[b] / binN[b] : null;
+    const vSig = hasData ? Math.sqrt(Math.max(0, binV2[b] / binN[b] - vMean * vMean)) : 0;
+    rc.push({ r: rMid, vMean, vSig, vBar, vTot, count: binN[b] });
+  }
+  rotCurve = rc;
+
+  const Q = absW > 1e-6 ? (2 * Ec) / absW : 0;
+  const fBound = (boundCount / Math.max(1, N)) * 100;
+  const m2Bar = nBar > 20 ? Math.hypot(c2, s2) / nBar : 0;
+  const fStar = (starCount / Math.max(1, N)) * 100;
+  return { Q, fBound, m2Bar, fStar };
+}
+
+function recordHist(A) {
+  const d = measureDiagnostics(A);
+  hist.push({ t: simTime * MA, Q: d.Q, fBound: d.fBound, m2Bar: d.m2Bar, fStar: d.fStar });
+  // Enregistrement automatique sur la carte 2D après relaxation (t >= 70 Ma)
+  if (A.p.initMode === 'cloud' && simTime * MA >= 70) {
+    const q0 = +A.p.Q0.toFixed(2), b0 = +A.p.beta0.toFixed(2);
+    const regime = d.fBound < 55 ? 'disp' : d.m2Bar > 0.22 ? 'bar' : (q0 < 0.58 ? 'coll' : 'eq');
+    const ex = testedPoints.find(p => Math.abs(p.q0 - q0) < 0.03 && Math.abs(p.b0 - b0) < 0.015);
+    if (ex) { ex.regime = regime; ex.Q = d.Q; ex.m2 = d.m2Bar; }
+    else {
+      testedPoints.push({ q0, b0, regime, Q: d.Q, m2: d.m2Bar });
+      if (testedPoints.length > 36) testedPoints.shift();
+    }
+  }
+}
+
+function stepVerlet(A, h, recordBoxes) {
+  const t0 = performance.now();
+  const n3 = 3 * N;
+  for (let j = 0; j < n3; j++) V[j] += 0.5 * h * Acc[j];
+  for (let j = 0; j < n3; j++) X[j] += h * V[j];
+  computeAccelsBH(A.p.thetaBH, A.p.vHalo, recordBoxes);
+  for (let j = 0; j < n3; j++) V[j] += 0.5 * h * Acc[j];
+  if (A.p.gasMode && A.p.initMode === 'cloud') {
+    stepGasAndStars(h, A.p.coolRate);
+  }
+  lastStepMs = performance.now() - t0;
+}
+
+/* ---------- Caméra 3D orbitale ---------- */
+const cam = { yaw: 0.55, pitch: 0.85, baseDist: 50, target: [0, 0, 0] };
+
+function getCamDist(A) {
+  const z = (A.panels.scene && A.panels.scene.zoom) || 1;
+  return clamp(cam.baseDist / z, 8, 220);
+}
+
+function buildMVP(asp, dist) {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const t = cam.target;
+  const ex = t[0] + dist * cp * cy, ey = t[1] + dist * cp * sy, ez = t[2] + dist * sp;
+  let fx = t[0] - ex, fy = t[1] - ey, fz = t[2] - ez;
+  let l = Math.hypot(fx, fy, fz) || 1;
+  fx /= l; fy /= l; fz /= l;
+  let rx = fy, ry = -fx, rz = 0;
+  l = Math.hypot(rx, ry) || 1;
+  rx /= l; ry /= l;
+  const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+  const fov = 44 * Math.PI / 180, f = 1 / Math.tan(fov * 0.5), pn = 0.4, pf = 6000;
+  const view = [
+    rx, ux, -fx, 0,
+    ry, uy, -fy, 0,
+    rz, uz, -fz, 0,
+    -(rx * ex + ry * ey + rz * ez), -(ux * ex + uy * ey + uz * ez), (fx * ex + fy * ey + fz * ez), 1
+  ];
+  const proj = [
+    f / asp, 0, 0, 0,
+    0, f, 0, 0,
+    0, 0, (pf + pn) / (pn - pf), -1,
+    0, 0, (2 * pf * pn) / (pn - pf), 0
+  ];
+  const m = new Float32Array(16);
+  for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < 4; r++) {
+      let s = 0;
+      for (let k = 0; k < 4; k++) s += proj[k * 4 + r] * view[c * 4 + k];
+      m[c * 4 + r] = s;
+    }
+  }
+  return { m, right: [rx, ry, rz], up: [ux, uy, uz], f };
+}
+
+function projectPoint(mvpM, x, y, z, w, h) {
+  const cx0 = mvpM[0] * x + mvpM[4] * y + mvpM[8] * z + mvpM[12];
+  const cy0 = mvpM[1] * x + mvpM[5] * y + mvpM[9] * z + mvpM[13];
+  const cw0 = mvpM[3] * x + mvpM[7] * y + mvpM[11] * z + mvpM[15];
+  if (cw0 <= 0.2) return null;
+  return [(cx0 / cw0 * 0.5 + 0.5) * w, (0.5 - cy0 / cw0 * 0.5) * h, cw0];
+}
+
+/* ---------- Moteur de rendu WebGL2 HDR (FBO RGBA16F + tone-mapping) ---------- */
+const glCanvas = document.createElement('canvas');
+// Pas de preserveDrawingBuffer sur WebGL2 : indispensable pour le swapchain Metal zéro-copie sur Safari
+let gl = glCanvas.getContext('webgl2', { antialias: false, alpha: false, premultipliedAlpha: false });
+const HDR = !!(gl && gl.getExtension('EXT_color_buffer_float'));
+if (!HDR) {
+  gl = glCanvas.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: false, preserveDrawingBuffer: true });
+}
+
+const VS_PART = `
+attribute vec3 a_pos;
+attribute vec3 a_col;
+attribute float a_size;
+uniform mat4 u_mvp;
+uniform float u_scale;
+uniform float u_fixed;
+varying vec3 v_col;
+void main() {
+  vec4 p = u_mvp * vec4(a_pos, 1.0);
+  gl_Position = p;
+  float s = u_fixed > 0.5 ? a_size : a_size * u_scale / max(p.w, 0.5);
+  gl_PointSize = clamp(s, 1.0, 48.0);
+  v_col = a_col * (s < 1.0 ? s * s : 1.0);
+}`;
+const FS_PART = `
+precision mediump float;
+varying vec3 v_col;
+void main() {
+  vec2 d = gl_PointCoord * 2.0 - 1.0;
+  float r2 = dot(d, d);
+  if (r2 > 1.0) discard;
+  float a = exp(-r2 * 9.0) + 0.22 * exp(-r2 * 2.5);
+  gl_FragColor = vec4(v_col * a, 1.0);
+}`;
+const VS_QUAD = `attribute vec2 a_q; void main(){ gl_Position = vec4(a_q, 0.0, 1.0); }`;
+const FS_QUAD = `precision mediump float; uniform vec4 u_c; void main(){ gl_FragColor = u_c; }`;
+const FS_TONE = `
+precision highp float;
+uniform sampler2D u_tex;
+uniform vec2 u_res;
+void main() {
+  vec3 c = texture2D(u_tex, gl_FragCoord.xy / u_res).rgb;
+  float L = max(max(c.r, c.g), c.b);
+  vec3 t = L > 1e-5 ? c * (1.0 - exp(-1.35 * L)) / L : c;
+  float b = 1.0 - exp(-1.35 * L);
+  t = mix(t, vec3(b), 0.36 * smoothstep(4.5, 36.0, L));
+  gl_FragColor = vec4(t, 1.0);
+}`;
+
+let progP, progQ, progT, locP = {}, locQ = {}, locT = {};
+let bufPos, bufCol, bufSz, bufQ, bufBgP, bufBgC, bufBgS;
+let fbo = null, fboTex = null, fboW = 0, fboH = 0;
+let posAff = new Float32Array(0), colArr = new Float32Array(0), szArr = new Float32Array(0);
+const NBG = 2000;
+
+function compileProg(vs, fs) {
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p, sh);
+  }
+  gl.linkProgram(p);
+  return p;
+}
+
+if (gl) {
+  progP = compileProg(VS_PART, FS_PART);
+  progQ = compileProg(VS_QUAD, FS_QUAD);
+  for (const a of ['a_pos', 'a_col', 'a_size']) locP[a] = gl.getAttribLocation(progP, a);
+  for (const u of ['u_mvp', 'u_scale', 'u_fixed']) locP[u] = gl.getUniformLocation(progP, u);
+  locQ.a_q = gl.getAttribLocation(progQ, 'a_q');
+  locQ.u_c = gl.getUniformLocation(progQ, 'u_c');
+  if (HDR) {
+    progT = compileProg(VS_QUAD, FS_TONE);
+    locT.a_q = gl.getAttribLocation(progT, 'a_q');
+    locT.u_tex = gl.getUniformLocation(progT, 'u_tex');
+    locT.u_res = gl.getUniformLocation(progT, 'u_res');
+  }
+  bufPos = gl.createBuffer(); bufCol = gl.createBuffer(); bufSz = gl.createBuffer();
+  bufQ = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufQ);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+
+  // Étoiles d'arrière-plan sur sphère céleste lointaine
+  let bgSeed = 99173;
+  const bgR = () => { bgSeed = (bgSeed * 1664525 + 1013904223) >>> 0; return bgSeed / 4294967296; };
+  const bgG = () => Math.sqrt(-2 * Math.log(Math.max(1e-7, bgR()))) * Math.cos(TAU * bgR());
+  const bp = new Float32Array(3 * NBG), bc = new Float32Array(3 * NBG), bs = new Float32Array(NBG);
+  for (let i = 0; i < NBG; i++) {
+    let x = bgG(), y = bgG(), z = bgG();
+    const r = Math.hypot(x, y, z) || 1;
+    bp[3 * i] = 2200 * x / r; bp[3 * i + 1] = 2200 * y / r; bp[3 * i + 2] = 2200 * z / r;
+    const lum = 0.07 + 0.34 * Math.pow(bgR(), 4), tint = bgR();
+    bc[3 * i] = lum * (0.76 + 0.24 * tint);
+    bc[3 * i + 1] = lum * 0.86;
+    bc[3 * i + 2] = lum * (1.0 - 0.24 * tint);
+    bs[i] = 1.3 + 2.2 * bgR() * bgR();
+  }
+  bufBgP = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufBgP); gl.bufferData(gl.ARRAY_BUFFER, bp, gl.STATIC_DRAW);
+  bufBgC = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufBgC); gl.bufferData(gl.ARRAY_BUFFER, bc, gl.STATIC_DRAW);
+  bufBgS = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, bufBgS); gl.bufferData(gl.ARRAY_BUFFER, bs, gl.STATIC_DRAW);
+}
+
+function prepFBO(w, h) {
+  if (!fbo) { fbo = gl.createFramebuffer(); fboTex = gl.createTexture(); }
+  if (fboW !== w || fboH !== h) {
+    gl.bindTexture(gl.TEXTURE_2D, fboTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, fboTex, 0);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    fboW = w; fboH = h;
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+}
+
+function clearTrails() {
+  if (!gl) return;
+  if (HDR) { if (!fbo) return; gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); }
+  gl.clearColor(0, 0, 0, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+/* ---------- Palettes & coloration ---------- */
+const GRAD_VEL = [
+  [0.22, 0.25, 0.95], [0.05, 0.85, 1.00], [0.22, 0.96, 0.48], [1.00, 0.84, 0.14], [1.00, 0.22, 0.58]
+];
+function sampleGrad(g, u, out) {
+  u = clamp(u, 0, 1) * (g.length - 1);
+  const i = Math.min(Math.floor(u), g.length - 2), f = u - i;
+  const a = g[i], b = g[i + 1];
+  out[0] = a[0] + (b[0] - a[0]) * f;
+  out[1] = a[1] + (b[1] - a[1]) * f;
+  out[2] = a[2] + (b[2] - a[2]) * f;
+}
+
+function fillColors(A) {
+  const tot = isToomreMerger ? N + 2 : N;
+  if (colArr.length < 3 * tot) { colArr = new Float32Array(3 * tot); szArr = new Float32Array(tot); }
+  if (posAff.length < 3 * tot) posAff = new Float32Array(3 * tot);
+  const mode = A.p.colorMode;
+  const base = (A.p.lum || 1.35) * 0.82 * Math.pow(6000 / Math.max(N, 500), 0.4);
+  const tmp = [0, 0, 0];
+
+  for (let i = 0; i < N; i++) {
+    const i3 = 3 * i;
+    // Variation spectrale / éclat par étoile (12 % d'étoiles plus brillantes -> effet étoilé naturel)
+    const h = ((i * 2654435761) >>> 0) / 4294967296;
+    const sparkle = h > 0.88 ? 1.85 : (0.72 + 0.52 * h);
+    let s = h > 0.90 ? 1.35 : (0.85 + 0.35 * h);
+    let b = base * sparkle;
+    if (mode === 'vel') {
+      const spd = Math.hypot(V[i3], V[i3 + 1], V[i3 + 2]);
+      sampleGrad(GRAD_VEL, spd / 1.6, tmp);
+      if (typ[i] === 0) { s = 1.45; b = base * 0.65; }
+    } else if (mode === 'energy') {
+      if (boundArr[i]) {
+        const u = clamp(-Pot[i] / 0.85, 0, 1);
+        tmp[0] = 0.25 + 0.75 * u;
+        tmp[1] = 0.78 + 0.14 * u;
+        tmp[2] = 1.00 - 0.55 * u;
+      } else {
+        tmp[0] = 1.00; tmp[1] = 0.32; tmp[2] = 0.38;
+        s = 1.25; b = base * 1.2;
+      }
+    } else {
+      const t = typ[i];
+      if (t === 0) {
+        // Gaz nébulaire : bleu saphir lumineux (au lieu du mauve terne)
+        tmp[0] = 0.38; tmp[1] = 0.64; tmp[2] = 1.00;
+        s = 1.55; b = base * 0.68;
+      } else if (t === 1) {
+        if (A.p.gasMode && A.p.initMode === 'cloud') {
+          // Étoiles jeunes (blanc-cyan étincelant) -> âgées (or chaud)
+          const age = (simTime - birth[i]) * MA;
+          const u = clamp((age - 60) / 1100, 0, 1);
+          tmp[0] = 0.60 + (1.00 - 0.60) * u;
+          tmp[1] = 0.96 + (0.86 - 0.96) * u;
+          tmp[2] = 1.00 + (0.42 - 1.00) * u;
+          b = base * sparkle * (1.7 - 0.6 * u);
+          s *= 1.15 - 0.2 * u;
+        } else {
+          // Cœur / bulbe stellaire : blanc-or incandescent
+          tmp[0] = 1.00; tmp[1] = 0.90; tmp[2] = 0.58;
+          b = base * sparkle * 1.35;
+        }
+      } else if (t === 2) {
+        // Bras spiraux / Galaxie 1 : bleu-blanc stellaire lumineux
+        tmp[0] = 0.42 + 0.35 * (h > 0.85 ? 1 : 0);
+        tmp[1] = 0.88 + 0.10 * (h > 0.85 ? 1 : 0);
+        tmp[2] = 1.00;
+      } else if (t === 3) {
+        // Galaxie 2 (or-corail chaud) ou étoiles externes (ambre doré)
+        if (isToomreMerger) { tmp[0] = 1.00; tmp[1] = 0.52; tmp[2] = 0.28; }
+        else { tmp[0] = 1.00; tmp[1] = 0.78; tmp[2] = 0.42; }
+      } else {
+        // Bulbes en collision : blanc-or lumineux
+        tmp[0] = 1.00; tmp[1] = 0.92; tmp[2] = 0.55;
+        b = base * sparkle * 0.95;
+      }
+    }
+    colArr[i3] = tmp[0] * b; colArr[i3 + 1] = tmp[1] * b; colArr[i3 + 2] = tmp[2] * b;
+    szArr[i] = s;
+  }
+  posAff.set(X.subarray(0, 3 * N));
+  if (tot > N) {
+    const T = 3.2 * base;
+    for (let k = 0; k < 2; k++) {
+      const j = N + k, j3 = 3 * j;
+      posAff[j3] = nuc.x[3 * k]; posAff[j3 + 1] = nuc.x[3 * k + 1]; posAff[j3 + 2] = nuc.x[3 * k + 2];
+      colArr[j3] = T; colArr[j3 + 1] = T * 0.96; colArr[j3 + 2] = T * 0.85;
+      szArr[j] = 5.2;
+    }
+  }
+  return tot;
+}
+
+function bindAttr(buf, loc, comps) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, comps, gl.FLOAT, false, 0, 0);
+}
+
+function renderWebGL(A, wPx, hPx, mvpObj) {
+  if (!gl) return false;
+  if (glCanvas.width !== wPx || glCanvas.height !== hPx) {
+    glCanvas.width = wPx; glCanvas.height = hPx;
+    if (!HDR) { gl.viewport(0, 0, wPx, hPx); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+  }
+  if (HDR) prepFBO(wPx, hPx);
+  gl.viewport(0, 0, wPx, hPx);
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+
+  const tr = A.running ? A.p.trails : 0;
+  if (tr > 0) {
+    gl.useProgram(progQ);
+    bindAttr(bufQ, locQ.a_q, 2);
+    gl.blendEquation(gl.FUNC_ADD);
+    gl.blendFunc(gl.ZERO, gl.CONSTANT_ALPHA);
+    gl.blendColor(0, 0, 0, tr);
+    gl.uniform4f(locQ.u_c, 0, 0, 0, 1);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    const sub = HDR ? 0.004 : 1.5 / 255;
+    gl.uniform4f(locQ.u_c, sub, sub, sub, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disableVertexAttribArray(locQ.a_q);
+  } else {
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  gl.blendEquation(gl.FUNC_ADD);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.useProgram(progP);
+  gl.uniformMatrix4fv(locP.u_mvp, false, mvpObj.m);
+
+  // Fond d'étoiles
+  gl.uniform1f(locP.u_fixed, 1);
+  gl.uniform1f(locP.u_scale, 1);
+  bindAttr(bufBgP, locP.a_pos, 3);
+  bindAttr(bufBgC, locP.a_col, 3);
+  bindAttr(bufBgS, locP.a_size, 1);
+  gl.drawArrays(gl.POINTS, 0, NBG);
+
+  // Particules simulées (+ 2 noyaux brillants en mode collision)
+  const tot = fillColors(A);
+  const scale = 5.5 * (hPx / 900) * 58;
+  gl.uniform1f(locP.u_fixed, 0);
+  gl.uniform1f(locP.u_scale, scale);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, posAff.subarray(0, 3 * tot), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(locP.a_pos);
+  gl.vertexAttribPointer(locP.a_pos, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol);
+  gl.bufferData(gl.ARRAY_BUFFER, colArr.subarray(0, 3 * tot), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(locP.a_col);
+  gl.vertexAttribPointer(locP.a_col, 3, gl.FLOAT, false, 0, 0);
+
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufSz);
+  gl.bufferData(gl.ARRAY_BUFFER, szArr.subarray(0, tot), gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(locP.a_size);
+  gl.vertexAttribPointer(locP.a_size, 1, gl.FLOAT, false, 0, 0);
+
+  gl.drawArrays(gl.POINTS, 0, tot);
+  gl.disableVertexAttribArray(locP.a_pos);
+  gl.disableVertexAttribArray(locP.a_col);
+  gl.disableVertexAttribArray(locP.a_size);
+
+  if (HDR) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.BLEND);
+    gl.useProgram(progT);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, fboTex);
+    gl.uniform1i(locT.u_tex, 0);
+    gl.uniform2f(locT.u_res, wPx, hPx);
+    bindAttr(bufQ, locT.a_q, 2);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disableVertexAttribArray(locT.a_q);
+  }
+  return true;
+}
+
+/* ---------- Rendu Canvas gauche (WebGL2 HDR natif en arrière-plan + Overlay 2D HUD) ---------- */
+const CUBE_EDGES = [
+  [0,1],[1,3],[3,2],[2,0], [4,5],[5,7],[7,6],[6,4], [0,4],[1,5],[2,6],[3,7]
+];
+let glMounted = false, lastGlBox = '', lastHudKey = '';
+
+function ensureGLMounted(P) {
+  if (glMounted || !gl) return;
+  glMounted = true;
+  glCanvas.style.cssText = 'position:absolute;pointer-events:none;z-index:0;display:block;';
+  P.node.style.position = 'relative';
+  P.node.style.zIndex = '1';
+  P.node.parentNode.insertBefore(glCanvas, P.node);
+  const scEl = P.el && P.el.closest('.ak-scene');
+  if (scEl) { scEl.style.backdropFilter = 'none'; scEl.style.webkitBackdropFilter = 'none'; }
+}
+
+function drawScene(A) {
+  const P = A.panels.scene;
+  const ctx = P.ctx;
+  const w = P.w, h = P.h;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const wPx = Math.max(1, Math.round(w * dpr));
+  const hPx = Math.max(1, Math.round(h * dpr));
+  const dist = getCamDist(A);
+  const mvpObj = buildMVP(w / h, dist);
+  const darkBg = !!A.p.darkSky;
+
+  const dNuc = isToomreMerger ? Math.hypot(nuc.x[3] - nuc.x[0], nuc.x[4] - nuc.x[1], nuc.x[5] - nuc.x[2]) : 0;
+  const modeTxt = isToomreMerger
+    ? `Collision 3D (N = ${N}) · distance noyaux : ${FM.fix(dNuc, 0)} kpc · ${A.p.retrograde ? 'rétrograde' : 'prograde'}`
+    : `N = ${N} · Q₀ = ${FM.fix(A.p.Q0, 2)} · β₀ = ${FM.fix(A.p.beta0, 2)} · vₕ = ${FM.fix(A.p.vHalo, 0)} km/s`;
+  const pxPerKpc = (mvpObj.f * h * 0.5) / Math.max(1, dist);
+  const kpcBar = pxPerKpc * 10 > 130 ? 5 : pxPerKpc * 10 < 40 ? 20 : 10;
+  const barLen = kpcBar * pxPerKpc;
+
+  if (darkBg && gl) {
+    ensureGLMounted(P);
+    const boxKey = `${w | 0}_${h | 0}`;
+    if (lastGlBox !== boxKey) {
+      lastGlBox = boxKey;
+      glCanvas.style.display = 'block';
+      glCanvas.style.left = P.node.offsetLeft + 'px';
+      glCanvas.style.top = P.node.offsetTop + 'px';
+      glCanvas.style.width = w + 'px';
+      glCanvas.style.height = h + 'px';
+      lastHudKey = '';
+    }
+    renderWebGL(A, wPx, hPx, mvpObj);
+
+    // Évite de redessiner le canvas 2D transparent au-dessus de WebGL2 à chaque frame (gros gain Safari)
+    const hudKey = A.p.showTree ? '' : `${modeTxt}|${barLen.toFixed(1)}|${A.p.colorMode}|${A.p.gasMode}|${isToomreMerger}|${w | 0}_${h | 0}`;
+    if (hudKey && hudKey === lastHudKey) return;
+    lastHudKey = hudKey;
+    ctx.clearRect(0, 0, w, h);
+  } else {
+    lastHudKey = '';
+    if (glMounted) { glCanvas.style.display = 'none'; lastGlBox = ''; }
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = darkBg ? '#040711' : A.C.paper;
+    ctx.fillRect(0, 0, w, h);
+    const cols = ['#d946ef', '#f59e0b', '#0284c7', '#ea580c', '#eab308'];
+    const rDot = N > 3000 ? 1.3 : 2.0;
+    ctx.save();
+    ctx.globalAlpha = darkBg ? 0.85 : 0.78;
+    for (let t = 0; t < 5; t++) {
+      ctx.fillStyle = cols[t];
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) {
+        if (typ[i] !== t) continue;
+        const p = projectPoint(mvpObj.m, X[3 * i], X[3 * i + 1], X[3 * i + 2], w, h);
+        if (!p || p[0] < -6 || p[0] > w + 6 || p[1] < -6 || p[1] > h + 6) continue;
+        ctx.moveTo(p[0] + rDot, p[1]);
+        ctx.arc(p[0], p[1], rDot, 0, TAU);
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  ctx.save();
+  // Projection 3D des cellules de l'octree Barnes–Hut (collectées en BFS)
+  if (A.p.showTree && octBoxes.length) {
+    ctx.strokeStyle = darkBg ? 'rgba(56,189,248,0.22)' : 'rgba(37,99,235,0.25)';
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    const pts = new Array(8);
+    for (const b of octBoxes) {
+      let ok = true;
+      for (let c = 0; c < 8; c++) {
+        const px = b.cx + ((c & 1) ? b.h : -b.h);
+        const py = b.cy + ((c & 2) ? b.h : -b.h);
+        const pz = b.cz + ((c & 4) ? b.h : -b.h);
+        const pr = projectPoint(mvpObj.m, px, py, pz, w, h);
+        if (!pr) { ok = false; break; }
+        pts[c] = pr;
+      }
+      if (!ok) continue;
+      for (const [a, e] of CUBE_EDGES) {
+        ctx.moveTo(pts[a][0], pts[a][1]);
+        ctx.lineTo(pts[e][0], pts[e][1]);
+      }
+    }
+    ctx.stroke();
+  }
+
+  // Bandeau d'état sobre + barre d'échelle en kpc
+  ctx.font = '600 12px ' + AnimKit.FONT;
+  ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.88)' : A.C.ink;
+  ctx.fillText(modeTxt, 14, 21);
+
+  const bx0 = 14, by0 = h - 18;
+  ctx.strokeStyle = darkBg ? 'rgba(226,232,240,0.75)' : A.C.ink2;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(bx0, by0 - 4); ctx.lineTo(bx0, by0);
+  ctx.lineTo(bx0 + barLen, by0); ctx.lineTo(bx0 + barLen, by0 - 4);
+  ctx.stroke();
+  ctx.font = '600 11.5px ' + AnimKit.FONT;
+  ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.82)' : A.C.ink2;
+  ctx.fillText(`${kpcBar} kpc`, bx0 + barLen + 7, by0 + 1);
+
+  // Mini-légende des couleurs en bas à droite
+  const legItems = A.p.colorMode === 'vel'
+    ? [['#38bdf8', 'lent'], ['#38ef7d', 'moyen'], ['#ff3898', 'rapide (> 320 km/s)']]
+    : A.p.colorMode === 'energy'
+      ? [['#fbbf24', 'cœur lié'], ['#38bdf8', 'lié (E < 0)'], ['#ff475c', 'éjecté (E > 0)']]
+      : isToomreMerger
+        ? [['#6be0ff', 'galaxie 1'], ['#ff8547', 'galaxie 2'], ['#ffeb8c', 'bulbes'], ['#ffffff', 'noyaux']]
+        : A.p.gasMode
+          ? [['#61a3ff', 'gaz'], ['#99f5ff', 'étoiles jeunes'], ['#ffd66b', 'étoiles âgées']]
+          : [['#ffe694', 'cœur'], ['#6be0ff', 'bras'], ['#ffc76b', 'disque externe']];
+  ctx.font = '500 11.5px ' + AnimKit.FONT;
+  let lx = w - 14;
+  for (let k = legItems.length - 1; k >= 0; k--) {
+    const [col, txt] = legItems[k];
+    const tw = ctx.measureText(txt).width;
+    lx -= tw;
+    ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.85)' : A.C.ink;
+    ctx.fillText(txt, lx, by0 + 1);
+    lx -= 12;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.arc(lx + 4, by0 - 3, 4, 0, TAU); ctx.fill();
+    lx -= 10;
+  }
+  ctx.restore();
+}
+
+/* ---------- Rendu SVG droit (4 onglets scientifiques) ---------- */
 function sampleHist(arr, tMin, maxPts = 420) {
   const src = tMin > 0 ? arr.filter(q => q.t >= tMin) : arr;
   if (src.length <= maxPts) return src;
@@ -1179,435 +2362,91 @@ function sampleHist(arr, tMin, maxPts = 420) {
   return out;
 }
 
-/* ---------- Arbre Quadtree de Barnes–Hut O(N log N) ---------- */
-function buildQuadtree(list) {
-  let maxAbs = 2.0;
-  for (let i = 0; i < list.length; i++) {
-    const ax = Math.abs(list[i].x), ay = Math.abs(list[i].y);
-    if (ax > maxAbs) maxAbs = ax;
-    if (ay > maxAbs) maxAbs = ay;
-  }
-  const rootSize = maxAbs * 2.15;
-  const root = { cx: 0, cy: 0, s: rootSize, m: 0, gx: 0, gy: 0, idx: -1, ch: null };
-
-  function insert(node, idx, depth) {
-    const p = list[idx];
-    if (node.m === 0 && node.ch === null) {
-      node.m = p.m;
-      node.gx = p.x;
-      node.gy = p.y;
-      node.idx = idx;
-      return;
-    }
-    // Si c'est une feuille occupée et qu'on n'a pas atteint la profondeur maximale, subdiviser
-    if (node.ch === null) {
-      if (depth >= 12) {
-        const mt = node.m + p.m;
-        node.gx = (node.m * node.gx + p.m * p.x) / mt;
-        node.gy = (node.m * node.gy + p.m * p.y) / mt;
-        node.m = mt;
-        return;
-      }
-      const hs = node.s * 0.5, qs = node.s * 0.25;
-      node.ch = [
-        { cx: node.cx - qs, cy: node.cy - qs, s: hs, m: 0, gx: 0, gy: 0, idx: -1, ch: null },
-        { cx: node.cx + qs, cy: node.cy - qs, s: hs, m: 0, gx: 0, gy: 0, idx: -1, ch: null },
-        { cx: node.cx - qs, cy: node.cy + qs, s: hs, m: 0, gx: 0, gy: 0, idx: -1, ch: null },
-        { cx: node.cx + qs, cy: node.cy + qs, s: hs, m: 0, gx: 0, gy: 0, idx: -1, ch: null }
-      ];
-      const oldIdx = node.idx;
-      node.idx = -1;
-      const oldP = list[oldIdx];
-      const qOld = (oldP.x >= node.cx ? 1 : 0) + (oldP.y >= node.cy ? 2 : 0);
-      insert(node.ch[qOld], oldIdx, depth + 1);
-    }
-    const mt = node.m + p.m;
-    node.gx = (node.m * node.gx + p.m * p.x) / mt;
-    node.gy = (node.m * node.gy + p.m * p.y) / mt;
-    node.m = mt;
-    const q = (p.x >= node.cx ? 1 : 0) + (p.y >= node.cy ? 2 : 0);
-    insert(node.ch[q], idx, depth + 1);
-  }
-
-  for (let i = 0; i < list.length; i++) insert(root, i, 0);
-  return root;
-}
-
-function collectQuadBoxes(node, out, maxBoxes = 260) {
-  if (!node || node.m === 0 || out.length >= maxBoxes) return;
-  out.push({ x: node.cx - node.s * 0.5, y: node.cy - node.s * 0.5, s: node.s });
-  if (node.ch) {
-    for (let k = 0; k < 4; k++) collectQuadBoxes(node.ch[k], out, maxBoxes);
-  }
-}
-
-function computeAccelsBH(list, theta, soft2, recordBoxes = false) {
-  const n = list.length;
-  const ax = new Float64Array(n);
-  const ay = new Float64Array(n);
-  const pot = new Float64Array(n);
-  const root = buildQuadtree(list);
-  if (recordBoxes) {
-    quadBoxes = [];
-    collectQuadBoxes(root, quadBoxes, 320);
-  }
-  const th2 = theta * theta;
-  let ops = 0;
-
-  function walk(node, i, px, py) {
-    if (!node || node.m === 0 || node.idx === i) return;
-    const dx = node.gx - px, dy = node.gy - py;
-    const r2 = dx * dx + dy * dy + soft2;
-    if (node.ch === null || (node.s * node.s) < th2 * r2) {
-      const invR = 1 / Math.sqrt(r2);
-      const mInvR = node.m * invR;
-      const mInvR3 = mInvR * invR * invR;
-      ax[i] += dx * mInvR3;
-      ay[i] += dy * mInvR3;
-      pot[i] -= mInvR;
-      ops++;
-      return;
-    }
-    for (let k = 0; k < 4; k++) walk(node.ch[k], i, px, py);
-  }
-
-  for (let i = 0; i < n; i++) {
-    walk(root, i, list[i].x, list[i].y);
-    list[i].pot = pot[i];
-  }
-  lastForceOps = ops;
-  return { ax, ay, pot };
-}
-
-/* ---------- Génération de l'état initial (Q0, beta0) ou collision de 2 galaxies ---------- */
-function initCluster(A) {
-  rngState = 202619;
-  const n = A.p.nStars;
-  const mode = A.p.initMode;
-  const soft2 = 0.07 * 0.07;
-  const list = [];
-  const mEach = 10.0 / n; // masse totale M_tot = 10
-
-  if (mode === 'merger') {
-    // Deux galaxies spirales (cœur doré + disque bleu/orangé) en collision avec paramètre d'impact
-    const n1 = Math.floor(n * 0.55);
-    for (let i = 0; i < n; i++) {
-      const g1 = i < n1;
-      const idxInGal = g1 ? i : i - n1;
-      const nGal = g1 ? n1 : n - n1;
-      const u = (idxInGal + 0.5) / nGal;
-      const cx = g1 ? -1.10 : 1.10;
-      const cy = g1 ? -0.34 : 0.34;
-      const vx0 = g1 ? 0.56 : -0.56;
-      const vy0 = g1 ? 0.12 : -0.12;
-      const rad = 0.08 + 0.72 * Math.sqrt(u);
-      const th = idxInGal * 2.39996 + 0.25 * rand();
-      const x = cx + rad * Math.cos(th);
-      const y = cy + rad * Math.sin(th);
-      const vCirc = 1.48 * Math.sqrt(rad / (rad * rad + 0.16));
-      const cIdx = u < 0.22 ? 0 : (g1 ? 2 : 1);
-      list.push({
-        m: mEach,
-        x, y,
-        vx: vx0 - vCirc * Math.sin(th) + 0.07 * randGauss(),
-        vy: vy0 + vCirc * Math.cos(th) + 0.07 * randGauss(),
-        pot: 0, cIdx,
-        bound: true, gal: g1 ? 0 : 1
-      });
-    }
-    computeAccelsBH(list, A.p.thetaBH, soft2, true);
-    return list;
-  }
-
-  // Nuage unique de rayon R0 ≈ 1.38 avec profil de densité doux (N jusqu'à 2400)
-  for (let i = 0; i < n; i++) {
-    const u = (i + 0.5) / n;
-    const rad = 1.38 * Math.sqrt(u) * (0.92 + 0.16 * rand());
-    const th = i * 2.3999632 + 0.2 * rand();
-    const x = rad * Math.cos(th);
-    const y = rad * Math.sin(th);
-    // Couleur du cœur (0: doré) -> disque intermédiaire (1: orangé) -> halo externe (2: bleu cyan)
-    const cIdx = u < 0.25 ? 0 : u < 0.60 ? 1 : 2;
-    list.push({ m: mEach, x, y, vx: 0, vy: 0, pot: 0, cIdx, bound: true, gal: 0 });
-  }
-
-  // Calcul O(N log N) de l'énergie potentielle initiale |E_p0| via Barnes–Hut
-  computeAccelsBH(list, 0.55, soft2, true);
-  let absEp = 0;
-  for (let i = 0; i < n; i++) absEp += -0.5 * list[i].m * list[i].pot;
-
-  // 1) Énergie cinétique d'agitation aléatoire E_c,rand = 0.5 * Q0 * |E_p0|
-  // 2) Énergie cinétique de rotation ordonnée E_c,rot = beta0 * |E_p0|
-  const vRand = list.map(() => [randGauss(), randGauss()]);
-  let mx = 0, my = 0;
-  for (const [vx, vy] of vRand) { mx += vx; my += vy; }
-  mx /= n; my /= n;
-  let ecRandRaw = 0;
-  for (const v of vRand) {
-    v[0] -= mx; v[1] -= my;
-    ecRandRaw += 0.5 * mEach * (v[0] * v[0] + v[1] * v[1]);
-  }
-  const targetEcRand = 0.5 * A.p.Q0 * absEp;
-  const kRand = ecRandRaw > 1e-9 ? Math.sqrt(targetEcRand / ecRandRaw) : 0;
-
-  const vRot = list.map(p => {
-    const r = Math.hypot(p.x, p.y);
-    if (r < 1e-6) return [0, 0];
-    const amp = r / Math.sqrt(r * r + 0.22);
-    return [-amp * (p.y / r), amp * (p.x / r)];
-  });
-  let ecRotRaw = 0;
-  for (const v of vRot) ecRotRaw += 0.5 * mEach * (v[0] * v[0] + v[1] * v[1]);
-  const targetEcRot = A.p.beta0 * absEp;
-  const kRot = ecRotRaw > 1e-9 ? Math.sqrt(targetEcRot / ecRotRaw) : 0;
-
-  for (let i = 0; i < n; i++) {
-    list[i].vx = kRand * vRand[i][0] + kRot * vRot[i][0];
-    list[i].vy = kRand * vRand[i][1] + kRot * vRot[i][1];
-  }
-  return list;
-}
-
-/** Diagnostic O(N) ultra-rapide utilisant le potentiel Φ_i déjà calculé par Barnes–Hut */
-function measureClusterDiagnostics(list) {
-  const n = list.length;
-  let Ec = 0, absEp = 0, boundCount = 0;
-  let c2 = 0, s2 = 0;
-
-  for (let i = 0; i < n; i++) {
-    const a = list[i];
-    const v2 = a.vx * a.vx + a.vy * a.vy;
-    Ec += 0.5 * a.m * v2;
-    absEp += -0.5 * a.m * a.pot;
-    const eSpec = 0.5 * v2 + a.pot;
-    a.bound = eSpec < 0;
-    if (a.bound) boundCount++;
-    const th = Math.atan2(a.y, a.x);
-    c2 += Math.cos(2 * th);
-    s2 += Math.sin(2 * th);
-  }
-  const Q = absEp > 1e-6 ? (2 * Ec) / absEp : 0;
-  const fBound = (boundCount / Math.max(1, n)) * 100;
-  const m2Bar = Math.hypot(c2, s2) / Math.max(1, n);
-  return { Q, fBound, m2Bar, Ec, Ep: -absEp };
-}
-
-let prevAx = null, prevAy = null;
-
-function stepClusterVerlet(dt, theta, soft2, recordBoxes) {
-  const n = stars.length;
-  if (!prevAx || prevAx.length !== n) {
-    const initA = computeAccelsBH(stars, theta, soft2, false);
-    prevAx = initA.ax;
-    prevAy = initA.ay;
-  }
-  for (let i = 0; i < n; i++) {
-    const s = stars[i];
-    s.vx += 0.5 * dt * prevAx[i];
-    s.vy += 0.5 * dt * prevAy[i];
-    s.x += dt * s.vx;
-    s.y += dt * s.vy;
-  }
-  // Une seule construction d'arbre Barnes–Hut par pas Verlet (réutilise l'accélération du pas précédent !)
-  const a1 = computeAccelsBH(stars, theta, soft2, recordBoxes);
-  for (let i = 0; i < n; i++) {
-    const s = stars[i];
-    s.vx += 0.5 * dt * a1.ax[i];
-    s.vy += 0.5 * dt * a1.ay[i];
-  }
-  prevAx = a1.ax;
-  prevAy = a1.ay;
-}
-
-function recordHist() {
-  const d = measureClusterDiagnostics(stars);
-  hist.push({ t: simTime, Q: d.Q, fBound: d.fBound, m2Bar: d.m2Bar });
-}
-
-function resetSim(A) {
-  simTime = 0;
-  prevAx = null;
-  prevAy = null;
-  stars = initCluster(A);
-  hist = [];
-  recordHist();
-}
-
-/* ---------- Rendu Canvas gauche ---------- */
-function drawScene(A) {
-  const P = A.panels.scene;
-  const ctx = P.ctx;
-  const w = P.w, h = P.h;
-  const darkBg = !!A.p.darkSky;
-  ctx.clearRect(0, 0, w, h);
-
-  if (!darkBg) {
-    ctx.fillStyle = A.C.paper;
-    ctx.fillRect(0, 0, w, h);
-  } else {
-    ctx.fillStyle = '#040711';
-    ctx.fillRect(0, 0, w, h);
-    if (ctx.createRadialGradient) {
-      const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
-      if (g && g.addColorStop) {
-        g.addColorStop(0, '#0d1832');
-        g.addColorStop(0.55, '#070c1c');
-        g.addColorStop(1, '#03050c');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, w, h);
-      }
-    }
-  }
-
-  const baseSc = Math.min(w, h) * 0.22;
-  const sc = baseSc * (P.zoom || 1);
-  const ox = w * 0.5 + (P.panX || 0);
-  const oy = h * 0.5 + (P.panY || 0);
-  viewMap = { ox, oy, sc };
-  const sx = x => ox + x * sc;
-  const sy = y => oy - y * sc;
-
-  ctx.save();
-  // Subdivision du Quadtree de Barnes–Hut si cochée
-  if (A.p.showTree && quadBoxes.length) {
-    ctx.strokeStyle = darkBg ? 'rgba(56,189,248,0.22)' : 'rgba(37,99,235,0.25)';
-    ctx.lineWidth = 0.9;
-    for (const b of quadBoxes) {
-      ctx.strokeRect(sx(b.x), sy(b.y + b.s), b.s * sc, b.s * sc);
-    }
-  }
-
-  // Rendu GPU ultra-rapide par lots (batching par couleur : seulement 4 appels fill() pour 2400 étoiles !)
-  const n = stars.length;
-  const rHalo = n > 1200 ? 4.2 : n > 500 ? 5.2 : 6.5;
-  const rMid  = n > 1200 ? 2.2 : n > 500 ? 2.7 : 3.4;
-  const rCore = n > 1200 ? 1.15 : n > 500 ? 1.4 : 1.75;
-
-  if (darkBg) {
-    ctx.globalCompositeOperation = 'lighter';
-    for (let c = 0; c < 3; c++) {
-      ctx.fillStyle = STAR_COLS[c];
-      // Halo externe
-      ctx.globalAlpha = 0.14;
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const s = stars[i];
-        if (s.cIdx !== c) continue;
-        const xPx = sx(s.x), yPx = sy(s.y);
-        if (xPx < -16 || xPx > w + 16 || yPx < -16 || yPx > h + 16) continue;
-        ctx.moveTo(xPx + rHalo, yPx);
-        ctx.arc(xPx, yPx, rHalo, 0, TAU);
-      }
-      ctx.fill();
-
-      // Halo intermédiaire
-      ctx.globalAlpha = 0.42;
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const s = stars[i];
-        if (s.cIdx !== c) continue;
-        const xPx = sx(s.x), yPx = sy(s.y);
-        if (xPx < -16 || xPx > w + 16 || yPx < -16 || yPx > h + 16) continue;
-        ctx.moveTo(xPx + rMid, yPx);
-        ctx.arc(xPx, yPx, rMid, 0, TAU);
-      }
-      ctx.fill();
-    }
-    // Cœurs blancs incandescents en un seul lot
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = 0.90;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) {
-      const s = stars[i];
-      const xPx = sx(s.x), yPx = sy(s.y);
-      if (xPx < -10 || xPx > w + 10 || yPx < -10 || yPx > h + 10) continue;
-      ctx.moveTo(xPx + rCore, yPx);
-      ctx.arc(xPx, yPx, rCore, 0, TAU);
-    }
-    ctx.fill();
-  } else {
-    ctx.globalAlpha = 0.88;
-    for (let c = 0; c < 3; c++) {
-      ctx.fillStyle = STAR_COLS[c];
-      ctx.beginPath();
-      for (let i = 0; i < n; i++) {
-        const s = stars[i];
-        if (s.cIdx !== c) continue;
-        const xPx = sx(s.x), yPx = sy(s.y);
-        if (xPx < -10 || xPx > w + 10 || yPx < -10 || yPx > h + 10) continue;
-        ctx.moveTo(xPx + rMid, yPx);
-        ctx.arc(xPx, yPx, rMid, 0, TAU);
-      }
-      ctx.fill();
-    }
-  }
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
-
-  // Bandeau d'état
-  ctx.font = '600 12.5px ' + AnimKit.FONT;
-  ctx.fillStyle = darkBg ? '#e2e8f0' : A.C.ink;
-  const modeTxt = A.p.initMode === 'merger'
-    ? `Collision de 2 galaxies (N = ${stars.length}) · queues de marée`
-    : `Amas N = ${stars.length} · État initial : Q₀ = ${FM.fix(A.p.Q0, 2)}, β₀ = ${FM.fix(A.p.beta0, 2)}`;
-  ctx.fillText(modeTxt, 14, 22);
-  ctx.restore();
-}
-
-/* ---------- Rendu SVG droit ---------- */
-let mapG = null; // repère SVG de la carte de stabilité (onglet 2) pour clic interactif
-let mapCacheKey = '', mapCacheSvg = '';
+let mapG = null, mapCacheKey = '', mapCacheSvg = '';
 
 function drawGraph(A) {
+  if (A.p.graphView === 'none') return;
   const S = A.S, C = A.C;
   const P = A.panels.graph;
   const W = P.w, H = P.h;
+  const gv = A.p.graphView;
   let svg = '';
 
-  if (A.tab === 0) {
-    // Évolution du rapport du viriel Q(t) = 2 Ec / |Ep| vers 1 + mode de barre m2
+  if (gv === 'viriel') {
     const lastT = hist.length ? hist[hist.length - 1].t : 0;
-    const tMin = A.p.keepHist ? 0 : Math.max(0, lastT - 10);
-    const tMax = A.p.keepHist ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + 10;
+    const tMin = A.p.keepHist ? 0 : Math.max(0, lastT - 400);
+    const tMax = A.p.keepHist ? Math.max(200, Math.ceil(lastT / 100) * 100) : tMin + 400;
     const pts = sampleHist(hist, tMin);
-    let yMax = 2.5;
+    let yMax = 2.4;
     for (const q of pts) yMax = Math.max(yMax, Math.min(4.0, Math.ceil(q.Q * 2) * 0.5));
 
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 22, w: W - 20, h: H - 36,
       xmin: tMin, xmax: tMax, ymin: 0, ymax: yMax,
-      xlab: 'Temps  t', ylab: `Rapport du viriel  Q(t) = 2 ${S.v('E', 'c')} / |${S.v('E', 'p')}|`, ny: 5
+      xlab: 'Temps  t (Ma)', ylab: `Q(t) = 2 ${S.v('E', 'c')} / |W|`, ny: 5
     });
     svg += S.clip('cl_am_q', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Relaxation violente vers l’équilibre du viriel (Q = 1)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Viriel Q(t) & mode de barre m₂', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
 
-    // Asymptote du théorème du viriel Q = 1
     svg += S.line(G.x0, G.Y(1.0), G.x0 + G.w, G.Y(1.0), { c: C.v, w: 1.6, dash: '5,4' });
-    svg += S.text(G.x0 + G.w - 6, G.Y(1.0) - 7, 'équilibre du viriel (Q = 1)', { anchor: 'end', size: 12, c: C.v, weight: 700 });
-    // Limite de liaison Q = 2 (E_m = 0)
+    svg += S.text(G.x0 + G.w - 6, G.Y(1.0) - 7, 'équilibre du viriel (Q = 1)', { anchor: 'end', size: 11.5, c: C.v, weight: 700 });
     if (yMax >= 2.05) {
       svg += S.line(G.x0, G.Y(2.0), G.x0 + G.w, G.Y(2.0), { c: C.F, w: 1.3, dash: '4,4' });
-      svg += S.text(G.x0 + G.w - 6, G.Y(2.0) - 7, `seuil d’évasion (Q = 2, ${S.v('E', 'm')} = 0)`, { anchor: 'end', size: 12, c: C.F });
+      svg += S.text(G.x0 + G.w - 6, G.Y(2.0) - 7, 'seuil d’évasion (Q = 2)', { anchor: 'end', size: 11.5, c: C.F });
     }
-
     if (pts.length >= 2) {
       let inner = '';
       inner += S.curve(pts.map(q => [q.t, q.Q]), G, { c: C.c, w: 2.5 });
       inner += S.curve(pts.map(q => [q.t, q.m2Bar * 2.0]), G, { c: '#38bdf8', w: 1.9, dash: '5,3' });
       svg += `<g clip-path="url(#cl_am_q)">${inner}</g>`;
     }
-  } else if (A.tab === 1) {
-    // Onglet 2 : Carte de stabilité 2D dans le plan (Q0 ∈ [0, 2.4], beta0 ∈ [0, 0.45])
+
+  } else if (gv === 'rot') {
+    let vMax = 260;
+    for (const b of rotCurve) {
+      if (b.vMean !== null) vMax = Math.max(vMax, b.vMean + b.vSig * 0.6);
+      vMax = Math.max(vMax, b.vTot * 1.15);
+    }
+    vMax = Math.min(500, Math.ceil(vMax / 50) * 50);
+
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 22, w: W - 20, h: H - 36,
+      xmin: 0, xmax: 22, ymin: 0, ymax: vMax,
+      xlab: 'Rayon  r (kpc)', ylab: 'Vitesse  v(r) (km/s)', ny: 5
+    });
+    svg += S.clip('cl_am_rot', G) + G.svg;
+    svg += S.text(G.x0, 14, `Courbe de rotation v(r) · vₕ = ${FM.fix(A.p.vHalo, 0)} km/s`, { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
+
+    let inner = '';
+    if (rotCurve.length >= 2) {
+      inner += S.curve(rotCurve.map(b => [b.r, b.vBar]), G, { c: '#f59e0b', w: 2.1, dash: '6,4' });
+      if (A.p.vHalo > 0) {
+        inner += S.curve(rotCurve.map(b => [b.r, b.vTot]), G, { c: C.v, w: 2.4 });
+      }
+      const meas = rotCurve.filter(b => b.vMean !== null);
+      if (meas.length >= 2) {
+        inner += S.curve(meas.map(b => [b.r, b.vMean]), G, { c: '#38bdf8', w: 2.4 });
+      }
+      for (const b of meas) {
+        const xp = G.X(b.r), ym = G.Y(b.vMean);
+        const y1 = G.Y(Math.max(0, b.vMean - b.vSig * 0.5));
+        const y2 = G.Y(Math.min(vMax, b.vMean + b.vSig * 0.5));
+        inner += S.line(xp, y1, xp, y2, { c: '#38bdf8', w: 1.4, op: 0.55 });
+        inner += S.circle(xp, ym, 3.8, { fill: '#38bdf8', c: C.paper, w: 1.2 });
+      }
+    }
+    svg += `<g clip-path="url(#cl_am_rot)">${inner}</g>`;
+
+  } else if (gv === 'map') {
+    const G = S.graph({
+      x: 10, y: 22, w: W - 20, h: H - 36,
       xmin: 0, xmax: 2.4, ymin: 0, ymax: 0.45,
-      xlab: `Rapport du viriel initial  Q₀ = 2 ${S.v('E', 'c,rand')} / |${S.v('E', 'p₀')}|`, ylab: `Rotation initiale  β₀ = ${S.v('E', 'c,rot')} / |${S.v('E', 'p₀')}|`, ny: 5
+      xlab: 'Viriel initial  Q₀', ylab: 'Rotation initiale  β₀', ny: 5
     });
     mapG = G;
     svg += S.clip('cl_am_map', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Carte de stabilité 2D selon l’état initial (cliquer pour tester)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Carte de stabilité 2D (cliquer pour tester)', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
 
-    // Grille 2D de régimes physiques mise en cache (ne dépend que de la géométrie du panneau)
     const cKey = `${G.x0.toFixed(1)}_${G.y0.toFixed(1)}_${G.w.toFixed(1)}_${G.h.toFixed(1)}_${C.ink}`;
     if (mapCacheKey !== cKey) {
       mapCacheKey = cKey;
@@ -1618,56 +2457,50 @@ function drawGraph(A) {
         for (let iy = 0; iy < ny; iy++) {
           const q0 = ((ix + 0.5) / nx) * 2.4;
           const b0 = ((iy + 0.5) / ny) * 0.45;
-          const col = (0.5 * q0 + b0 > 1.0)
-            ? '#ef4444'
-            : (b0 > 0.14)
-              ? '#a855f7'
-              : (q0 < 0.58)
-                ? '#f59e0b'
-                : '#10b981';
-          const xPx = G.x0 + (ix / nx) * G.w;
-          const yPx = G.y0 + ((ny - 1 - iy) / ny) * G.h;
-          bg += S.rect(xPx, yPx, cw, ch, { fill: col, fop: 0.28 });
+          const col = (0.5 * q0 + b0 > 1.0) ? '#ef4444' : (b0 > 0.14) ? '#a855f7' : (q0 < 0.58) ? '#f59e0b' : '#10b981';
+          bg += S.rect(G.x0 + (ix / nx) * G.w, G.y0 + ((ny - 1 - iy) / ny) * G.h, cw, ch, { fill: col, fop: 0.26 });
         }
       }
       bg += S.line(G.X(0), G.Y(0.14), G.X(1.72), G.Y(0.14), { c: '#a855f7', w: 2.0, dash: '5,4' });
       bg += S.line(G.X(1.1), G.Y(0.45), G.X(2.0), G.Y(0), { c: C.F, w: 2.2, dash: '6,4' });
       bg += S.line(G.X(0.1), G.Y(0.45), G.X(1.0), G.Y(0), { c: C.v, w: 2.0 });
-      bg += S.text(G.X(0.28), G.Y(0.06), 'Effondrement froid', { anchor: 'middle', size: 12, c: C.ink, weight: 700 });
-      bg += S.text(G.X(1.05), G.Y(0.06), 'Amas stationnaire (viriel)', { anchor: 'middle', size: 12, c: C.v, weight: 700 });
-      bg += S.text(G.X(0.72), G.Y(0.28), 'Instabilité de barre (β₀ > 0.14)', { anchor: 'middle', size: 12, c: '#a855f7', weight: 700 });
-      bg += S.text(G.X(1.98), G.Y(0.32), `Dispersion (${S.v('E', 'm')} > 0)`, { anchor: 'middle', size: 12, c: C.F, weight: 700 });
+      bg += S.text(G.X(0.28), G.Y(0.06), 'Effondrement froid', { anchor: 'middle', size: 11.5, c: C.ink, weight: 700 });
+      bg += S.text(G.X(1.05), G.Y(0.06), 'Amas stationnaire', { anchor: 'middle', size: 11.5, c: C.v, weight: 700 });
+      bg += S.text(G.X(0.74), G.Y(0.29), 'Instabilité de barre (β₀ > 0,14)', { anchor: 'middle', size: 11.5, c: '#a855f7', weight: 700 });
+      bg += S.text(G.X(1.98), G.Y(0.32), `Dispersion (${S.v('E', 'm')} > 0)`, { anchor: 'middle', size: 11.5, c: C.F, weight: 700 });
       mapCacheSvg = bg;
     }
 
-    // Point de l'état initial actuel (Q0, beta0)
-    const cx = G.X(clamp(A.p.Q0, 0, 2.4));
-    const cy = G.Y(clamp(A.p.beta0, 0, 0.45));
-    const marker = S.circle(cx, cy, 6.5, { fill: C.c, c: '#ffffff', w: 2 });
-    svg += `<g clip-path="url(#cl_am_map)">${mapCacheSvg}${marker}</g>`;
+    const regCol = { disp: '#ef4444', bar: '#a855f7', coll: '#f59e0b', eq: '#10b981' };
+    let marks = '';
+    for (const tp of testedPoints) {
+      marks += S.circle(G.X(tp.q0), G.Y(tp.b0), 4.2, { fill: regCol[tp.regime] || C.c, c: '#ffffff', w: 1.3 });
+    }
+    const cx0 = G.X(clamp(A.p.Q0, 0, 2.4)), cy0 = G.Y(clamp(A.p.beta0, 0, 0.45));
+    marks += S.circle(cx0, cy0, 6.8, { fill: C.c, c: '#ffffff', w: 2.2 });
+    svg += `<g clip-path="url(#cl_am_map)">${mapCacheSvg}${marks}</g>`;
+
   } else {
-    // Onglet 3 : Nombre d'opérations par pas : Barnes-Hut O(N log N) vs Direct O(N²) jusqu'à N = 2400
-    const yMaxOp = 350000;
+    const yMaxOp = 1500000;
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: 100, xmax: 2400, ymin: 0, ymax: yMaxOp,
-      xlab: 'Nombre d’étoiles  N', ylab: 'Interactions calculées par pas', ny: 5
+      x: 10, y: 22, w: W - 20, h: H - 36,
+      xmin: 500, xmax: 8000, ymin: 0, ymax: yMaxOp,
+      xlab: 'Particules  N', ylab: 'Interactions / pas', ny: 5
     });
     svg += S.clip('cl_am_bh', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, `Gain algorithmique Barnes–Hut O(N log N) vs Direct N(N−1)/2`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Barnes–Hut O(N log N) vs Direct O(N²)', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
 
     const cDirect = [], cBH = [];
-    const thFactor = 1 / Math.max(0.22, A.p.thetaBH + 0.15);
-    for (let n = 100; n <= 2400; n += 100) {
+    const thScale = 1 / Math.pow(Math.max(0.28, A.p.thetaBH), 1.45);
+    for (let n = 500; n <= 8000; n += 250) {
       cDirect.push([n, 0.5 * n * (n - 1)]);
-      cBH.push([n, n * Math.log2(n) * 3.1 * thFactor]);
+      cBH.push([n, n * Math.log2(n) * 3.8 * thScale]);
     }
     let inner = '';
     inner += S.curve(cDirect, G, { c: C.F, w: 2.3, dash: '6,4' });
     inner += S.curve(cBH, G, { c: C.v, w: 2.6 });
-    const nCur = stars.length;
-    inner += S.circle(G.X(nCur), G.Y(Math.min(yMaxOp * 0.98, lastForceOps)), 5.5, { fill: C.v, c: C.paper, w: 1.5 });
-    inner += S.circle(G.X(nCur), G.Y(Math.min(yMaxOp * 0.98, 0.5 * nCur * (nCur - 1))), 5, { fill: C.F, c: C.paper, w: 1.5 });
+    inner += S.circle(G.X(N), G.Y(Math.min(yMaxOp * 0.98, lastForceOps)), 5.8, { fill: C.v, c: C.paper, w: 1.6 });
+    inner += S.circle(G.X(N), G.Y(Math.min(yMaxOp * 0.98, 0.5 * N * (N - 1))), 5.2, { fill: C.F, c: C.paper, w: 1.5 });
     svg += `<g clip-path="url(#cl_am_bh)">${inner}</g>`;
   }
 
@@ -1677,122 +2510,212 @@ function drawGraph(A) {
 /* ---------- Métriques, légende, horloge ---------- */
 function updateReadout(A) {
   const C = A.C;
-  const last = hist.length ? hist[hist.length - 1] : { Q: A.p.Q0, fBound: 100, m2Bar: 0 };
-  const n = stars.length;
-  const n2Ops = Math.round(0.5 * n * (n - 1));
-  A.clock(`t = ${FM.fix(simTime, 2)} · N = ${n}`);
+  const gv = A.p.graphView;
+  const last = hist.length ? hist[hist.length - 1] : { Q: A.p.Q0, fBound: 100, m2Bar: 0, fStar: 100 };
+  const n2Ops = Math.round(0.5 * N * (N - 1));
+  A.clock(`t = ${FM.fix(simTime * MA, 0)} Ma · N = ${N}`);
 
-  if (A.tab === 0 || A.tab === 1) {
-    const regime = (0.5 * A.p.Q0 + A.p.beta0 > 1.0)
-      ? `Dispersion (${mv('E', 'm')} > 0)`
-      : A.p.beta0 > 0.14
-        ? 'Instabilité de barre (m=2)'
-        : A.p.Q0 < 0.58
-          ? 'Effondrement → viriel'
-          : 'Amas stationnaire';
+  if (gv === 'rot') {
+    const outer = rotCurve.filter(b => b.r >= 8 && b.vMean !== null);
+    const vExt = outer.length ? outer.reduce((s, b) => s + b.vMean, 0) / outer.length : 0;
+    const vBarExt = outer.length ? outer.reduce((s, b) => s + b.vBar, 0) / outer.length : 0;
     A.metrics([
-      { label: 'Viriel instantané Q(t)', value: FM.fix(last.Q, 2), hint: `cible d’équilibre : Q = 1.00 · liées : ${FM.fix(last.fBound, 0)} %` },
-      { label: 'Régime / Mode barre m₂', value: FM.fix(last.m2Bar, 2), hint: regime, warn: A.p.beta0 > 0.14 || 0.5 * A.p.Q0 + A.p.beta0 > 1 }
+      { label: 'Vitesse externe (r > 8 kpc)', value: FM.fix(vExt, 0), unit: 'km/s', hint: `baryons seuls : ${FM.fix(vBarExt, 0)} km/s` },
+      { label: 'Halo de matière noire', value: FM.fix(A.p.vHalo, 0), unit: 'km/s', hint: A.p.vHalo > 0 ? 'courbe plate + stabilise la barre' : 'aucun (décroissance képlérienne)' }
     ]);
     A.legend([
-      { c: C.c, label: `Rapport du viriel Q(t) = 2 ${mv('E', 'c')} / |${mv('E', 'p')}|` },
-      { c: C.v, label: 'Équilibre du viriel (Q = 1)' },
-      { c: '#38bdf8', label: 'Asymétrie de barre 2·m₂(t)' }
+      { c: '#38bdf8', label: 'Vitesse mesurée ⟨vθ(r)⟩ ± σ/2' },
+      { c: '#f59e0b', label: 'Baryons seuls', dash: true },
+      { c: C.v, label: 'Baryons + halo' }
     ]);
-  } else {
+  } else if (gv === 'bh') {
     const speedup = n2Ops / Math.max(1, lastForceOps);
     A.metrics([
-      { label: 'Évaluations Barnes–Hut', value: FM.fix(lastForceOps, 0), hint: `contre ${FM.fix(n2Ops, 0)} en O(N²) direct` },
-      { label: 'Accélération ×', value: '× ' + FM.fix(speedup, 1), hint: `angle d’ouverture θ = ${FM.fix(A.p.thetaBH, 2)}` }
+      { label: 'Interactions Barnes–Hut', value: FM.fix(lastForceOps, 0), hint: `vs ${FM.fix(n2Ops, 0)} en O(N²) · ${FM.fix(lastStepMs, 1)} ms/pas` },
+      { label: 'Accélération ×', value: '× ' + FM.fix(speedup, 1), hint: `octree 3D groupé · θ = ${FM.fix(A.p.thetaBH, 2)}` }
     ]);
     A.legend([
-      { c: C.v, label: 'Quadtree de Barnes–Hut O(N log N)' },
-      { c: C.F, label: 'Calcul direct par paires N(N−1)/2' }
+      { c: C.v, label: 'Octree Barnes–Hut O(N log N)' },
+      { c: C.F, label: 'Calcul direct N(N−1)/2', dash: true }
+    ]);
+  } else {
+    const regime = A.p.initMode === 'merger'
+      ? 'Collision / marées 3D'
+      : (0.5 * A.p.Q0 + A.p.beta0 > 1.0)
+        ? `Dispersion (${mv('E', 'm')} > 0)`
+        : (A.p.beta0 > 0.14 && A.p.vHalo < 110)
+          ? 'Instabilité de barre (m₂)'
+          : A.p.gasMode
+            ? `Disque (${FM.fix(last.fStar, 0)} % étoiles)`
+            : A.p.Q0 < 0.58
+              ? 'Effondrement → viriel'
+              : 'Amas stationnaire';
+    A.metrics([
+      { label: 'Viriel Q(t)', value: FM.fix(last.Q, 2), hint: `cible 1.00 · liées : ${FM.fix(last.fBound, 0)} %` },
+      { label: 'Barre m₂ / Régime', value: FM.fix(last.m2Bar, 2), hint: regime, warn: last.m2Bar > 0.24 || last.fBound < 55 }
+    ]);
+    A.legend(gv === 'none' ? [] : [
+      { c: C.c, label: `Viriel Q(t)` },
+      { c: C.v, label: 'Équilibre Q = 1' },
+      { c: '#38bdf8', label: 'Barre 2·m₂(t)' }
     ]);
   }
 }
 
+/* ---------- Reset ---------- */
+function resetSim(A) {
+  simTime = 0;
+  cam.baseDist = A.p.initMode === 'merger' ? 110 : 48;
+  cam.target = [0, 0, 0];
+  initCluster(A);
+  hist = [];
+  recordHist(A);
+  clearTrails();
+}
+
 /* ---------- Assemblage AnimKit ---------- */
 AnimKit.app({
-  code: '',
+  code: 'Mécanique céleste',
   sommaire: 'divers',
-  chapitre: 'Structuration à grand N',
-  titre: 'Structuration à grand N — Amas, galaxies et Barnes–Hut',
-  sousTitre: 'Relaxation vers l’équilibre du viriel, instabilité de barre d’Ostriker–Peebles, carte de stabilité 2D (Q₀, β₀) et quadtree O(N log N)',
-  partie: 'BleuMarine',
+  chapitre: 'Amas et galaxies',
+  titre: 'Amas et galaxies',
+  sousTitre: 'Barnes–Hut · Viriel · Matière noire',
+  partie: 'VioletImperial',
   menuCommun: true,
   temps: true,
-  pas: 0.03,
+  pas: 0.05,
   vitesse: 1,
-  fichier: 'AmasGalaxies',
-  onglets: ['Structuration à grand N et viriel', 'Carte de stabilité 2D (Q₀, β₀)', 'Algorithme de Barnes–Hut O(N log N)'],
+  fichier: 'AmasGalaxies3D',
   panneaux: [
-    { id: 'scene', type: 'canvas', titre: 'Nuage auto-gravitant à grand N (molette : zoom · glisser : déplacer)', poids: 1.15, ratioTel: 0.95, zoom: true },
-    { id: 'graph', type: 'svg', titre: 'Viriel Q(t) / Carte de stabilité (Q₀, β₀) / Complexité Barnes–Hut', poids: 1.05, ratioTel: 0.85 }
+    { id: 'scene', type: 'canvas', titre: 'Scène 3D', poids: 1.25, ratioTel: 0.95, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Analyse', poids: 0.95, ratioTel: 0.85, si: A => A.p.graphView !== 'none' }
   ],
+  touches: {
+    '1': A => A.set('graphView', 'viriel'),
+    '2': A => A.set('graphView', 'rot'),
+    '3': A => A.set('graphView', 'map'),
+    '4': A => A.set('graphView', 'bh'),
+    '5': A => A.set('graphView', 'none')
+  },
   reglages: [
     {
-      titre: 'États initiaux',
+      titre: 'Scénarios',
       presets: [
-        { label: 'Effondrement froid (Q₀ = 0.2)', valeurs: { initMode: 'cloud', Q0: 0.20, beta0: 0.02, nStars: 900 }, lecture: true },
-        { label: 'Amas à l’équilibre (Q₀ = 1.0)', valeurs: { initMode: 'cloud', Q0: 1.00, beta0: 0.04, nStars: 900 }, lecture: true },
-        { label: 'Barre galactique (β₀ = 0.30)', valeurs: { initMode: 'cloud', Q0: 0.45, beta0: 0.30, nStars: 1200 }, lecture: true },
-        { label: 'Dispersion chaude (Q₀ = 2.2)', valeurs: { initMode: 'cloud', Q0: 2.20, beta0: 0.05, nStars: 800 }, lecture: true },
-        { label: 'Collision de 2 galaxies (N = 1400)', valeurs: { initMode: 'merger', nStars: 1400 }, lecture: true }
+        { label: 'Formation spirale (gaz → disque)', valeurs: { initMode: 'cloud', gasMode: true, Q0: 0.06, beta0: 0.24, vHalo: 220, coolRate: 0.10, nStars: 2500, colorMode: 'nature' }, action() { cam.pitch = 0.72; }, lecture: true },
+        { label: 'Galaxie spirale (halo 200)', valeurs: { initMode: 'cloud', gasMode: false, Q0: 0.10, beta0: 0.36, vHalo: 200, nStars: 2500, colorMode: 'nature' }, action() { cam.pitch = 1.42; }, lecture: true },
+        { label: 'Barre instable (sans halo)', valeurs: { initMode: 'cloud', gasMode: false, Q0: 0.16, beta0: 0.34, vHalo: 0, nStars: 2500, colorMode: 'nature' }, action() { cam.pitch = 1.48; }, lecture: true },
+        { label: 'Effondrement froid (Q₀ = 0,2)', valeurs: { initMode: 'cloud', gasMode: false, Q0: 0.20, beta0: 0.02, vHalo: 0, nStars: 2000, colorMode: 'nature' }, action() { cam.pitch = 0.7; }, lecture: true },
+        { label: 'Collision 3D de 2 galaxies', valeurs: { initMode: 'merger', gasMode: false, impactB: 14, retrograde: false, nStars: 4000, colorMode: 'nature' }, action() { cam.pitch = 0.85; }, lecture: true },
+        { label: 'Dispersion chaude (Q₀ = 2,2)', valeurs: { initMode: 'cloud', gasMode: false, Q0: 2.20, beta0: 0.04, vHalo: 0, nStars: 2000, colorMode: 'energy' }, action() { cam.pitch = 0.7; }, lecture: true }
       ]
     },
     {
-      titre: 'Paramètres de l’état initial',
+      titre: 'Graphe d’analyse',
       items: [
         {
-          id: 'initMode', type: 'select', label: 'Configuration initiale', value: 'cloud', reinit: true,
-          options: [['cloud', 'Nuage auto-gravitant (Q₀, β₀)'], ['merger', 'Collision de 2 galaxies']]
+          id: 'graphView', type: 'select', label: 'Courbe affichée (touches 1–5)', value: 'none',
+          options: [
+            ['none', '5 · Masqué (plein cadre 3D)'],
+            ['viriel', '1 · Viriel Q(t) & barre m₂'],
+            ['rot', '2 · Courbe de rotation v(r)'],
+            ['map', '3 · Carte de stabilité 2D (Q₀, β₀)'],
+            ['bh', '4 · Complexité Barnes–Hut']
+          ]
         },
-        { id: 'nStars', label: 'Nombre d’étoiles N', min: 200, max: 2400, step: 100, value: 900, digits: 0, reinit: true },
-        { id: 'Q0', label: 'Rapport du viriel initial Q₀', min: 0.05, max: 2.35, step: 0.05, value: 0.20, digits: 2, reinit: true },
-        { id: 'beta0', label: `Rotation initiale β₀ = ${mv('E', 'rot')}/|${mv('E', 'p')}|`, min: 0.00, max: 0.42, step: 0.02, value: 0.02, digits: 2, reinit: true }
+        { id: 'keepHist', type: 'check', label: 'Conserver tout l’historique', value: true, si: A => A.p.graphView === 'viriel' },
+        {
+          type: 'boutons', si: A => A.p.graphView === 'map',
+          items: [{ label: 'Effacer les relevés de la carte', action() { testedPoints = []; } }]
+        }
       ]
     },
     {
-      titre: 'Arbre de Barnes–Hut & affichage',
+      titre: 'Physique',
       items: [
-        { id: 'thetaBH', label: 'Angle d’ouverture Barnes–Hut θ', min: 0.3, max: 1.2, step: 0.1, value: 0.7, digits: 1 },
-        { id: 'showTree', type: 'check', label: 'Afficher le quadtree de Barnes–Hut', value: false },
-        { id: 'darkSky', type: 'check', label: 'Fond stellaire sombre (rendu lumineux)', value: true },
-        { id: 'keepHist', type: 'check', label: 'Conserver tout l’historique', value: true, onglets: [0] }
+        { id: 'nStars', label: 'Particules N', min: 500, max: 8000, step: 500, value: 2500, dec: 0, reinit: true },
+        { id: 'vHalo', label: 'Halo matière noire vₕ', min: 0, max: 260, step: 10, value: 200, dec: 0, unit: 'km/s' },
+        { id: 'Q0', label: 'Viriel initial Q₀', min: 0.05, max: 2.35, step: 0.05, value: 0.10, dec: 2, reinit: true, si: A => A.p.initMode === 'cloud' },
+        { id: 'beta0', label: `Rotation β₀`, min: 0.00, max: 0.42, step: 0.02, value: 0.36, dec: 2, reinit: true, si: A => A.p.initMode === 'cloud' },
+        { id: 'gasMode', type: 'check', label: 'Gaz dissipatif + étoiles', value: false, reinit: true, si: A => A.p.initMode === 'cloud' },
+        { id: 'coolRate', label: 'Refroidissement du gaz', min: 0.02, max: 0.35, step: 0.02, value: 0.10, dec: 2, si: A => A.p.initMode === 'cloud' && A.p.gasMode },
+        { id: 'impactB', label: 'Paramètre d’impact b', min: 2, max: 22, step: 2, value: 10, dec: 0, unit: 'kpc', reinit: true, si: A => A.p.initMode === 'merger' },
+        { id: 'retrograde', type: 'check', label: 'Rencontre rétrograde', value: false, reinit: true, si: A => A.p.initMode === 'merger' }
+      ]
+    },
+    {
+      titre: 'Caméra & rendu',
+      items: [
+        {
+          type: 'boutons',
+          items: [
+            { label: 'De face', action() { cam.pitch = 1.52; clearTrails(); } },
+            { label: 'Oblique', action() { cam.pitch = 0.58; clearTrails(); } },
+            { label: 'De profil', action() { cam.pitch = 0.04; clearTrails(); } },
+            { label: 'Recentrer', action(A) { cam.target = [0, 0, 0]; A.cadrer('scene'); clearTrails(); } }
+          ]
+        },
+        {
+          id: 'colorMode', type: 'seg', label: 'Coloration', value: 'nature',
+          options: [['nature', 'Nature'], ['vel', 'Vitesse'], ['energy', 'Lié / Éjecté']]
+        },
+        { id: 'lum', label: 'Luminosité', min: 0.4, max: 3.0, step: 0.1, value: 1.4, dec: 1 },
+        { id: 'trails', label: 'Traînées lumineuses', min: 0.0, max: 0.94, step: 0.02, value: 0.0, dec: 2 },
+        { id: 'autoRot', type: 'check', label: 'Rotation lente caméra', value: true },
+        { id: 'darkSky', type: 'check', label: 'Rendu WebGL2 HDR', value: true },
+        { id: 'thetaBH', label: 'Ouverture Barnes–Hut θ', min: 0.3, max: 1.2, step: 0.05, value: 0.90, dec: 2 },
+        { id: 'showTree', type: 'check', label: 'Afficher l’octree 3D (BFS)', value: false }
       ]
     }
   ],
   aide: {
-    voit: 'Un amas de N = 200 à 2400 étoiles en interaction gravitationnelle mutuelle calculée par l’algorithme quadtree de Barnes–Hut O(N log N), sa relaxation vers l’équilibre du viriel Q(t) -> 1 et la carte de stabilité 2D de l’état initial (Q₀, β₀).',
-    faire: '<ul><li>Onglet 1 : lancer un « Effondrement froid (Q₀ = 0.2) » pour observer l’implosion, le rebond et la stabilisation du viriel autour de Q = 1 ; tester « Barre galactique (β₀ = 0.30 > 0.14) » pour voir l’instabilité d’Ostriker–Peebles, ou cocher « Afficher le quadtree ».</li><li>Onglet 2 : cliquer directement sur la carte 2D (Q₀, β₀) pour explorer les 4 régimes de structuration.</li><li>Onglet 3 : faire varier N et θ pour comparer le coût O(N log N) au calcul direct N(N−1)/2.</li></ul>',
-    retenu: 'L’état final d’un système à grand N dépend de son état initial dans le plan (viriel Q₀, rotation β₀) : un nuage froid relaxe vers Q = 1 (théorème du viriel), un disque trop tournant (β₀ > 0.14) forme une barre galactique, et un nuage vérifiant Q₀ + 2β₀ > 2 se disperse.'
+    voit: 'Une simulation gravitationnelle 3D à grand N (jusqu’à 8 000 particules) rendue en WebGL2 HDR, calculée par un octree de Barnes–Hut O(N log N) groupé en tableaux typés, accompagnée de 4 courbes d’analyse commutables en direct (ou masquables pour le plein cadre 3D).',
+    faire: '<ul><li><b>Touches 1–5</b> : basculer en direct entre Viriel/Barre, Courbe de rotation v(r), Carte 2D (Q₀, β₀), Complexité Barnes–Hut ou Plein cadre 3D sans interrompre la simulation.</li><li><b>Formation de galaxie</b> : observer un nuage 3D de gaz s’aplatir en disque spiral et former des étoiles ; cliquer « De profil » pour voir l’aplatissement.</li><li><b>Ostriker–Peebles (1973)</b> : comparer « Barre instable (sans halo) » et « Disque stabilisé (halo 190) » puis vérifier la courbe de rotation plate (touche 2).</li><li><b>Carte 2D (touche 3)</b> : cliquer dans le plan (Q₀, β₀) ; les essais relaxés restent marqués.</li></ul>',
+    modele: 'Unités astrophysiques : 1 kpc, 10¹⁰ M☉, G = 1 (1 u de vitesse = 207,4 km/s, 1 u de temps = 4,71 Ma). Autogravité par octree 3D Barnes–Hut (feuilles de 10 particules), intégration Verlet, halo logarithmique Φₕ = ½ vₕ² ln((r² + rᶜ²)/rᶜ²). En mode gaz, refroidissement local en grille 3D conservant le moment cinétique local et formation d’étoiles au-delà d’un seuil de densité.',
+    touches: '<kbd>1</kbd>–<kbd>5</kbd> graphe / plein cadre 3D'
+  },
+  change(A, id) {
+    if (id === 'trails' || id === 'darkSky' || id === 'graphView') clearTrails();
+    if (id === 'showTree' && A.p.showTree) computeAccelsBH(A.p.thetaBH, A.p.vHalo, true);
   },
   init(A) {
+    A.p.initMode = 'cloud';
+    const scNode = A.panels.scene.node;
+    scNode.addEventListener('contextmenu', e => e.preventDefault());
     A.drag('scene', {
       start(x, y, e) {
         if (e && e.type === 'dblclick') return false;
         this._lx = x; this._ly = y;
+        this._pan = !!(e && (e.shiftKey || e.button === 2));
       },
       move(x, y) {
-        const P = A.panels.scene;
-        P.panX = (P.panX || 0) + (x - this._lx);
-        P.panY = (P.panY || 0) + (y - this._ly);
+        const dx = x - this._lx, dy = y - this._ly;
         this._lx = x; this._ly = y;
-        A.render();
+        const P = A.panels.scene;
+        if (this._pan) {
+          const dist = getCamDist(A);
+          const m = buildMVP(P.w / P.h, dist);
+          const k = (dist / Math.max(100, P.h)) * 0.85;
+          for (let c = 0; c < 3; c++) cam.target[c] += (-dx * m.right[c] + dy * m.up[c]) * k;
+        } else {
+          cam.yaw -= dx * 0.0065;
+          cam.pitch = clamp(cam.pitch + dy * 0.0065, -1.54, 1.54);
+        }
+        clearTrails();
       },
       end() {}
     });
-    // Clic interactif sur la carte de stabilité 2D (onglet 2) : réinitialise proprement l'état et relance
+
+    // Clic interactif sur la carte de stabilité 2D
     A.drag('graph', {
       hit(x, y) {
-        return A.tab === 1 && !!mapG && x >= mapG.x0 && x <= mapG.x0 + mapG.w && y >= mapG.y0 && y <= mapG.y0 + mapG.h;
+        return A.p.graphView === 'map' && !!mapG && x >= mapG.x0 && x <= mapG.x0 + mapG.w && y >= mapG.y0 && y <= mapG.y0 + mapG.h;
       },
       start(x, y) {
-        if (A.tab !== 1 || !mapG) return false;
+        if (A.p.graphView !== 'map' || !mapG) return false;
         const q0 = clamp(mapG.xv(x), 0.05, 2.35);
         const b0 = clamp(mapG.yv(y), 0.0, 0.42);
         A.set('initMode', 'cloud', { silent: true });
+        A.set('gasMode', false, { silent: true });
         A.set('Q0', Math.round(q0 * 20) / 20, { silent: true });
         A.set('beta0', Math.round(b0 * 50) / 50, { silent: true });
         A.reset();
@@ -1806,23 +2729,32 @@ AnimKit.app({
     resetSim(A);
   },
   step(A, dt) {
-    const cdt = Math.min(dt, 0.036);
-    const nSub = stars.length > 700 ? 1 : 2;
-    const subDt = cdt / nSub;
-    const soft2 = 0.07 * 0.07;
-    for (let k = 0; k < nSub; k++) {
-      stepClusterVerlet(subDt, A.p.thetaBH, soft2, k === nSub - 1 && !!A.p.showTree);
+    if (isToomreMerger) {
+      const h = 0.055;
+      const nSub = Math.max(1, Math.min(4, Math.round(dt / 0.016) * 2));
+      for (let k = 0; k < nSub; k++) {
+        stepToomre(h, 0.007);
+        simTime += h;
+      }
+    } else {
+      const h = 0.075 * clamp(dt / 0.016, 0.4, 2.5);
+      stepVerlet(A, h, !!A.p.showTree);
+      simTime += h;
     }
-    simTime += cdt;
-    recordHist();
+    if (A.p.autoRot) {
+      cam.yaw += 0.12 * dt;
+      if (A.p.trails > 0) clearTrails();
+    }
+    if (!isToomreMerger || (hist.length % 2 === 0)) recordHist(A);
   },
   draw(A) {
     drawScene(A);
-    drawGraph(A);
-    updateReadout(A);
+    if (!A.running || (hist.length % 4 === 0)) {
+      drawGraph(A);
+      updateReadout(A);
+    }
   }
 });
-
 </script>
 </body>
 </html>

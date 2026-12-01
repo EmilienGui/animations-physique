@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Simulation newtonienne du problème à 3 corps avec trajets lumineux : huit chorégraphique de Moore / Chenciner–Montgomery, triangle de Lagrange, alignement d&#x27;Euler, problème de Burrau, points de Lagrange L₁–L₅ dans le repère tournant (seuil de Gascheau μ_c ≈ 0.03852) et divergence chaotique.">
 <meta name="generator" content="AnimKit · E. Guillaume">
-<title>Problème à 3 corps — Chorégraphies, Lagrange et chaos</title>
+<title>Problème à 3 corps</title>
 <style>
 /* =====================================================================
    AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
@@ -674,7 +674,6 @@ function app(cfg){
   document.addEventListener('fullscreenchange',syncMenu);
 
   const sommaireHref=(()=>{
-    if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
     const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
     const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
@@ -1128,7 +1127,7 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 </script>
 <script>
 
-// @titre Problème à 3 corps — Chorégraphies, Lagrange et chaos
+// @titre Problème à 3 corps
 // @sortie ../TIPE_TroisCorps.html
 // @description Simulation newtonienne du problème à 3 corps avec trajets lumineux : huit chorégraphique de Moore / Chenciner–Montgomery, triangle de Lagrange, alignement d'Euler, problème de Burrau, points de Lagrange L₁–L₅ dans le repère tournant (seuil de Gascheau μ_c ≈ 0.03852) et divergence chaotique.
 'use strict';
@@ -1150,16 +1149,71 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mv = (s, i, e) => M.v(s, i, e);
 
 const MU_GASCHEAU = 0.5 * (1 - Math.sqrt(23 / 27)); // ≈ 0.0385208965
-const MAX_TRAIL = 380;
-const BODY_COLS = ['#38bdf8', '#fb923c', '#f43f5e'];
-const TWIN_COLS = ['#60a5fa', '#fbbf24', '#fb7185'];
+const SOFT2 = 1e-9;            // quasi-exact newtonien pour préserver les orbites périodiques lors des passages rapprochés
+const TRAIL_SHORT = 72;        // ≈ 1/3 de période du huit : 3 queues cométaires qui se répondent sans se recouvrir en blanc
+const TRAIL_LONG = 280;        // traînées longues (option)
+const BODY_COLS = ['#22d3ee', '#facc15', '#f472b6'];       // cyan, or, magenta sur fond sombre
+const BODY_COLS_LIGHT = ['#0284c7', '#d97706', '#db2777']; // variantes contrastées sur fond clair
+const TWIN_COLS = ['#67e8f9', '#fde047', '#f9a8d4'];
+
+const CONFIG_INFO = {
+  figure8: {
+    titre: 'Le « huit » de Moore / Chenciner–Montgomery',
+    legende: 'trois masses égales sur une même orbite périodique',
+    note: 'Solution périodique découverte numériquement par C. Moore (1993) et démontrée par Chenciner & Montgomery (2000) : trois masses égales se poursuivent sur une courbe en ∞, remarquablement stable face à de petites perturbations.'
+  },
+  moth1: {
+    titre: 'Phalène I (Šuvakov–Dmitrašinović)',
+    legende: 'orbite périodique symétrique à moment cinétique nul (stable)',
+    note: 'Découverte en 2013 par Šuvakov et Dmitrašinović (famille I.B.1, période T ≈ 14,89). Trois masses égales dessinent deux grandes ailes entrelacées ; c’est l’une des rares nouvelles orbites linéairement stables.'
+  },
+  butterfly1: {
+    titre: 'Papillon I (Šuvakov–Dmitrašinović)',
+    legende: 'deux ailes serrées avec échanges rapides au centre (stable)',
+    note: 'Famille I.A.1 (Šuvakov–Dmitrašinović, 2013, période T ≈ 6,24) : les trois masses égales forment deux ailes symétriques avec des passages rapides près du centre de masse.'
+  },
+  dragonfly: {
+    titre: 'Libellule (Šuvakov–Dmitrašinović)',
+    legende: 'ailes élancées à grande amplitude (moment cinétique nul)',
+    note: 'Famille I.B.7 (Šuvakov–Dmitrašinović, 2013, période T ≈ 21,27) : deux masses forment des boucles allongées tandis que la troisième traverse la scène en effectuant des échanges gravitationnels serrés.'
+  },
+  goggles: {
+    titre: 'Lunettes (Šuvakov–Dmitrašinović)',
+    legende: 'deux anneaux symétriques reliés par le centre',
+    note: 'Famille I.B.5 (Šuvakov–Dmitrašinović, 2013, période T ≈ 10,47) : les trois corps tracent deux grands cercles latéraux reliés par des croisements au centre de masse.'
+  },
+  lagrange: {
+    titre: 'Triangle équilatéral de Lagrange',
+    legende: 'configuration homographique en rotation uniforme',
+    note: 'Les trois masses forment à tout instant un triangle équilatéral en rotation rigide autour du centre de masse. Avec trois masses égales, cette solution est linéairement instable dès qu’une petite perturbation ε est présente.'
+  },
+  euler: {
+    titre: 'Alignement colinéaire d’Euler',
+    legende: 'trois masses alignées en rotation (équilibre instable)',
+    note: 'Les trois corps restent alignés en tournant autour de la masse centrale fixe. Cette configuration exacte est fortement instable : la moindre perturbation numérique ou physique déclenche une dynamique chaotique.'
+  },
+  broucke: {
+    titre: 'Orbite hiérarchique de Broucke–Hénon',
+    legende: 'paire binaire interne perturbée par un troisième corps',
+    note: 'Exemple de famille périodique asymétrique (Broucke, Hénon) où deux corps forment une quasi-binaire serrée tandis que le troisième gravite autour de l’ensemble.'
+  },
+  pythagore: {
+    titre: 'Problème pythagoricien de Burrau (3–4–5)',
+    legende: 'masses 3, 4 et 5 lâchées sans vitesse initiale',
+    note: 'Trois masses proportionnelles à 3, 4 et 5 placées aux sommets d’un triangle rectangle 3–4–5 sans vitesse initiale. Après une série de rencontres proches chaotiques, le système finit par éjecter la plus petite masse.'
+  }
+};
 
 // État de la simulation
 let sysA = null;       // système principal à 3 corps {m:[3], x:[3], y:[3], vx:[3], vy:[3], trails:[[],[],[]], E0}
-let sysB = null;       // système jumeau (onglet 3)
-let rotTest = null;    // particule-test dans le repère tournant (onglet 2) {x, y, vx, vy, trail:[], dMax}
-let hist = [];         // [{t, r12, r23, r31, dErr, dTwin, logTwin, dL4}]
+let sysB = null;       // système jumeau (onglet 2)
+let rotTest = null;    // sonde manipulable dans le repère tournant (onglet 3) {x, y, vx, vy, trail:[], dMax}
+let trojans = [];      // essaim d'astéroïdes troyens autour de L4/L5 (onglet 3)
+let rocheCache = { canvas: null, key: '' };
+let hist = [];         // [{t, r12, r23, r31, dErr, dTwin, logTwin}]
+let lagHist = [];      // [{t, dL4}] pour le graphe de l'onglet 3
 let simTime = 0;
+let lagTime = 0;
 let viewMap = { ox: 0, oy: 0, sc: 1 };
 let dragIdx = -1;      // -1: pan, 0..2: corps i, 99: particule L4
 
@@ -1185,6 +1239,19 @@ function create3BodyState(cfgName, eps) {
     y = [y1, -y1, 0];
     vx = [-0.5 * vx3, -0.5 * vx3, vx3];
     vy = [-0.5 * vy3, -0.5 * vy3, vy3];
+  } else if (cfgName === 'moth1' || cfgName === 'butterfly1' || cfgName === 'dragonfly' || cfgName === 'goggles') {
+    // Familles périodiques exactes de Šuvakov & Dmitrašinović (PRL 110, 2013) à moment cinétique nul
+    const params = {
+      moth1:      [0.464445237398966, 0.396059973403921],
+      butterfly1: [0.306892758965492, 0.125506782829762],
+      dragonfly:  [0.080584285736084, 0.588836087036132],
+      goggles:    [0.083300071822364, 0.127889255462490]
+    };
+    const [p1, p2] = params[cfgName];
+    x = [-1, 1, 0];
+    y = [0, 0, 0];
+    vx = [p1, p1, -2 * p1];
+    vy = [p2, p2, -2 * p2];
   } else if (cfgName === 'lagrange') {
     // Triangle équilatéral de Lagrange en rotation circulaire (R = 1, ω = 1)
     const R = 1.0, om = 1.0;
@@ -1237,16 +1304,20 @@ function create3BodyState(cfgName, eps) {
     trails: [[], [], []],
     E0: 0
   };
-  st.E0 = totalEnergy3(st, 1e-3);
-  // Pré-remplir une courte queue cométaire exacte par renversement du temps (v -> -v) pour un effet lumineux immédiat dès t = 0
-  const back = { m: [...m], x: [...x], y: [...y], vx: vx.map(v => -v), vy: vy.map(v => -v) };
-  const nPre = 38;
-  const prePts = [[{ x: x[0], y: y[0] }], [{ x: x[1], y: y[1] }], [{ x: x[2], y: y[2] }]];
-  for (let k = 0; k < nPre; k++) {
-    stepYoshida4(back, 0.014, 1e-3);
-    for (let i = 0; i < 3; i++) prePts[i].push({ x: back.x[i], y: back.y[i] });
+  st.E0 = totalEnergy3(st, SOFT2);
+  // Pré-remplir une queue cométaire exacte par renversement du temps (v -> -v) pour un effet lumineux immédiat dès t = 0
+  if (cfgName !== 'pythagore') {
+    const back = { m: [...m], x: [...x], y: [...y], vx: vx.map(v => -v), vy: vy.map(v => -v) };
+    const nPre = 58;
+    const prePts = [[{ x: x[0], y: y[0] }], [{ x: x[1], y: y[1] }], [{ x: x[2], y: y[2] }]];
+    for (let k = 0; k < nPre; k++) {
+      integrate3(back, 0.0345, SOFT2);
+      for (let i = 0; i < 3; i++) prePts[i].push({ x: back.x[i], y: back.y[i] });
+    }
+    for (let i = 0; i < 3; i++) st.trails[i] = prePts[i].reverse();
+  } else {
+    for (let i = 0; i < 3; i++) st.trails[i] = [{ x: x[i], y: y[i] }];
   }
-  for (let i = 0; i < 3; i++) st.trails[i] = prePts[i].reverse();
   return st;
 }
 
@@ -1302,6 +1373,23 @@ function stepYoshida4(s, dt, soft2) {
   }
 }
 
+/** Intégration sur dtTotal : pas fixe symplectique au large, sous-pas adaptatif lors des passages rapprochés */
+function integrate3(s, dtTotal, soft2) {
+  let rem = dtTotal;
+  let guard = 0;
+  while (rem > 1e-12 && guard < 240) {
+    const r01 = Math.hypot(s.x[1] - s.x[0], s.y[1] - s.y[0]);
+    const r12 = Math.hypot(s.x[2] - s.x[1], s.y[2] - s.y[1]);
+    const r20 = Math.hypot(s.x[0] - s.x[2], s.y[0] - s.y[2]);
+    const rMin = Math.min(r01, r12, r20);
+    const maxStep = rMin > 0.35 ? (dtTotal / 12) : Math.max(1e-5, Math.min(0.0025, 0.015 * rMin * Math.sqrt(rMin)));
+    const h = Math.min(rem, maxStep);
+    stepYoshida4(s, h, soft2);
+    rem -= h;
+    guard++;
+  }
+}
+
 /* ---------- Problème à 3 corps restreint dans le repère tournant ---------- */
 function rocheAccel(x, y, vx, vy, mu) {
   const x1 = -mu, x2 = 1 - mu;
@@ -1332,11 +1420,128 @@ function initRestricted(A) {
   const yL4 = 0.5 * Math.sqrt(3);
   const x0 = xL4 + A.p.dxL4;
   const y0 = yL4 + A.p.dyL4;
+  lagTime = 0;
   rotTest = {
     x: x0, y: y0, vx: 0, vy: 0,
     trail: [{ x: x0, y: y0 }],
     dMax: Math.hypot(A.p.dxL4, A.p.dyL4)
   };
+  lagHist = [{ t: 0, dL4: rotTest.dMax }];
+
+  // Essaim d'astéroïdes troyens lâchés près de L4 (grp 0, magenta) et L5 (grp 1, cyan)
+  const nTot = Math.round(A.p.nTrojans || 0);
+  trojans = [];
+  let seed = 133742;
+  const rnd = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 0.85;
+  for (let i = 0; i < nTot; i++) {
+    const grp = i < nTot / 2 ? 0 : 1;
+    const sgn = grp === 0 ? 1 : -1;
+    // Direction radiale et tangentielle au cercle r = 1 autour de l'origine
+    const th0 = sgn * Math.PI / 3;
+    const dTh = gauss() * 0.14;
+    const dr = gauss() * 0.022;
+    const r = 1 + dr;
+    const px = -mu + r * Math.cos(th0 + dTh);
+    const py = r * Math.sin(th0 + dTh);
+    const vx = gauss() * 0.008;
+    const vy = gauss() * 0.008;
+    trojans.push({ x: px, y: py, vx, vy, grp, alive: true, trail: [{ x: px, y: py }] });
+  }
+}
+
+function getRocheCanvas(w, h, ox, oy, sc, mu, darkBg) {
+  const key = `${Math.round(w)}|${Math.round(h)}|${ox.toFixed(1)}|${oy.toFixed(1)}|${sc.toFixed(2)}|${mu.toFixed(4)}|${darkBg ? 1 : 0}`;
+  if (rocheCache.canvas && rocheCache.key === key) return rocheCache.canvas;
+
+  const scale = 0.85;
+  const cw = Math.max(160, Math.round(w * scale));
+  const ch = Math.max(120, Math.round(h * scale));
+  const cv = rocheCache.canvas || document.createElement('canvas');
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  const cctx = cv.getContext('2d');
+  const img = cctx.createImageData(cw, ch);
+  const data = img.data;
+
+  const x1 = -mu, x2 = 1 - mu;
+  const m1 = 1 - mu, m2 = mu;
+  const uAt = (x, y) => {
+    const r1 = Math.hypot(x - x1, y) + 1e-6;
+    const r2 = Math.hypot(x - x2, y) + 1e-6;
+    return -m1 / r1 - m2 / r2 - 0.5 * (x * x + y * y);
+  };
+  const rH = Math.pow(mu / 3, 1 / 3);
+  const uL4 = -0.5 * (3 - mu + mu * mu);
+  const uL3 = uAt(-1 - (5 * mu) / 12, 0);
+  const uL2 = uAt(x2 + rH, 0);
+  const uL1 = uAt(x2 - rH, 0);
+
+  const invSc = 1 / (sc * scale);
+  const cox = ox * scale, coy = oy * scale;
+  const eps0 = 0.055;
+  const freq = 1.75; // courbes bien aérées (~12 niveaux au lieu d'une cible serrée)
+
+  const cr = darkBg ? 147 : 103;
+  const cg = darkBg ? 51  : 44;
+  const cb = darkBg ? 234 : 139;
+
+  for (let py = 0; py < ch; py++) {
+    const y = (coy - py) * invSc;
+    const y2 = y * y;
+    const rowOff = py * cw * 4;
+    for (let px = 0; px < cw; px++) {
+      const x = (px - cox) * invSc;
+      const dx1 = x - x1, dx2 = x - x2;
+      const r1sq = dx1 * dx1 + y2 + 1e-5;
+      const r2sq = dx2 * dx2 + y2 + 1e-5;
+      const r1 = Math.sqrt(r1sq);
+      const r2 = Math.sqrt(r2sq);
+      const u = -m1 / r1 - m2 / r2 - 0.5 * (x * x + y2);
+      const delta = Math.max(0, uL4 - u);
+
+      // Gradient analytique de U pour une épaisseur constante en pixels
+      const invR13 = m1 / (r1sq * r1);
+      const invR23 = m2 / (r2sq * r2);
+      const gx = dx1 * invR13 + dx2 * invR23 - x;
+      const gy = y * (invR13 + invR23 - 1);
+      const gNorm = Math.hypot(gx, gy);
+      const gPx = Math.max(1e-4, gNorm * invSc);
+
+      // 1) Courbes de niveau secondaires (espacées et discrètes, s'estompent au centre et au bord)
+      const s = Math.log(1 + delta / eps0);
+      const dsPx = (gNorm / (eps0 + delta)) * invSc;
+      const ph = s * freq;
+      const frac = ph - Math.floor(ph);
+      const distNorm = Math.min(frac, 1 - frac);
+      const pxDist = distNorm / Math.max(1e-4, freq * dsPx);
+
+      const rOrig = Math.hypot(x, y);
+      const er = Math.max(0, rOrig - 1.35);
+      const edgeFade = Math.exp(-er * er * 1.1);
+      const centerFade = Math.min(1, r1 / 0.42) * Math.min(1, r2 / 0.14);
+      const subLine = (0.28 * Math.exp(-0.22 * pxDist * pxDist) + 0.42 * Math.exp(-1.4 * pxDist * pxDist)) * centerFade * edgeFade;
+
+      // 2) Séparatrices critiques (L1/L2 et L3 fer-à-cheval) mises en valeur en halo doux
+      const dSep = Math.min(Math.abs(u - uL3), Math.abs(u - uL2), Math.abs(u - uL1)) / gPx;
+      const sepGlow = (0.55 * Math.exp(-0.07 * dSep * dSep) + 0.65 * Math.exp(-0.65 * dSep * dSep)) * Math.min(1, r1 / 0.20) * Math.min(1, r2 / 0.08);
+
+      const inten = Math.min(1, subLine * 0.55 + sepGlow * 0.95);
+      if (inten > 0.015) {
+        const hi = Math.min(1, sepGlow * 0.8 + subLine * 0.25);
+        const idx = rowOff + px * 4;
+        data[idx]     = darkBg ? Math.min(255, Math.round(cr + 55 * hi)) : cr;
+        data[idx + 1] = darkBg ? Math.min(255, Math.round(cg + 75 * hi)) : cg;
+        data[idx + 2] = darkBg ? Math.min(255, Math.round(cb + 21 * hi)) : cb;
+        data[idx + 3] = Math.min(255, Math.round((darkBg ? 155 : 75) * inten));
+      }
+    }
+  }
+  cctx.putImageData(img, 0, 0);
+  rocheCache = { canvas: cv, key };
+  return cv;
 }
 
 function recordHistory(A) {
@@ -1344,7 +1549,7 @@ function recordHistory(A) {
   const r12 = Math.hypot(s.x[1] - s.x[0], s.y[1] - s.y[0]);
   const r23 = Math.hypot(s.x[2] - s.x[1], s.y[2] - s.y[1]);
   const r31 = Math.hypot(s.x[0] - s.x[2], s.y[0] - s.y[2]);
-  const E = totalEnergy3(s, 1e-4);
+  const E = totalEnergy3(s, SOFT2);
   const dErr = Math.abs((E - s.E0) / Math.max(1e-6, Math.abs(s.E0)));
   let dTwin = 1e-6;
   if (sysB) {
@@ -1352,10 +1557,14 @@ function recordHistory(A) {
     for (let i = 0; i < 3; i++) s2 += (s.x[i] - sysB.x[i]) ** 2 + (s.y[i] - sysB.y[i]) ** 2;
     dTwin = Math.max(1e-7, Math.sqrt(s2));
   }
+  hist.push({ t: simTime, r12, r23, r31, dErr, dTwin, logTwin: Math.log10(dTwin) });
+}
+
+function recordLagHistory(A) {
   const mu = A.p.mu;
   const dL4 = rotTest ? Math.hypot(rotTest.x - (0.5 - mu), rotTest.y - 0.5 * Math.sqrt(3)) : 0;
   if (rotTest && dL4 > rotTest.dMax) rotTest.dMax = dL4;
-  hist.push({ t: simTime, r12, r23, r31, dErr, dTwin, logTwin: Math.log10(dTwin), dL4 });
+  lagHist.push({ t: lagTime, dL4 });
 }
 
 function resetSim(A) {
@@ -1367,32 +1576,33 @@ function resetSim(A) {
   recordHistory(A);
 }
 
-/* ---------- Rendu Canvas gauche : Fond stellaire & Trajets lumineux (néon / additif) ---------- */
+/* ---------- Rendu Canvas : Fond noir profond & Traînées cométaires lumineuses ---------- */
 function drawCosmosBg(ctx, w, h, darkBg, paperCol) {
   if (!darkBg) {
     ctx.fillStyle = paperCol;
     ctx.fillRect(0, 0, w, h);
     return;
   }
-  ctx.fillStyle = '#040711';
+  // Noir profond quasi pur pour un contraste maximal des traînées
+  ctx.fillStyle = '#020308';
   ctx.fillRect(0, 0, w, h);
   if (ctx.createRadialGradient) {
     const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, Math.max(w, h) * 0.65);
     if (g && g.addColorStop) {
-      g.addColorStop(0, '#0d1832');
-      g.addColorStop(0.55, '#070c1c');
-      g.addColorStop(1, '#03050c');
+      g.addColorStop(0, '#070b16');
+      g.addColorStop(0.55, '#03040a');
+      g.addColorStop(1, '#000000');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
     }
   }
-  // Champ d'étoiles lointaines déterministe
+  // Champ d'étoiles très discret en arrière-plan
   ctx.save();
-  for (let i = 0; i < 52; i++) {
+  for (let i = 0; i < 44; i++) {
     const sx = ((i * 173.3 + 41) % 997) / 997 * w;
     const sy = ((i * 283.7 + 97) % 991) / 991 * h;
-    const r = (i % 5 === 0) ? 1.4 : 0.85;
-    ctx.globalAlpha = 0.18 + (i % 4) * 0.11;
+    const r = (i % 6 === 0) ? 1.15 : 0.7;
+    ctx.globalAlpha = 0.08 + (i % 4) * 0.045;
     ctx.fillStyle = (i % 7 === 0) ? '#bae6fd' : '#f8fafc';
     ctx.beginPath();
     ctx.arc(sx, sy, r, 0, TAU);
@@ -1405,44 +1615,79 @@ function drawGlowTrail(ctx, pts, col, sx, sy, darkBg, dashed = false) {
   const n = pts.length;
   if (n < 2) return;
   ctx.save();
-  ctx.lineCap = 'round';
+  // 'butt' + raccord aux points milieux colinéaires : élimine totalement l'effet de perles / aliasing aux jonctions
+  ctx.lineCap = 'butt';
   ctx.lineJoin = 'round';
-  if (dashed) ctx.setLineDash([6, 6]);
+  if (dashed) ctx.setLineDash([5, 6]);
 
-  const strokeSlice = (i0, i1, lw, alpha, strokeCol) => {
-    if (i1 <= i0) return;
+  const px = new Array(n);
+  const py = new Array(n);
+  for (let i = 0; i < n; i++) {
+    px[i] = sx(pts[i].x);
+    py[i] = sy(pts[i].y);
+  }
+
+  // Trace une tranche lisse de l'indice i0 à i1 en s'arrêtant exactement aux points milieux (tangente continue)
+  const strokeSeg = (i0, i1, lw, alpha, strokeCol) => {
+    if (i1 <= i0 || alpha <= 0.004) return;
     ctx.beginPath();
-    ctx.moveTo(sx(pts[i0].x), sy(pts[i0].y));
-    for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(sx(pts[i].x), sy(pts[i].y));
+    if (i0 === 0) {
+      ctx.moveTo(px[0], py[0]);
+    } else {
+      ctx.moveTo(0.5 * (px[i0 - 1] + px[i0]), 0.5 * (py[i0 - 1] + py[i0]));
+    }
+    for (let i = i0; i < i1; i++) {
+      if (i === n - 2 && i1 === n - 1) {
+        ctx.quadraticCurveTo(px[i], py[i], px[n - 1], py[n - 1]);
+      } else if (i === 0 && i0 === 0) {
+        ctx.lineTo(0.5 * (px[0] + px[1]), 0.5 * (py[0] + py[1]));
+      } else {
+        const mx = 0.5 * (px[i] + px[i + 1]);
+        const my = 0.5 * (py[i] + py[i + 1]);
+        ctx.quadraticCurveTo(px[i], py[i], mx, my);
+      }
+    }
+    if (i1 === n - 1 && i0 === n - 2) {
+      ctx.lineTo(px[n - 1], py[n - 1]);
+    }
     ctx.strokeStyle = strokeCol;
     ctx.lineWidth = lw;
     ctx.globalAlpha = alpha;
     ctx.stroke();
   };
 
-  // Mode sobre (!darkBg) : tracé net classique
+  const nSlices = Math.min(32, n - 1);
+
   if (!darkBg) {
-    strokeSlice(0, n - 1, 2.4, 0.88, col);
+    for (let s = 0; s < nSlices; s++) {
+      const i0 = Math.floor((s * (n - 1)) / nSlices);
+      const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+      const u = (s + 0.5) / nSlices;
+      strokeSeg(i0, i1, 1.4 + 1.8 * u, 0.14 + 0.80 * Math.pow(u, 1.3), col);
+    }
     ctx.restore();
     return;
   }
 
-  // Mode lumineux (darkBg) : 100 % GPU par synthèse additive ('lighter') multi-épaisseurs SANS shadowBlur (0 lag !)
-  ctx.globalCompositeOperation = 'lighter';
-  // 1) Halo gaussien simulé en 3 couches sur toute l'orbite
-  strokeSlice(0, n - 1, 15.0, 0.08, col);
-  strokeSlice(0, n - 1, 8.0,  0.16, col);
-  strokeSlice(0, n - 1, 3.6,  0.34, col);
-  strokeSlice(0, n - 1, 1.2,  0.42, '#ffffff');
+  // Synthèse 'screen' : mélange lumineux propre aux croisements sans saturer en tube blanc
+  ctx.globalCompositeOperation = 'screen';
+  const dashGain = dashed ? 0.55 : 1;
 
-  // 2) Queue de comète plus intense vers la tête (3 paliers rapides, 0 shadowBlur)
-  if (!dashed) {
-    const iMid = Math.max(0, n - 110);
-    const iHead = Math.max(0, n - 45);
-    strokeSlice(iMid, n - 1, 11.0, 0.14, col);
-    strokeSlice(iMid, n - 1, 5.0,  0.32, col);
-    strokeSlice(iHead, n - 1, 8.5, 0.24, col);
-    strokeSlice(iHead, n - 1, 2.2, 0.90, '#ffffff');
+  for (let s = 0; s < nSlices; s++) {
+    const i0 = Math.floor((s * (n - 1)) / nSlices);
+    const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+    const u = (s + 0.5) / nSlices;
+    const fade = Math.pow(u, 1.55);
+
+    // 1) Halo doux coloré
+    strokeSeg(i0, i1, 5.0 + 9.0 * u, (0.02 + 0.17 * fade) * dashGain, col);
+    // 2) Corps coloré saturé et velouté
+    strokeSeg(i0, i1, 1.6 + 2.6 * u, (0.08 + 0.82 * fade) * dashGain, col);
+    // 3) Fin filet brillant uniquement près de la tête
+    if (!dashed && u > 0.62) {
+      const uh = (u - 0.62) / 0.38;
+      strokeSeg(i0, i1, 0.75 + 1.0 * uh, 0.50 * uh * uh, '#ffffff');
+    }
   }
   ctx.restore();
 }
@@ -1465,59 +1710,42 @@ function drawGlowingBody(ctx, xPx, yPx, rad, col, label, darkBg) {
     ctx.restore();
     return;
   }
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = 'screen';
 
-  // Couronne radiale GPU (sans shadowBlur coûteux)
+  // Halo radial serré et élégant (sans grosses aigrettes)
   if (ctx.createRadialGradient) {
-    const g = ctx.createRadialGradient(xPx, yPx, rad * 0.2, xPx, yPx, rad * 4.2);
+    const g = ctx.createRadialGradient(xPx, yPx, rad * 0.15, xPx, yPx, rad * 3.5);
     if (g && g.addColorStop) {
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.22, col);
+      g.addColorStop(0.24, col);
       g.addColorStop(0.55, col);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.72;
       ctx.beginPath();
-      ctx.arc(xPx, yPx, rad * 4.2, 0, TAU);
+      ctx.arc(xPx, yPx, rad * 3.5, 0, TAU);
       ctx.fill();
     }
   }
-  for (const [mult, al] of [[3.0, 0.12], [1.9, 0.26], [1.25, 0.65]]) {
-    ctx.beginPath();
-    ctx.arc(xPx, yPx, rad * mult, 0, TAU);
-    ctx.fillStyle = col;
-    ctx.globalAlpha = al;
-    ctx.fill();
-  }
 
-  // Aigrettes de diffraction stellaire
-  const sp = rad * 3.0;
-  ctx.strokeStyle = col;
-  ctx.lineWidth = 1.5;
-  ctx.globalAlpha = 0.60;
-  ctx.beginPath();
-  ctx.moveTo(xPx - sp, yPx); ctx.lineTo(xPx + sp, yPx);
-  ctx.moveTo(xPx, yPx - sp); ctx.lineTo(xPx, yPx + sp);
-  ctx.stroke();
-
-  // Disque coloré + cœur blanc incandescent
+  // Disque coloré + noyau blanc net
   ctx.beginPath();
   ctx.arc(xPx, yPx, rad, 0, TAU);
   ctx.fillStyle = col;
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.96;
   ctx.fill();
 
   ctx.beginPath();
-  ctx.arc(xPx, yPx, rad * 0.58, 0, TAU);
+  ctx.arc(xPx, yPx, rad * 0.52, 0, TAU);
   ctx.fillStyle = '#ffffff';
-  ctx.globalAlpha = 0.96;
+  ctx.globalAlpha = 0.95;
   ctx.fill();
 
   ctx.globalCompositeOperation = 'source-over';
   if (label) {
-    ctx.font = '700 12px ' + AnimKit.FONT;
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(label, xPx + rad + 7, yPx + 4);
+    ctx.font = '600 12px ' + AnimKit.FONT;
+    ctx.fillStyle = 'rgba(241,245,249,0.88)';
+    ctx.fillText(label, xPx + rad + 9, yPx + 4);
   }
   ctx.restore();
 }
@@ -1527,10 +1755,16 @@ function drawScene(A) {
   const ctx = P.ctx;
   const w = P.w, h = P.h;
   const darkBg = !!A.p.darkSky;
+  const cols = darkBg ? BODY_COLS : BODY_COLS_LIGHT;
   ctx.clearRect(0, 0, w, h);
   drawCosmosBg(ctx, w, h, darkBg, A.C.paper);
 
-  const baseSc = Math.min(w, h) * 0.34;
+  // Cadrage généreux pour que la figure respire (notamment le huit et la carte de Roche)
+  const baseSc = (A.tab === 2)
+    ? Math.min(w, h) * 0.34
+    : ((A.p.config === 'figure8' || A.p.config === 'butterfly1')
+      ? Math.min(w * 0.37, h * 0.44)
+      : Math.min(w, h) * 0.36);
   const sc = baseSc * (P.zoom || 1);
   const ox = w * 0.5 + (P.panX || 0);
   const oy = h * 0.5 + (P.panY || 0);
@@ -1538,172 +1772,293 @@ function drawScene(A) {
   const sx = x => ox + x * sc;
   const sy = y => oy - y * sc;
 
-  // Grille céleste discrète
   ctx.save();
-  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.12)' : A.C.grid;
-  ctx.lineWidth = 1;
-  for (let g = -3; g <= 3; g++) {
-    ctx.beginPath();
-    ctx.moveTo(sx(g * 0.5), 0); ctx.lineTo(sx(g * 0.5), h);
-    ctx.moveTo(0, sy(g * 0.5)); ctx.lineTo(w, sy(g * 0.5));
-    ctx.stroke();
+  // Grille optionnelle (masquée par défaut sur fond stellaire)
+  if (A.p.showGrid) {
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.10)' : A.C.grid;
+    ctx.lineWidth = 1;
+    for (let g = -3; g <= 3; g++) {
+      ctx.beginPath();
+      ctx.moveTo(sx(g * 0.5), 0); ctx.lineTo(sx(g * 0.5), h);
+      ctx.moveTo(0, sy(g * 0.5)); ctx.lineTo(w, sy(g * 0.5));
+      ctx.stroke();
+    }
   }
 
-  if (A.tab === 1) {
-    // Onglet 2 : Repère tournant et points de Lagrange L1..L5
+  const last = hist.length ? hist[hist.length - 1] : { dErr: 0, dTwin: 0 };
+
+  if (A.tab === 2) {
+    // Onglet 3 : Repère tournant, potentiel de Roche, essaim troyen & points de Lagrange L1..L5
     const mu = A.p.mu;
     const x1 = -mu, x2 = 1 - mu;
     const xL4 = 0.5 - mu, yL4 = 0.5 * Math.sqrt(3);
 
-    // Triangle équilatéral en pointillés reliant M1, M2, L4 et L5
-    ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.38)' : A.C.rule;
-    ctx.lineWidth = 1.4;
-    for (const sgn of [1, -1]) {
-      ctx.beginPath();
-      ctx.moveTo(sx(x1), sy(0));
-      ctx.lineTo(sx(xL4), sy(sgn * yL4));
-      ctx.lineTo(sx(x2), sy(0));
-      ctx.stroke();
+    // 1) Carte des équipotentielles du potentiel effectif de Roche (en cache GPU)
+    if (A.p.showRoche) {
+      const rcv = getRocheCanvas(w, h, ox, oy, sc, mu, darkBg);
+      ctx.drawImage(rcv, 0, 0, w, h);
     }
-    ctx.setLineDash([]);
 
-    // Points de Lagrange L4, L5 et L1, L2, L3 approximatifs
+    // 2) Triangle équilatéral discret reliant M1, M2, L4 et L5 (si grille activée ou mode clair)
+    if (A.p.showGrid || !darkBg) {
+      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.22)' : A.C.rule;
+      ctx.lineWidth = 1.1;
+      for (const sgn of [1, -1]) {
+        ctx.beginPath();
+        ctx.moveTo(sx(x1), sy(0));
+        ctx.lineTo(sx(xL4), sy(sgn * yL4));
+        ctx.lineTo(sx(x2), sy(0));
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
+    // 3) Essaim d'astéroïdes troyens (L4 magenta, L5 cyan) avec sillages cométaires fins
+    const colL4 = darkBg ? '#f472b6' : '#db2777';
+    const colL5 = darkBg ? '#22d3ee' : '#0284c7';
+    let aliveCount = 0;
+    if (trojans.length) {
+      ctx.save();
+      if (darkBg) ctx.globalCompositeOperation = 'screen';
+      ctx.lineCap = 'round';
+      for (const grp of [0, 1]) {
+        const gcol = grp === 0 ? colL4 : colL5;
+        // Sillages fins regroupés en 1 tracé par groupe
+        ctx.beginPath();
+        for (let i = 0; i < trojans.length; i++) {
+          const p = trojans[i];
+          if (!p.alive || p.grp !== grp) continue;
+          const tr = p.trail;
+          if (tr.length >= 2) {
+            ctx.moveTo(sx(tr[0].x), sy(tr[0].y));
+            for (let k = 1; k < tr.length; k++) ctx.lineTo(sx(tr[k].x), sy(tr[k].y));
+          }
+        }
+        ctx.strokeStyle = gcol;
+        ctx.lineWidth = 1.25;
+        ctx.globalAlpha = darkBg ? 0.36 : 0.45;
+        ctx.stroke();
+
+        // Têtes des particules
+        ctx.fillStyle = gcol;
+        ctx.globalAlpha = darkBg ? 0.92 : 0.85;
+        ctx.beginPath();
+        for (let i = 0; i < trojans.length; i++) {
+          const p = trojans[i];
+          if (!p.alive || p.grp !== grp) continue;
+          aliveCount++;
+          const px = sx(p.x), py = sy(p.y);
+          ctx.moveTo(px + 1.6, py);
+          ctx.arc(px, py, 1.6, 0, TAU);
+        }
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 4) Points de Lagrange L1..L5 (croix dorées lisibles sur le fond violet)
     const rH = Math.pow(mu / 3, 1 / 3);
     const lagPts = [
-      { name: 'L₁', x: x2 - rH, y: 0 },
-      { name: 'L₂', x: x2 + rH, y: 0 },
-      { name: 'L₃', x: -1 - (5 * mu) / 12, y: 0 },
-      { name: 'L₄', x: xL4, y: yL4 },
-      { name: 'L₅', x: xL4, y: -yL4 }
+      { name: 'L₁', x: x2 - rH, y: 0, dx: -10, dy: -10 },
+      { name: 'L₂', x: x2 + rH, y: 0, dx: 6, dy: -10 },
+      { name: 'L₃', x: -1 - (5 * mu) / 12, y: 0, dx: -10, dy: -10 },
+      { name: 'L₄', x: xL4, y: yL4, dx: 7, dy: -7 },
+      { name: 'L₅', x: xL4, y: -yL4, dx: 7, dy: 14 }
     ];
     for (const lp of lagPts) {
-      const isL4 = lp.name === 'L₄';
+      const px = sx(lp.x), py = sy(lp.y);
+      ctx.strokeStyle = darkBg ? '#facc15' : '#b45309';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.arc(sx(lp.x), sy(lp.y), isL4 ? 5.5 : 4, 0, TAU);
-      ctx.fillStyle = isL4 ? '#22c55e' : '#94a3b8';
-      ctx.fill();
+      ctx.moveTo(px - 4.5, py); ctx.lineTo(px + 4.5, py);
+      ctx.moveTo(px, py - 4.5); ctx.lineTo(px, py + 4.5);
+      ctx.stroke();
       ctx.font = '700 12px ' + AnimKit.FONT;
-      ctx.fillStyle = isL4 ? '#4ade80' : (darkBg ? '#cbd5e1' : A.C.ink2);
-      ctx.fillText(lp.name, sx(lp.x) + 7, sy(lp.y) - 6);
+      ctx.fillStyle = darkBg ? '#fde047' : '#92400e';
+      ctx.fillText(lp.name, px + lp.dx, py + lp.dy);
     }
 
-    // Masses principales M1 et M2
-    drawGlowingBody(ctx, sx(x1), sy(0), 11, '#fbbf24', 'M₁', darkBg);
-    drawGlowingBody(ctx, sx(x2), sy(0), 7, '#38bdf8', 'M₂', darkBg);
+    // 5) Masses principales M1 (étoile) et M2 (planète)
+    drawGlowingBody(ctx, sx(x1), sy(0), 9.5, '#facc15', '', darkBg);
+    drawGlowingBody(ctx, sx(x2), sy(0), 5.6, '#fb923c', '', darkBg);
 
-    // Trajectoire de la particule-test autour de L4
+    // 6) Sonde verte manipulable à la souris
     if (rotTest) {
       drawGlowTrail(ctx, rotTest.trail, '#4ade80', sx, sy, darkBg, false);
-      drawGlowingBody(ctx, sx(rotTest.x), sy(rotTest.y), 5.5, '#22c55e', 'Sonde', darkBg);
+      drawGlowingBody(ctx, sx(rotTest.x), sy(rotTest.y), 4.6, '#22c55e', 'Sonde', darkBg);
     }
 
-    ctx.font = '600 12.5px ' + AnimKit.FONT;
-    ctx.fillStyle = darkBg ? '#e2e8f0' : A.C.ink;
-    const stableTxt = mu < MU_GASCHEAU ? `Stable (μ = ${FM.fix(mu, 4)} < μc ≈ 0.0385)` : `Instable (μ = ${FM.fix(mu, 4)} > μc ≈ 0.0385)`;
-    ctx.fillText(`Repère tournant · ${stableTxt}`, 14, 22);
-  } else {
-    // Onglets 1 & 3 : Problème général à 3 corps avec trajets lumineux
-    // Centre de masse G
-    ctx.strokeStyle = darkBg ? 'rgba(255,255,255,0.45)' : A.C.ink2;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(sx(0) - 6, sy(0)); ctx.lineTo(sx(0) + 6, sy(0));
-    ctx.moveTo(sx(0), sy(0) - 6); ctx.lineTo(sx(0), sy(0) + 6);
-    ctx.stroke();
+    // 7) HUD minimaliste haut gauche
+    const revs = lagTime / TAU;
+    ctx.font = '700 14.5px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#f8fafc' : A.C.ink;
+    ctx.fillText('Référentiel tournant — Points de Lagrange', 16, 26);
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    const isStable = mu < MU_GASCHEAU;
+    ctx.fillStyle = darkBg ? (isStable ? '#67e8f9' : '#fb7185') : A.C.ink2;
+    ctx.fillText(`μ = ${FM.fix(mu, 4)} (${isStable ? 'stable < μc' : 'instable > μc'})  ·  t = ${FM.fix(revs, 1)} révolutions`, 16, 45);
+    if (trojans.length > 0) {
+      ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.82)' : A.C.ink2;
+      ctx.fillText(`particules restantes : ${aliveCount} / ${trojans.length}`, 16, 63);
+    }
 
-    // Système jumeau en pointillé sur l'onglet 3
-    if (A.tab === 2 && sysB) {
+    // 8) Légende compacte en bas à gauche
+    const ly = h - 16;
+    ctx.beginPath(); ctx.arc(20, ly - 4, 4, 0, TAU); ctx.fillStyle = colL4; ctx.fill();
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.80)' : A.C.ink2;
+    ctx.fillText('près de L₄', 30, ly);
+    ctx.beginPath(); ctx.arc(114, ly - 4, 4, 0, TAU); ctx.fillStyle = colL5; ctx.fill();
+    ctx.fillText('près de L₅', 124, ly);
+    ctx.beginPath(); ctx.arc(208, ly - 4, 4, 0, TAU); ctx.fillStyle = '#22c55e'; ctx.fill();
+    ctx.fillText('sonde (glisser)', 218, ly);
+  } else {
+    // Onglets 1 & 2 : Problème général à 3 corps avec trajets cométaires lumineux
+    // Centre de masse G très discret
+    if (A.p.showGrid) {
+      ctx.strokeStyle = darkBg ? 'rgba(255,255,255,0.22)' : A.C.ink2;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sx(0) - 5, sy(0)); ctx.lineTo(sx(0) + 5, sy(0));
+      ctx.moveTo(sx(0), sy(0) - 5); ctx.lineTo(sx(0), sy(0) + 5);
+      ctx.stroke();
+    }
+
+    // Couleurs sur onglet 2 : Système A en cyan, Système jumeau B en orange/corail pour une comparaison immédiate
+    const isChaos = A.tab === 1;
+    const colA = darkBg ? '#22d3ee' : '#0284c7';
+    const colB = darkBg ? '#fb923c' : '#ea580c';
+
+    // Système jumeau en pointillé sur l'onglet 2
+    if (isChaos && sysB) {
       for (let i = 0; i < 3; i++) {
-        drawGlowTrail(ctx, sysB.trails[i], TWIN_COLS[i], sx, sy, darkBg, true);
-        drawGlowingBody(ctx, sx(sysB.x[i]), sy(sysB.y[i]), 5.5, TWIN_COLS[i], '', darkBg);
+        drawGlowTrail(ctx, sysB.trails[i], colB, sx, sy, darkBg, true);
+        drawGlowingBody(ctx, sx(sysB.x[i]), sy(sysB.y[i]), 4.4, colB, '', darkBg);
       }
     }
 
     // Système principal
     for (let i = 0; i < 3; i++) {
-      drawGlowTrail(ctx, sysA.trails[i], BODY_COLS[i], sx, sy, darkBg, false);
+      drawGlowTrail(ctx, sysA.trails[i], isChaos ? colA : cols[i], sx, sy, darkBg, false);
     }
     for (let i = 0; i < 3; i++) {
-      const rPx = 6.5 * Math.cbrt(sysA.m[i]);
-      drawGlowingBody(ctx, sx(sysA.x[i]), sy(sysA.y[i]), rPx, BODY_COLS[i], `m${i + 1}`, darkBg);
+      const rPx = 5.2 * Math.cbrt(sysA.m[i]);
+      const lbl = A.p.showLabels ? `m${i + 1}` : '';
+      drawGlowingBody(ctx, sx(sysA.x[i]), sy(sysA.y[i]), rPx, isChaos ? colA : cols[i], lbl, darkBg);
     }
 
-    ctx.font = '600 12.5px ' + AnimKit.FONT;
-    ctx.fillStyle = darkBg ? '#e2e8f0' : A.C.ink;
-    const names = {
-      figure8: 'Chorégraphie en huit (Moore / Chenciner–Montgomery)',
-      lagrange: 'Triangle équilatéral de Lagrange',
-      euler: 'Alignement colinéaire d’Euler (instable)',
-      broucke: 'Orbite hiérarchique de Broucke–Hénon',
-      pythagore: 'Triangle rectangle 3-4-5 de Burrau'
-    };
-    ctx.fillText(names[A.p.config] || 'Problème à 3 corps', 14, 22);
+    // HUD minimaliste haut gauche : titre + t + dérive d'énergie
+    const info = CONFIG_INFO[A.p.config] || CONFIG_INFO.figure8;
+    ctx.font = '700 14.5px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#f8fafc' : A.C.ink;
+    ctx.fillText(info.titre, 16, 26);
+
+    const errStr = last.dErr === 0 ? '0' : (last.dErr < 1e-4 ? last.dErr.toExponential(1).replace('.', ',') : FM.fix(last.dErr * 100, 3) + ' %');
+    ctx.font = '500 12px ' + AnimKit.FONT;
+    ctx.fillStyle = darkBg ? '#67e8f9' : A.C.ink2;
+    ctx.fillText(`t = ${FM.fix(simTime, 2)}  ·  dérive de l’énergie : ${errStr}`, 16, 45);
+
+    // Légende discrète en bas à gauche
+    const ly = h - 16;
+    if (isChaos) {
+      ctx.beginPath(); ctx.arc(20, ly - 4, 4, 0, TAU); ctx.fillStyle = colA; ctx.fill();
+      ctx.beginPath(); ctx.arc(34, ly - 4, 4, 0, TAU); ctx.fillStyle = colB; ctx.fill();
+      ctx.font = '500 12px ' + AnimKit.FONT;
+      ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.78)' : A.C.ink2;
+      ctx.fillText(`système A (cyan) vs jumeau B (orange, δ₀ = 10^(−${FM.fix(A.p.logD0, 1)}))`, 48, ly);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(20 + i * 14, ly - 4, 4, 0, TAU);
+        ctx.fillStyle = cols[i];
+        ctx.fill();
+      }
+      ctx.font = '500 12px ' + AnimKit.FONT;
+      ctx.fillStyle = darkBg ? 'rgba(226,232,240,0.78)' : A.C.ink2;
+      ctx.fillText(info.legende, 66, ly);
+    }
   }
   ctx.restore();
 }
 
 /* ---------- Rendu SVG droit ---------- */
 function drawGraph(A) {
+  if (!A.panelVisible('graph')) return;
   const S = A.S, C = A.C;
   const P = A.panels.graph;
   const W = P.w, H = P.h;
+  const cols = A.p.darkSky ? BODY_COLS : BODY_COLS_LIGHT;
   let svg = '';
-  const lastT = hist.length ? hist[hist.length - 1].t : 0;
-  const tMin = A.p.keepHist ? 0 : Math.floor(Math.max(0, lastT - 12) / 2) * 2;
-  const tMax = A.p.keepHist ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + 12;
-  const pts = sampleHist(hist, tMin);
 
   if (A.tab === 0) {
-    // Distances mutuelles r12(t), r23(t), r31(t)
+    // Onglet 1 : Distances mutuelles r12(t), r23(t), r31(t)
+    const lastT = hist.length ? hist[hist.length - 1].t : 0;
+    const winT = 10;
+    const tMin = A.p.longTrails ? 0 : Math.floor(Math.max(0, lastT - winT) / 2) * 2;
+    const tMax = A.p.longTrails ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + winT;
+    const pts = sampleHist(hist, tMin);
+
     let rMax = 2.5;
     for (const q of pts) rMax = Math.max(rMax, q.r12, q.r23, q.r31);
     rMax = Math.min(8, Math.ceil(rMax * 2) * 0.5);
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 24, w: W - 20, h: H - 38,
       xmin: tMin, xmax: tMax, ymin: 0, ymax: rMax,
-      xlab: `Temps  ${S.v('t')}`, ylab: `Distances mutuelles  ${S.v('r', 'ij')}(${S.v('t')})`, ny: 4
+      xlab: `Temps  ${S.v('t')}`, ylab: `${S.v('r', 'ij')}(${S.v('t')})`, ny: 4
     });
     svg += S.clip('cl_3c_r', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Distances mutuelles entre les 3 corps', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Distances mutuelles entre les 3 corps', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
     if (pts.length >= 2) {
       let inner = '';
-      inner += S.curve(pts.map(q => [q.t, q.r12]), G, { c: BODY_COLS[0], w: 2.1 });
-      inner += S.curve(pts.map(q => [q.t, q.r23]), G, { c: BODY_COLS[1], w: 2.1 });
-      inner += S.curve(pts.map(q => [q.t, q.r31]), G, { c: BODY_COLS[2], w: 2.1 });
+      inner += S.curve(pts.map(q => [q.t, q.r12]), G, { c: cols[0], w: 2.1 });
+      inner += S.curve(pts.map(q => [q.t, q.r23]), G, { c: cols[1], w: 2.1 });
+      inner += S.curve(pts.map(q => [q.t, q.r31]), G, { c: cols[2], w: 2.1 });
       svg += `<g clip-path="url(#cl_3c_r)">${inner}</g>`;
     }
   } else if (A.tab === 1) {
-    // Distance à L4 dans le repère tournant
-    let dMax = 0.20;
-    for (const q of pts) dMax = Math.max(dMax, q.dL4 * 1.12);
-    dMax = Math.min(2.5, Math.ceil(dMax * 10) * 0.1);
-    const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
-      xmin: tMin, xmax: tMax, ymin: 0, ymax: dMax,
-      xlab: `Temps  ${S.v('t')} (repère tournant)`, ylab: `Écart à L₄  ||${S.v('r')}(${S.v('t')}) − ${S.v('r', 'L₄')}||`, ny: 4
-    });
-    svg += S.clip('cl_3c_l4', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, `Stabilité de L₄ · seuil de Gascheau ${S.v('μ', 'c')} ≈ ${FM.fix(MU_GASCHEAU, 4)}`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
-    if (pts.length >= 2) {
-      svg += `<g clip-path="url(#cl_3c_l4)">${S.curve(pts.map(q => [q.t, q.dL4]), G, { c: A.p.mu < MU_GASCHEAU ? C.v : C.F, w: 2.4 })}</g>`;
-    }
-  } else {
-    // Onglet 3 : divergence chaotique log10 d(t) entre 2 systèmes jumeaux
+    // Onglet 2 : divergence chaotique log10 d(t) entre 2 systèmes jumeaux
+    const lastT = hist.length ? hist[hist.length - 1].t : 0;
+    const winT = 10;
+    const tMin = A.p.longTrails ? 0 : Math.floor(Math.max(0, lastT - winT) / 2) * 2;
+    const tMax = A.p.longTrails ? Math.max(8, Math.ceil(lastT / 4) * 4) : tMin + winT;
+    const pts = sampleHist(hist, tMin);
+
     const yMin = -Math.max(5.5, A.p.logD0 + 0.5);
     const yMax = 0.8;
     const G = S.graph({
-      x: 10, y: 20, w: W - 20, h: H - 34,
+      x: 10, y: 24, w: W - 20, h: H - 38,
       xmin: tMin, xmax: tMax, ymin: yMin, ymax: yMax,
       xlab: `Temps  ${S.v('t')}`, ylab: `log₁₀ ||Δ${S.v('r')}(${S.v('t')})||`, ny: 5
     });
     svg += S.clip('cl_3c_ly', G) + G.svg;
-    svg += S.text(G.x0 + G.w * 0.5, 13, 'Divergence de deux systèmes à 3 corps jumeaux', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    svg += S.text(G.x0, 14, 'Divergence des systèmes jumeaux', { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
     const ySat = G.Y(Math.log10(0.4));
-    svg += S.line(G.x0, ySat, G.x0 + G.w, ySat, { c: C.F, w: 1.3, dash: '5,4' });
-    svg += S.text(G.x0 + G.w - 4, ySat - 8, 'désynchronisation macroscopique', { anchor: 'end', size: 12, c: C.F });
+    svg += S.line(G.x0, ySat, G.x0 + G.w, ySat, { c: C.F, w: 1.2, dash: '5,4' });
+    svg += S.text(G.x0 + G.w - 4, ySat - 7, 'désynchronisation', { anchor: 'end', size: 11, c: C.F });
     if (pts.length >= 2) {
-      svg += `<g clip-path="url(#cl_3c_ly)">${S.curve(pts.map(q => [q.t, q.logTwin]), G, { c: C.c, w: 2.3 })}</g>`;
+      svg += `<g clip-path="url(#cl_3c_ly)">${S.curve(pts.map(q => [q.t, q.logTwin]), G, { c: A.p.darkSky ? '#22d3ee' : '#0284c7', w: 2.3 })}</g>`;
+    }
+  } else {
+    // Onglet 3 : Distance de la sonde à L4 dans le repère tournant
+    const lastT = lagHist.length ? lagHist[lagHist.length - 1].t : 0;
+    const winT = 24;
+    const tMin = A.p.longTrails ? 0 : Math.floor(Math.max(0, lastT - winT) / 4) * 4;
+    const tMax = A.p.longTrails ? Math.max(12, Math.ceil(lastT / 6) * 6) : tMin + winT;
+    const pts = sampleHist(lagHist, tMin);
+
+    let dMax = 0.25;
+    for (const q of pts) dMax = Math.max(dMax, q.dL4 * 1.12);
+    dMax = Math.min(2.5, Math.ceil(dMax * 10) * 0.1);
+    const G = S.graph({
+      x: 10, y: 24, w: W - 20, h: H - 38,
+      xmin: tMin, xmax: tMax, ymin: 0, ymax: dMax,
+      xlab: `Temps  ${S.v('t')} (repère tournant)`, ylab: `Écart sonde à L₄`, ny: 4
+    });
+    svg += S.clip('cl_3c_l4', G) + G.svg;
+    svg += S.text(G.x0, 14, `Stabilité de L₄ · μc ≈ ${FM.fix(MU_GASCHEAU, 4)}`, { anchor: 'start', size: 12.5, c: C.ink, weight: 700 });
+    if (pts.length >= 2) {
+      svg += `<g clip-path="url(#cl_3c_l4)">${S.curve(pts.map(q => [q.t, q.dL4]), G, { c: A.p.mu < MU_GASCHEAU ? C.v : C.F, w: 2.4 })}</g>`;
     }
   }
 
@@ -1712,118 +2067,147 @@ function drawGraph(A) {
 
 /* ---------- Métriques, légende, horloge ---------- */
 function updateReadout(A) {
-  const last = hist.length ? hist[hist.length - 1] : { r12: 1, dErr: 0, dTwin: 1e-3, dL4: 0 };
-  A.clock(`t = ${FM.fix(simTime, 2)}`);
+  const last = hist.length ? hist[hist.length - 1] : { r12: 1, dErr: 0, dTwin: 1e-3 };
+  const cols = A.p.darkSky ? BODY_COLS : BODY_COLS_LIGHT;
+  A.clock(A.tab === 2 ? `t = ${FM.fix(lagTime / TAU, 1)} rév.` : `t = ${FM.fix(simTime, 2)}`);
 
   if (A.tab === 0) {
     A.metrics([
-      { label: `Erreur énergie |Δ${mv('E')}/${mv('E', '0')}|`, value: last.dErr < 1e-4 ? last.dErr.toExponential(1) : FM.fix(last.dErr * 100, 3) + ' %', hint: 'intégrateur symplectique Yoshida 4' },
+      { label: `Erreur énergie |Δ${mv('E')}/${mv('E', '0')}|`, value: last.dErr === 0 ? '0' : (last.dErr < 1e-4 ? last.dErr.toExponential(1) : FM.fix(last.dErr * 100, 3) + ' %'), hint: 'intégrateur symplectique Yoshida 4' },
       { label: `Perturbation ${mv('ε')}`, value: FM.fix(A.p.perturb, 3), hint: A.p.perturb === 0 ? 'orbite périodique nominale' : 'test de tenue dynamique', warn: A.p.perturb > 0.025 }
     ]);
-    A.legend([
-      { c: BODY_COLS[0], label: `Corps 1 (${mv('r', '12')})` },
-      { c: BODY_COLS[1], label: `Corps 2 (${mv('r', '23')})` },
-      { c: BODY_COLS[2], label: `Corps 3 (${mv('r', '31')})` }
-    ]);
+    if (A.p.showGraph) {
+      A.legend([
+        { c: cols[0], label: `${mv('r', '12')} (${mv('m', '1')}–${mv('m', '2')})` },
+        { c: cols[1], label: `${mv('r', '23')} (${mv('m', '2')}–${mv('m', '3')})` },
+        { c: cols[2], label: `${mv('r', '31')} (${mv('m', '3')}–${mv('m', '1')})` }
+      ]);
+    } else {
+      A.legend([
+        { c: cols[0], label: `Masse ${mv('m', '1')}` },
+        { c: cols[1], label: `Masse ${mv('m', '2')}` },
+        { c: cols[2], label: `Masse ${mv('m', '3')}` }
+      ]);
+    }
   } else if (A.tab === 1) {
-    const isStable = A.p.mu < MU_GASCHEAU;
-    A.metrics([
-      { label: `Rapport de masse ${mv('μ')}`, value: FM.fix(A.p.mu, 4), hint: `seuil Gascheau ${mv('μ', 'c')} ≈ ${FM.fix(MU_GASCHEAU, 4)}`, warn: !isStable },
-      { label: 'Écart maximal à L₄', value: FM.fix(rotTest ? rotTest.dMax : 0, 3), hint: isStable ? 'libration bornée (troyen)' : 'instabilité spirale' }
-    ]);
-    A.legend([
-      { c: '#fbbf24', label: `Astre principal ${mv('M', '1')} (1−${mv('μ')})` },
-      { c: '#38bdf8', label: `Secondaire ${mv('M', '2')} (${mv('μ')})` },
-      { c: '#22c55e', label: 'Particule près de L₄' }
-    ]);
-  } else {
+    const isStableFam = A.p.config === 'figure8' || A.p.config === 'moth1' || A.p.config === 'butterfly1';
     A.metrics([
       { label: `Écart jumeaux ||Δ${mv('r')}(${mv('t')})||`, value: last.dTwin < 1e-3 ? last.dTwin.toExponential(1) : FM.fix(last.dTwin, 3), hint: `écart initial : 10^(−${FM.fix(A.p.logD0, 1)})`, warn: last.dTwin > 0.4 },
-      { label: 'Configuration', value: A.p.config === 'figure8' ? 'Huit (KAM)' : 'Chaotique', hint: A.p.config === 'figure8' ? 'îlot de stabilité autour du huit' : 'sensibilité exponentielle' }
+      { label: 'Régime', value: isStableFam ? 'Stable (KAM)' : 'Chaotique', hint: isStableFam ? 'îlot de stabilité autour de l’orbite' : 'sensibilité exponentielle' }
     ]);
     A.legend([
-      { c: BODY_COLS[0], label: 'Système A (trait plein)' },
-      { c: TWIN_COLS[1], label: 'Système jumeau B (pointillé)' }
+      { c: A.p.darkSky ? '#22d3ee' : '#0284c7', label: 'Système A (trait plein)' },
+      { c: A.p.darkSky ? '#fb923c' : '#ea580c', label: 'Système jumeau B (pointillé)', dash: true }
+    ]);
+  } else {
+    const isStable = A.p.mu < MU_GASCHEAU;
+    let alive = 0;
+    for (let i = 0; i < trojans.length; i++) if (trojans[i].alive) alive++;
+    A.metrics([
+      { label: `Rapport de masse ${mv('μ')}`, value: FM.fix(A.p.mu, 4), hint: `seuil Gascheau ${mv('μ', 'c')} ≈ ${FM.fix(MU_GASCHEAU, 4)}`, warn: !isStable },
+      { label: 'Astéroïdes piégés', value: trojans.length ? `${alive} / ${trojans.length}` : '—', hint: isStable ? 'orbites têtard & fer à cheval' : 'éjection spirale hors L₄/L₅', warn: !isStable && alive < trojans.length * 0.7 }
+    ]);
+    A.legend([
+      { c: '#facc15', label: `Étoile ${mv('M', '1')} (1−${mv('μ')})` },
+      { c: '#fb923c', label: `Planète ${mv('M', '2')} (${mv('μ')})` },
+      { c: '#f472b6', label: 'Essaim L₄' },
+      { c: '#22d3ee', label: 'Essaim L₅' },
+      { c: '#22c55e', label: 'Sonde' }
     ]);
   }
 }
 
 /* ---------- Assemblage AnimKit ---------- */
 AnimKit.app({
-  code: '',
+  code: 'Mécanique céleste',
   sommaire: 'divers',
   chapitre: 'Mécanique céleste & chaos',
-  titre: 'Problème à 3 corps — Chorégraphies, Lagrange et chaos',
-  sousTitre: 'Trajets lumineux des orbites périodiques (huit de Moore), points de Lagrange L₄/L₅ (seuil de Gascheau) et sensibilité chaotique',
+  titre: 'Problème à 3 corps',
+  sousTitre: 'Chorégraphies périodiques, chaos et points de Lagrange L₄/L₅',
   partie: 'VioletImperial',
   menuCommun: true,
   temps: true,
   pas: 0.03,
   vitesse: 1,
   fichier: 'TroisCorps',
-  onglets: ['Chorégraphies et trajets lumineux', 'Points de Lagrange L₄/L₅ (Gascheau)', 'Sensibilité au chaos (jumeaux)'],
+  onglets: ['Chorégraphies', 'Chaos (jumeaux)', 'Points de Lagrange'],
   panneaux: [
-    { id: 'scene', type: 'canvas', titre: 'Trajectoires gravitationnelles (glisser un corps · molette : zoom)', poids: 1.18, ratioTel: 0.95, zoom: true },
-    { id: 'graph', type: 'svg', titre: 'Distances mutuelles / Stabilité L₄ / Divergence', poids: 1.0, ratioTel: 0.85 }
+    { id: 'scene', type: 'canvas', titre: 'Scène gravitationnelle (glisser un corps · molette : zoom)', poids: 1.55, ratioTel: 0.95, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Courbes', poids: 1.0, ratioTel: 0.85, si: A => A.tab === 1 || !!A.p.showGraph }
   ],
   reglages: [
     {
-      titre: 'Situations',
-      presets: [
-        { label: 'Huit de Moore (stable)', valeurs: { config: 'figure8', perturb: 0.0 }, onglets: [0, 2], lecture: true },
-        { label: 'Triangle de Lagrange', valeurs: { config: 'lagrange', perturb: 0.005 }, onglets: [0, 2], lecture: true },
-        { label: 'Alignement d’Euler', valeurs: { config: 'euler', perturb: 0.002 }, onglets: [0, 2], lecture: true },
-        { label: 'Triangle 3-4-5 (Burrau)', valeurs: { config: 'pythagore', perturb: 0.0 }, onglets: [0, 2], lecture: true },
-        { label: 'L₄ stable (Soleil–Jupiter)', valeurs: { mu: 0.012, dxL4: 0.02, dyL4: 0.01 }, onglets: [1], lecture: true },
-        { label: 'L₄ instable (μ > 0.0385)', valeurs: { mu: 0.048, dxL4: 0.01, dyL4: 0.01 }, onglets: [1], lecture: true }
-      ]
-    },
-    {
       titre: 'Configuration à 3 corps',
-      onglets: [0, 2],
+      onglets: [0, 1],
       items: [
         {
           id: 'config', type: 'select', label: 'Famille d’orbite', value: 'figure8', reinit: true,
           options: [
             ['figure8', 'Huit de Moore / Chenciner–Montgomery'],
+            ['moth1', 'Phalène I (Šuvakov–Dmitrašinović)'],
+            ['butterfly1', 'Papillon I (Šuvakov–Dmitrašinović)'],
+            ['dragonfly', 'Libellule (Šuvakov–Dmitrašinović)'],
+            ['goggles', 'Lunettes (Šuvakov–Dmitrašinović)'],
             ['lagrange', 'Triangle équilatéral de Lagrange'],
             ['euler', 'Alignement colinéaire d’Euler'],
             ['broucke', 'Orbite hiérarchique de Broucke–Hénon'],
             ['pythagore', 'Triangle 3-4-5 de Burrau (éjection)']
           ]
         },
-        { id: 'perturb', label: 'Perturbation initiale ε', min: 0, max: 0.08, step: 0.002, value: 0.0, digits: 3, reinit: true },
-        { id: 'logD0', label: 'Écart jumeau −log₁₀(δ₀)', min: 2, max: 5, step: 0.5, value: 3.5, digits: 1, reinit: true, onglets: [2] }
+        {
+          type: 'note',
+          html: A => (CONFIG_INFO[A.p.config] || CONFIG_INFO.figure8).note
+        },
+        { id: 'perturb', label: 'Perturbation ε', min: 0, max: 0.08, step: 0.002, value: 0.0, digits: 3, reinit: true },
+        { id: 'logD0', label: 'Écart −log₁₀(δ₀)', min: 2, max: 5, step: 0.5, value: 3.5, digits: 1, reinit: true, onglets: [1] }
       ]
     },
     {
-      titre: 'Repère tournant & point L₄',
-      onglets: [1],
+      titre: 'Repère tournant & points L₄/L₅',
+      onglets: [2],
       items: [
-        { id: 'mu', label: `Rapport de masse ${mv('μ')} = M₂/(M₁+M₂)`, min: 0.002, max: 0.090, step: 0.002, value: 0.015, digits: 3, reinit: true },
-        { id: 'dxL4', label: 'Écart initial Δx par rapport à L₄', min: -0.08, max: 0.08, step: 0.005, value: 0.020, digits: 3, reinit: true },
-        { id: 'dyL4', label: 'Écart initial Δy par rapport à L₄', min: -0.08, max: 0.08, step: 0.005, value: 0.010, digits: 3, reinit: true }
+        {
+          type: 'note',
+          html: () => 'Une étoile et une planète en orbite circulaire, vues dans le référentiel tournant. Les points L₄ et L₅ sont stables si μ < μc ≈ 0,0385 (critère de Gascheau) : les astéroïdes troyens décrivent des orbites « en têtard » ou « en fer à cheval » le long des équipotentielles de Roche.'
+        },
+        { id: 'mu', label: `Rapport de masse ${mv('μ')}`, min: 0.002, max: 0.090, step: 0.002, value: 0.010, digits: 3, reinit: true },
+        { id: 'nTrojans', label: 'Astéroïdes troyens', min: 0, max: 500, step: 50, value: 300, digits: 0, reinit: true },
+        { id: 'dxL4', label: 'Sonde Δx (L₄)', min: -0.08, max: 0.08, step: 0.005, value: 0.020, digits: 3, reinit: true },
+        { id: 'dyL4', label: 'Sonde Δy (L₄)', min: -0.08, max: 0.08, step: 0.005, value: 0.010, digits: 3, reinit: true }
       ]
     },
     {
       titre: 'Affichage',
       items: [
-        { id: 'darkSky', type: 'check', label: 'Fond stellaire sombre (trajets lumineux)', value: true },
-        { id: 'keepHist', type: 'check', label: 'Conserver tout l’historique', value: true }
+        { id: 'showGraph', type: 'check', label: 'Afficher le graphique', value: false, onglets: [0, 2] },
+        { id: 'showRoche', type: 'check', label: 'Équipotentielles de Roche', value: true, onglets: [2] },
+        { id: 'longTrails', type: 'check', label: 'Traînées longues', value: false },
+        { id: 'darkSky', type: 'check', label: 'Fond stellaire sombre', value: true },
+        { id: 'showGrid', type: 'check', label: 'Grille de repère', value: false },
+        { id: 'showLabels', type: 'check', label: 'Étiquettes m₁, m₂, m₃', value: false, onglets: [0, 1] }
       ]
     }
   ],
+  change(A, id, v) {
+    if (id === 'longTrails' && !v && sysA) {
+      for (let i = 0; i < 3; i++) {
+        if (sysA.trails[i].length > TRAIL_SHORT) sysA.trails[i] = sysA.trails[i].slice(-TRAIL_SHORT);
+        if (sysB && sysB.trails[i].length > TRAIL_SHORT) sysB.trails[i] = sysB.trails[i].slice(-TRAIL_SHORT);
+      }
+      if (rotTest && rotTest.trail.length > TRAIL_SHORT) rotTest.trail = rotTest.trail.slice(-TRAIL_SHORT);
+    }
+  },
   aide: {
-    voit: 'Trois corps en interaction gravitationnelle mutuelle avec leurs trajets lumineux (onglets 1 et 3), ou une particule-test au voisinage du point de Lagrange L₄ dans le repère tournant (onglet 2).',
-    faire: `<ul><li>Onglet 1 : observer la chorégraphie en huit de Moore (les 3 masses se poursuivent sur la même courbe ∞), puis augmenter la perturbation ε ou passer à l’alignement d’Euler pour voir la brisure chaotique.</li><li>Onglet 2 : faire passer le rapport de masse μ au-dessus du seuil de Gascheau ${mv('μ', 'c')} ≈ 0.03852 pour observer la transition entre libration stable (astéroïdes troyens) et évasion en spirale.</li><li>Onglet 3 : comparer la tenue du huit face à la divergence exponentielle d’une configuration instable.</li></ul>`,
-    retenu: 'Bien que non intégrable en général, le problème à 3 corps possède des solutions périodiques remarquables (triangle de Lagrange, huit de Moore). La stabilité linéaire de L₄ et L₅ impose μ < (1 − √(23/27))/2 ≈ 0.03852.'
+    voit: 'Trois corps en interaction gravitationnelle mutuelle avec leurs trajets lumineux (onglets 1 et 2), ou un essaim d’astéroïdes troyens et une sonde au voisinage de L₄/L₅ sur les équipotentielles de Roche dans le repère tournant (onglet 3).',
+    faire: `<ul><li>Onglet 1 : explorer les chorégraphies périodiques (huit de Moore, Phalène, Papillon, Libellule, Lunettes), puis augmenter la perturbation ε ou passer à l’alignement d’Euler pour voir la brisure chaotique.</li><li>Onglet 2 : comparer la tenue d’une orbite stable (îlot KAM) face à la divergence exponentielle d’une configuration instable entre deux systèmes jumeaux (cyan vs orange).</li><li>Onglet 3 : faire passer le rapport de masse μ au-dessus du seuil de Gascheau ${mv('μ', 'c')} ≈ 0.03852 pour observer la dispersion des astéroïdes troyens hors des puits L₄/L₅.</li></ul>`,
+    retenu: 'Bien que non intégrable en général, le problème à 3 corps possède des solutions périodiques remarquables (triangle de Lagrange, huit de Moore, familles de Šuvakov–Dmitrašinović). La stabilité linéaire de L₄ et L₅ impose μ < (1 − √(23/27))/2 ≈ 0.03852.'
   },
   init(A) {
     A.drag('scene', {
       start(x, y, e) {
         if (e && e.type === 'dblclick') return false;
         dragIdx = -1;
-        if (A.tab === 1 && rotTest) {
+        if (A.tab === 2 && rotTest) {
           const px = viewMap.ox + rotTest.x * viewMap.sc;
           const py = viewMap.oy - rotTest.y * viewMap.sc;
           if (Math.hypot(x - px, y - py) < 18) dragIdx = 99;
@@ -1841,15 +2225,18 @@ AnimKit.app({
         const wy = (viewMap.oy - y) / Math.max(1e-6, viewMap.sc);
         if (dragIdx === 99 && rotTest) {
           const xL4 = 0.5 - A.p.mu, yL4 = 0.5 * Math.sqrt(3);
-          A.p.dxL4 = clamp(wx - xL4, -0.15, 0.15);
-          A.p.dyL4 = clamp(wy - yL4, -0.15, 0.15);
-          initRestricted(A);
+          A.p.dxL4 = clamp(wx - xL4, -0.4, 0.4);
+          A.p.dyL4 = clamp(wy - yL4, -0.4, 0.4);
+          rotTest.x = wx; rotTest.y = wy; rotTest.vx = 0; rotTest.vy = 0;
+          rotTest.trail = [{ x: wx, y: wy }];
+          rotTest.dMax = Math.hypot(wx - xL4, wy - yL4);
+          lagHist = [{ t: lagTime, dL4: rotTest.dMax }];
           A.render();
         } else if (dragIdx >= 0 && dragIdx < 3 && sysA) {
           sysA.x[dragIdx] = wx;
           sysA.y[dragIdx] = wy;
           sysA.trails[dragIdx] = [{ x: wx, y: wy }];
-          sysA.E0 = totalEnergy3(sysA, 1e-3);
+          sysA.E0 = totalEnergy3(sysA, SOFT2);
           A.render();
         } else {
           const P = A.panels.scene;
@@ -1867,28 +2254,52 @@ AnimKit.app({
   },
   step(A, dt) {
     const cdt = Math.min(dt, 0.04) * 1.15;
-    const nSub = 12;
-    const subDt = cdt / nSub;
-    const soft2 = 1e-3;
-    for (let k = 0; k < nSub; k++) {
-      stepYoshida4(sysA, subDt, soft2);
-      if (A.tab === 2 && sysB) stepYoshida4(sysB, subDt, soft2);
-      if (A.tab === 1 && rotTest) stepRestrictedRK4(rotTest, subDt, A.p.mu);
-    }
-    simTime += cdt;
-    for (let i = 0; i < 3; i++) {
-      sysA.trails[i].push({ x: sysA.x[i], y: sysA.y[i] });
-      if (sysA.trails[i].length > MAX_TRAIL) sysA.trails[i].shift();
-      if (A.tab === 2 && sysB) {
-        sysB.trails[i].push({ x: sysB.x[i], y: sysB.y[i] });
-        if (sysB.trails[i].length > MAX_TRAIL) sysB.trails[i].shift();
+    const maxTrail = A.p.longTrails ? TRAIL_LONG : TRAIL_SHORT;
+
+    if (A.tab === 2) {
+      // Onglet 3 : Repère tournant (sonde + essaim d'astéroïdes troyens)
+      const dtLag = cdt * 2.2;
+      const mu = A.p.mu;
+      const x1 = -mu, x2 = 1 - mu;
+      if (rotTest) {
+        const subDt = dtLag / 10;
+        for (let k = 0; k < 10; k++) stepRestrictedRK4(rotTest, subDt, mu);
+        rotTest.trail.push({ x: rotTest.x, y: rotTest.y });
+        while (rotTest.trail.length > maxTrail) rotTest.trail.shift();
       }
+      const nSubT = 4;
+      const subDtT = dtLag / nSubT;
+      const maxTrojTrail = A.p.longTrails ? 24 : 10;
+      for (let i = 0; i < trojans.length; i++) {
+        const p = trojans[i];
+        if (!p.alive) continue;
+        for (let k = 0; k < nSubT; k++) stepRestrictedRK4(p, subDtT, mu);
+        const r1 = Math.hypot(p.x - x1, p.y);
+        const r2 = Math.hypot(p.x - x2, p.y);
+        if (r1 < 0.055 || r2 < 0.032 || (p.x * p.x + p.y * p.y) > 10.5) {
+          p.alive = false;
+          continue;
+        }
+        p.trail.push({ x: p.x, y: p.y });
+        while (p.trail.length > maxTrojTrail) p.trail.shift();
+      }
+      lagTime += dtLag;
+      recordLagHistory(A);
+    } else {
+      // Onglets 1 & 2 : Problème général à 3 corps (système A + jumeau B toujours synchronisés)
+      integrate3(sysA, cdt, SOFT2);
+      if (sysB) integrate3(sysB, cdt, SOFT2);
+      simTime += cdt;
+      for (let i = 0; i < 3; i++) {
+        sysA.trails[i].push({ x: sysA.x[i], y: sysA.y[i] });
+        while (sysA.trails[i].length > maxTrail) sysA.trails[i].shift();
+        if (sysB) {
+          sysB.trails[i].push({ x: sysB.x[i], y: sysB.y[i] });
+          while (sysB.trails[i].length > maxTrail) sysB.trails[i].shift();
+        }
+      }
+      recordHistory(A);
     }
-    if (rotTest) {
-      rotTest.trail.push({ x: rotTest.x, y: rotTest.y });
-      if (rotTest.trail.length > MAX_TRAIL) rotTest.trail.shift();
-    }
-    recordHistory(A);
   },
   draw(A) {
     drawScene(A);
