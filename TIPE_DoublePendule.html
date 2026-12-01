@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Intégration RK4 exacte du double pendule : éventail de N pendules à conditions initiales très proches, divergence exponentielle (exposant de Lyapounov), modes propres aux petits angles et carte de retournement (θ₁, θ₂).">
+<meta name="description" content="Intégration RK4 exacte du double pendule : éventail de N pendules à conditions initiales très proches, divergence exponentielle (exposant de Lyapounov), modes propres aux petits angles, portrait de phase et carte fractale de retournement (θ₁, θ₂) zoomable.">
 <meta name="generator" content="AnimKit · E. Guillaume">
 <title>Double pendule — Chaos, modes propres et Lyapounov</title>
 <style>
@@ -972,10 +972,10 @@ function app(cfg){
   };
 
   /* ---------- temps ---------- */
-  let last=0;
+  let last=0,rafGen=0;
   const playBtn=$('.ak-play',tr);
-  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(on){last=performance.now();requestAnimationFrame(loop)}};
-  function loop(now){if(!A.running)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(loop)}
+  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;const was=A.running;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(!on){rafGen++;return}if(!was){const gen=++rafGen;last=performance.now();requestAnimationFrame(now=>loop(now,gen))}};
+  function loop(now,gen){if(!A.running||gen!==rafGen)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(t=>loop(t,gen))}
   A.stepOnce=()=>{A.play(false);if(cfg.step)cfg.step(A,cfg.pas??1/24);A.render()};
   A.reset=()=>{A.play(false);A.t=0;if(cfg.reset)cfg.reset(A);A.render()};
   $('.ak-speed',tr).onchange=e=>{A.speed=+e.target.value};A.speed=cfg.vitesse||1;
@@ -1129,89 +1129,253 @@ window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
 
 // @titre Double pendule — Chaos, modes propres et Lyapounov
 // @sortie ../TIPE_DoublePendule.html
-// @description Intégration RK4 exacte du double pendule : éventail de N pendules à conditions initiales très proches, divergence exponentielle (exposant de Lyapounov), modes propres aux petits angles et carte de retournement (θ₁, θ₂).
+// @description Intégration RK4 exacte du double pendule : éventail de N pendules à conditions initiales très proches, divergence exponentielle (exposant de Lyapounov), modes propres aux petits angles, portrait de phase et carte fractale de retournement (θ₁, θ₂) zoomable.
 'use strict';
 /* =====================================================================
    TIPE · Double pendule et sensibilité aux conditions initiales
-   Équations de Lagrange exactes, intégration RK4 à pas fin (h ≤ 0.004 s)
-   garantissant la conservation de l'énergie mécanique.
+   Équations de Lagrange exactes, intégration RK4 scalaire sans allocation
+   à pas fin (h ≤ 0.004 s) garantissant la conservation de l'énergie.
    - Onglet 1 : Éventail de N pendules séparés de δθ₀ + croissance
-                exponentielle log₁₀(δ(t)) (exposant de Lyapounov λ).
+                exponentielle log₁₀(δ(t)) et droite de Lyapounov λ.
    - Onglet 2 : Petits angles (modes propres ω₋, ω₊) vs régime chaotique
-                + portrait de phase et contrôle de l'énergie.
-   - Onglet 3 : Carte fractale du temps de retournement en fonction de
-                (θ₁(0), θ₂(0)) ; clic direct sur la carte pour lancer !
+                + contrôle de l'énergie ou portrait de phase (θ₂, θ̇₂).
+   - Onglet 3 : Grande carte fractale du temps de retournement (θ₁, θ₂)
+                calculée progressivement, avec zoom fractal, frontière
+                énergétique exacte et double pendule en direct.
    ===================================================================== */
 const M = AnimKit.M, FM = AnimKit.fmt;
 const TAU = 2 * Math.PI;
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+const G_ACC = 9.81;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mv = (s, i, e) => M.v(s, i, e);
 
-const G_ACC = 9.81;
 let pendulums = []; // [{t1, t2, w1, w2, trail, col}]
 let hist = [];      // [{t, logD, t1, t2, t2b, w2, Ec, Ep, Em, E0}]
 let simTime = 0;
 let lyapEst = 0;
+let lyapFit = null; // {a, b, t1, t2} pour log10(d) = a + b*t
 let horizonT = -1;  // temps auquel l'écart atteint 0.5 rad
+let flipT = -1;     // premier retournement du pendule 1 (|θ₁| ou |θ₂| > π)
 
+// =====================================================================
 // Carte fractale du temps de retournement (onglet 3)
-const MAP_N = 88;
-let mapCanvas = null, mapCtx = null, mapImg = null;
-let mapComputed = false;
-let mapRect = { x: 0, y: 0, s: 100 };
+// =====================================================================
+const MAP_N = 200;
+const MAP_COARSE = 48;
+const MAP_TMAX = 10.0;
+const MAP_H = 0.016;
+const MAP_STEPS = Math.round(MAP_TMAX / MAP_H); // 625 pas (10.0 s)
 
-function sampleHist(arr, tmin, maxPts = 420) {
-  const src = tmin > 0 ? arr.filter(q => q.t >= tmin) : arr;
-  if (src.length <= maxPts) return src;
-  const out = [];
-  const step = (src.length - 1) / (maxPts - 1);
-  for (let i = 0; i < maxPts; i++) out.push(src[Math.round(i * step)]);
-  return out;
+let mapView = { x1: -180, x2: 180, y1: -180, y2: 180 };
+let mapRect = { x: 0, y: 0, s: 100 };
+let mapCanvas = null, mapCtx = null, mapImg = null;
+let curMapTimes = null;
+let curMapN = 0;
+let curMapDone = false;
+let curMapProgress = 0;
+let fullMapTimes = null;
+let fullMapDone = false;
+let mapJobId = 0;
+let hoverMap = null; // {th1, th2, tFlip}
+let dragBox = null;  // {x0, y0, x1, y1}
+
+const PALETTES = {
+  inferno: {
+    reg: [12, 16, 32],
+    stops: [
+      [0.00, 252, 248, 164],
+      [0.20, 251, 180, 26],
+      [0.42, 237, 105, 37],
+      [0.64, 187, 55, 84],
+      [0.83, 120, 28, 109],
+      [1.00, 44, 16, 92]
+    ]
+  },
+  viridis: {
+    reg: [16, 22, 36],
+    stops: [
+      [0.00, 253, 231, 37],
+      [0.22, 144, 215, 67],
+      [0.45, 53, 183, 121],
+      [0.67, 33, 145, 140],
+      [0.85, 49, 104, 142],
+      [1.00, 68, 1, 84]
+    ]
+  },
+  blueorange: {
+    reg: [14, 30, 58],
+    stops: [
+      [0.00, 255, 206, 78],
+      [0.24, 244, 124, 32],
+      [0.48, 226, 152, 126],
+      [0.70, 128, 184, 234],
+      [0.88, 48, 118, 206],
+      [1.00, 24, 60, 132]
+    ]
+  },
+  twilight: {
+    reg: [20, 30, 56],
+    stops: [
+      [0.00, 255, 228, 106],
+      [0.26, 246, 142, 74],
+      [0.54, 204, 88, 138],
+      [0.80, 132, 86, 188],
+      [1.00, 64, 74, 160]
+    ]
+  }
+};
+
+function paletteRGB(palName, tFlip, out, idx) {
+  const pal = PALETTES[palName] || PALETTES.inferno;
+  if (tFlip < 0 || tFlip >= MAP_TMAX) {
+    out[idx] = pal.reg[0];
+    out[idx + 1] = pal.reg[1];
+    out[idx + 2] = pal.reg[2];
+    out[idx + 3] = 255;
+    return;
+  }
+  const u = Math.pow(clamp(tFlip / MAP_TMAX, 0, 1), 0.45);
+  const st = pal.stops;
+  let k = 0;
+  while (k < st.length - 2 && u > st[k + 1][0]) k++;
+  const s0 = st[k], s1 = st[k + 1];
+  const f = (u - s0[0]) / Math.max(1e-6, s1[0] - s0[0]);
+  out[idx] = Math.round(s0[1] + f * (s1[1] - s0[1]));
+  out[idx + 1] = Math.round(s0[2] + f * (s1[2] - s0[2]));
+  out[idx + 2] = Math.round(s0[3] + f * (s1[3] - s0[3]));
+  out[idx + 3] = 255;
 }
 
-function deriv(st, L1, L2, m1, m2) {
-  const [t1, t2, w1, w2] = st;
-  const d = t1 - t2;
-  const sd = Math.sin(d), cd = Math.cos(d);
-  const den = 2 * m1 + m2 - m2 * Math.cos(2 * d);
-  const a1 = (
-    -G_ACC * (2 * m1 + m2) * Math.sin(t1)
-    - m2 * G_ACC * Math.sin(t1 - 2 * t2)
-    - 2 * sd * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)
-  ) / (L1 * den);
-  const a2 = (
-    2 * sd * (
-      w1 * w1 * L1 * (m1 + m2)
-      + G_ACC * (m1 + m2) * Math.cos(t1)
-      + w2 * w2 * L2 * m2 * cd
-    )
-  ) / (L2 * den);
-  return [w1, w2, a1, a2];
+function isFullView() {
+  return Math.abs(mapView.x1 + 180) < 1e-6 && Math.abs(mapView.x2 - 180) < 1e-6
+    && Math.abs(mapView.y1 + 180) < 1e-6 && Math.abs(mapView.y2 - 180) < 1e-6;
+}
+
+// =====================================================================
+// Dynamique exacte (RK4 scalaire zéro-allocation)
+// =====================================================================
+function simParams(a) {
+  if (a.tab === 2) return { L1: 1, L2: 1, m1: 1, m2: 1 };
+  return { L1: a.p.L1, L2: a.p.L2, m1: a.p.m1, m2: a.p.m2 };
 }
 
 function rk4Step(p, h, L1, L2, m1, m2) {
-  const s0 = [p.t1, p.t2, p.w1, p.w2];
-  const k1 = deriv(s0, L1, L2, m1, m2);
-  const s1 = s0.map((v, i) => v + 0.5 * h * k1[i]);
-  const k2 = deriv(s1, L1, L2, m1, m2);
-  const s2 = s0.map((v, i) => v + 0.5 * h * k2[i]);
-  const k3 = deriv(s2, L1, L2, m1, m2);
-  const s3 = s0.map((v, i) => v + h * k3[i]);
-  const k4 = deriv(s3, L1, L2, m1, m2);
-  p.t1 += (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
-  p.t2 += (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
-  p.w1 += (h / 6) * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
-  p.w2 += (h / 6) * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]);
+  const mSum = m1 + m2;
+  const m21 = 2 * m1 + m2;
+  const g21 = G_ACC * m21;
+  const gm2 = G_ACC * m2;
+  const gmSum = G_ACC * mSum;
+  const invL1 = 1 / L1;
+  const invL2 = 1 / L2;
+  const hh = 0.5 * h;
+
+  const t10 = p.t1, t20 = p.t2, w10 = p.w1, w20 = p.w2;
+
+  // Stage 1
+  let d = t10 - t20, sd = Math.sin(d), cd = Math.cos(d);
+  let den = 2 * (m1 + m2 * sd * sd);
+  const k1t1 = w10, k1t2 = w20;
+  const k1w1 = (-g21 * Math.sin(t10) - gm2 * Math.sin(t10 - 2 * t20) - 2 * sd * m2 * (w20 * w20 * L2 + w10 * w10 * L1 * cd)) * invL1 / den;
+  const k1w2 = (2 * sd * (w10 * w10 * L1 * mSum + gmSum * Math.cos(t10) + w20 * w20 * L2 * m2 * cd)) * invL2 / den;
+
+  // Stage 2
+  let t1 = t10 + hh * k1t1, t2 = t20 + hh * k1t2, w1 = w10 + hh * k1w1, w2 = w20 + hh * k1w2;
+  d = t1 - t2; sd = Math.sin(d); cd = Math.cos(d);
+  den = 2 * (m1 + m2 * sd * sd);
+  const k2t1 = w1, k2t2 = w2;
+  const k2w1 = (-g21 * Math.sin(t1) - gm2 * Math.sin(t1 - 2 * t2) - 2 * sd * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)) * invL1 / den;
+  const k2w2 = (2 * sd * (w1 * w1 * L1 * mSum + gmSum * Math.cos(t1) + w2 * w2 * L2 * m2 * cd)) * invL2 / den;
+
+  // Stage 3
+  t1 = t10 + hh * k2t1; t2 = t20 + hh * k2t2; w1 = w10 + hh * k2w1; w2 = w20 + hh * k2w2;
+  d = t1 - t2; sd = Math.sin(d); cd = Math.cos(d);
+  den = 2 * (m1 + m2 * sd * sd);
+  const k3t1 = w1, k3t2 = w2;
+  const k3w1 = (-g21 * Math.sin(t1) - gm2 * Math.sin(t1 - 2 * t2) - 2 * sd * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)) * invL1 / den;
+  const k3w2 = (2 * sd * (w1 * w1 * L1 * mSum + gmSum * Math.cos(t1) + w2 * w2 * L2 * m2 * cd)) * invL2 / den;
+
+  // Stage 4
+  t1 = t10 + h * k3t1; t2 = t20 + h * k3t2; w1 = w10 + h * k3w1; w2 = w20 + h * k3w2;
+  d = t1 - t2; sd = Math.sin(d); cd = Math.cos(d);
+  den = 2 * (m1 + m2 * sd * sd);
+  const k4t1 = w1, k4t2 = w2;
+  const k4w1 = (-g21 * Math.sin(t1) - gm2 * Math.sin(t1 - 2 * t2) - 2 * sd * m2 * (w2 * w2 * L2 + w1 * w1 * L1 * cd)) * invL1 / den;
+  const k4w2 = (2 * sd * (w1 * w1 * L1 * mSum + gmSum * Math.cos(t1) + w2 * w2 * L2 * m2 * cd)) * invL2 / den;
+
+  const h6 = h / 6;
+  p.t1 = t10 + h6 * (k1t1 + 2 * k2t1 + 2 * k3t1 + k4t1);
+  p.t2 = t20 + h6 * (k1t2 + 2 * k2t2 + 2 * k3t2 + k4t2);
+  p.w1 = w10 + h6 * (k1w1 + 2 * k2w1 + 2 * k3w1 + k4w1);
+  p.w2 = w20 + h6 * (k1w2 + 2 * k2w2 + 2 * k3w2 + k4w2);
+}
+
+// Temps de retournement rapide pour L1=L2=1, m1=m2=1 (zéro allocation)
+function flipTimeUnit(t10, t20) {
+  // Seuil énergétique exact : E < 2 g L <=> 2 cos(θ₁) + cos(θ₂) > 1
+  if (2 * Math.cos(t10) + Math.cos(t20) > 1.002) return -1;
+  const h = MAP_H, hh = 0.5 * h, h6 = h / 6;
+  const g3 = 3 * G_ACC, g2 = 2 * G_ACC;
+  let t1 = t10, t2 = t20, w1 = 0, w2 = 0;
+
+  for (let s = 0; s < MAP_STEPS; s++) {
+    const mPrev = Math.max(Math.abs(t1), Math.abs(t2));
+
+    let d = t1 - t2, sd = Math.sin(d), cd = Math.cos(d), den = 2 * (1 + sd * sd);
+    const k1t1 = w1, k1t2 = w2;
+    const k1w1 = (-g3 * Math.sin(t1) - G_ACC * Math.sin(t1 - 2 * t2) - 2 * sd * (w2 * w2 + w1 * w1 * cd)) / den;
+    const k1w2 = (2 * sd * (2 * w1 * w1 + g2 * Math.cos(t1) + w2 * w2 * cd)) / den;
+
+    let a1 = t1 + hh * k1t1, a2 = t2 + hh * k1t2, b1 = w1 + hh * k1w1, b2 = w2 + hh * k1w2;
+    d = a1 - a2; sd = Math.sin(d); cd = Math.cos(d); den = 2 * (1 + sd * sd);
+    const k2t1 = b1, k2t2 = b2;
+    const k2w1 = (-g3 * Math.sin(a1) - G_ACC * Math.sin(a1 - 2 * a2) - 2 * sd * (b2 * b2 + b1 * b1 * cd)) / den;
+    const k2w2 = (2 * sd * (2 * b1 * b1 + g2 * Math.cos(a1) + b2 * b2 * cd)) / den;
+
+    a1 = t1 + hh * k2t1; a2 = t2 + hh * k2t2; b1 = w1 + hh * k2w1; b2 = w2 + hh * k2w2;
+    d = a1 - a2; sd = Math.sin(d); cd = Math.cos(d); den = 2 * (1 + sd * sd);
+    const k3t1 = b1, k3t2 = b2;
+    const k3w1 = (-g3 * Math.sin(a1) - G_ACC * Math.sin(a1 - 2 * a2) - 2 * sd * (b2 * b2 + b1 * b1 * cd)) / den;
+    const k3w2 = (2 * sd * (2 * b1 * b1 + g2 * Math.cos(a1) + b2 * b2 * cd)) / den;
+
+    a1 = t1 + h * k3t1; a2 = t2 + h * k3t2; b1 = w1 + h * k3w1; b2 = w2 + h * k3w2;
+    d = a1 - a2; sd = Math.sin(d); cd = Math.cos(d); den = 2 * (1 + sd * sd);
+    const k4t1 = b1, k4t2 = b2;
+    const k4w1 = (-g3 * Math.sin(a1) - G_ACC * Math.sin(a1 - 2 * a2) - 2 * sd * (b2 * b2 + b1 * b1 * cd)) / den;
+    const k4w2 = (2 * sd * (2 * b1 * b1 + g2 * Math.cos(a1) + b2 * b2 * cd)) / den;
+
+    t1 += h6 * (k1t1 + 2 * k2t1 + 2 * k3t1 + k4t1);
+    t2 += h6 * (k1t2 + 2 * k2t2 + 2 * k3t2 + k4t2);
+    w1 += h6 * (k1w1 + 2 * k2w1 + 2 * k3w1 + k4w1);
+    w2 += h6 * (k1w2 + 2 * k2w2 + 2 * k3w2 + k4w2);
+
+    const mNow = Math.max(Math.abs(t1), Math.abs(t2));
+    if (mNow > Math.PI) {
+      const frac = clamp((Math.PI - mPrev) / Math.max(1e-9, mNow - mPrev), 0, 1);
+      return (s + frac) * h;
+    }
+  }
+  return -1;
 }
 
 function energyOf(p, L1, L2, m1, m2) {
   const Ec = 0.5 * (m1 + m2) * L1 * L1 * p.w1 * p.w1
     + 0.5 * m2 * L2 * L2 * p.w2 * p.w2
     + m2 * L1 * L2 * p.w1 * p.w2 * Math.cos(p.t1 - p.t2);
-  // Zéro d'énergie potentielle au point le plus bas
   const Ep = (m1 + m2) * G_ACC * L1 * (1 - Math.cos(p.t1))
     + m2 * G_ACC * L2 * (1 - Math.cos(p.t2));
   return { Ec, Ep, Em: Ec + Ep };
+}
+
+function normalFrequencies(L1, L2, m1, m2) {
+  const alpha = (m1 + m2) / m1;
+  const s = G_ACC * (1 / L1 + 1 / L2);
+  const prod = G_ACC * G_ACC / (L1 * L2);
+  const disc = Math.sqrt(Math.max(0, alpha * alpha * s * s - 4 * alpha * prod));
+  const w2Minus = Math.max(0, 0.5 * (alpha * s - disc));
+  const w2Plus = Math.max(0, 0.5 * (alpha * s + disc));
+  return { fMinus: Math.sqrt(w2Minus) / TAU, fPlus: Math.sqrt(w2Plus) / TAU };
 }
 
 function stateDist(pA, pB) {
@@ -1225,15 +1389,195 @@ function stateDist(pA, pB) {
 
 function paletteColor(i, n, dark) {
   if (n <= 1) return dark ? '#7aa7ff' : '#1e50be';
-  const hue = 205 + (i / (n - 1)) * 165; // bleu -> cyan -> ambre -> rouge
+  const hue = 205 + (i / (n - 1)) * 165;
   return `hsl(${Math.round(hue % 360)}, ${dark ? 82 : 76}%, ${dark ? 62 : 46}%)`;
+}
+
+// =====================================================================
+// Calcul progressif + mise en couleur de la carte fractale
+// =====================================================================
+function ensureMapCanvas(n) {
+  if (!mapCanvas) mapCanvas = document.createElement('canvas');
+  if (mapCanvas.width !== n || mapCanvas.height !== n) {
+    mapCanvas.width = n;
+    mapCanvas.height = n;
+    mapCtx = mapCanvas.getContext('2d');
+    mapImg = mapCtx && mapCtx.createImageData ? mapCtx.createImageData(n, n) : null;
+  }
+}
+
+function recolorMap(a) {
+  if (!curMapTimes || !curMapN) return;
+  ensureMapCanvas(curMapN);
+  if (!mapImg || !mapCtx) return;
+  const d = mapImg.data;
+  const pal = a.p.palette || 'inferno';
+  const total = curMapN * curMapN;
+  for (let i = 0; i < total; i++) {
+    paletteRGB(pal, curMapTimes[i], d, i * 4);
+  }
+  mapCtx.putImageData(mapImg, 0, 0);
+}
+
+function startMapCompute(a) {
+  const full = isFullView();
+  if (full && fullMapDone && fullMapTimes) {
+    mapJobId++;
+    curMapN = MAP_N;
+    curMapTimes = fullMapTimes;
+    curMapDone = true;
+    curMapProgress = 1;
+    recolorMap(a);
+    return;
+  }
+
+  const jobId = ++mapJobId;
+  const v = { ...mapView };
+  const spanX = v.x2 - v.x1;
+  const spanY = v.y2 - v.y1;
+  const sym = Math.abs(v.x1 + v.x2) < 1e-6 && Math.abs(v.y1 + v.y2) < 1e-6;
+
+  // Passe 1 synchrone rapide (48x48) : aperçu immédiat sans jamais figer l'UI
+  const nc = MAP_COARSE;
+  const coarse = new Float32Array(nc * nc);
+  const yLimC = sym ? Math.ceil(nc / 2) : nc;
+  for (let iy = 0; iy < yLimC; iy++) {
+    const t20 = (v.y2 - ((iy + 0.5) / nc) * spanY) * DEG;
+    for (let ix = 0; ix < nc; ix++) {
+      const t10 = (v.x1 + ((ix + 0.5) / nc) * spanX) * DEG;
+      const tf = flipTimeUnit(t10, t20);
+      coarse[iy * nc + ix] = tf;
+      if (sym) coarse[(nc - 1 - iy) * nc + (nc - 1 - ix)] = tf;
+    }
+  }
+
+  // Pré-remplir le buffer haute résolution (200x200) par plus proche voisin depuis la passe 1
+  const nf = MAP_N;
+  const fine = new Float32Array(nf * nf);
+  for (let iy = 0; iy < nf; iy++) {
+    const cy = Math.min(nc - 1, Math.floor((iy / nf) * nc));
+    for (let ix = 0; ix < nf; ix++) {
+      const cx = Math.min(nc - 1, Math.floor((ix / nf) * nc));
+      fine[iy * nf + ix] = coarse[cy * nc + cx];
+    }
+  }
+  curMapN = nf;
+  curMapTimes = fine;
+  curMapDone = false;
+  curMapProgress = 0.08;
+  recolorMap(a);
+
+  // Passe 2 progressive (200x200) par tranches de ~10 ms en rAF
+  const yLimF = sym ? Math.ceil(nf / 2) : nf;
+  let nextRow = 0;
+
+  function stepChunk() {
+    if (jobId !== mapJobId) return;
+    const t0 = performance.now();
+    const pal = a.p.palette || 'inferno';
+    const d = mapImg ? mapImg.data : null;
+    let rowsDone = 0;
+
+    while (nextRow < yLimF) {
+      const iy = nextRow++;
+      const iyMir = nf - 1 - iy;
+      const t20 = (v.y2 - ((iy + 0.5) / nf) * spanY) * DEG;
+      for (let ix = 0; ix < nf; ix++) {
+        const t10 = (v.x1 + ((ix + 0.5) / nf) * spanX) * DEG;
+        const tf = flipTimeUnit(t10, t20);
+        const idx = iy * nf + ix;
+        fine[idx] = tf;
+        if (d) paletteRGB(pal, tf, d, idx * 4);
+        if (sym) {
+          const idxM = iyMir * nf + (nf - 1 - ix);
+          fine[idxM] = tf;
+          if (d) paletteRGB(pal, tf, d, idxM * 4);
+        }
+      }
+      rowsDone++;
+      if (rowsDone >= 3 && (performance.now() - t0) >= 10) break;
+    }
+
+    if (mapCtx && mapImg) mapCtx.putImageData(mapImg, 0, 0);
+    curMapProgress = nextRow / yLimF;
+
+    if (nextRow < yLimF) {
+      if (a.tab === 2) a.render();
+      requestAnimationFrame(stepChunk);
+    } else {
+      curMapDone = true;
+      curMapProgress = 1;
+      if (full) {
+        fullMapTimes = fine;
+        fullMapDone = true;
+      }
+      if (a.tab === 2) a.render();
+    }
+  }
+
+  requestAnimationFrame(stepChunk);
+}
+
+function lookupMapFlipTime(th1Deg, th2Deg) {
+  if (!curMapTimes || !curMapN) return null;
+  if (th1Deg < mapView.x1 || th1Deg > mapView.x2 || th2Deg < mapView.y1 || th2Deg > mapView.y2) return null;
+  const u = (th1Deg - mapView.x1) / (mapView.x2 - mapView.x1);
+  const v = (mapView.y2 - th2Deg) / (mapView.y2 - mapView.y1);
+  const ix = clamp(Math.floor(u * curMapN), 0, curMapN - 1);
+  const iy = clamp(Math.floor(v * curMapN), 0, curMapN - 1);
+  return curMapTimes[iy * curMapN + ix];
+}
+
+function zoomMapAround(a, cxDeg, cyDeg, factor) {
+  const half = clamp((mapView.x2 - mapView.x1) * 0.5 / factor, 1, 180);
+  const cx = clamp(cxDeg, -180 + half, 180 - half);
+  const cy = clamp(cyDeg, -180 + half, 180 - half);
+  mapView = { x1: cx - half, x2: cx + half, y1: cy - half, y2: cy + half };
+  startMapCompute(a);
+}
+
+function resetMapView(a) {
+  if (isFullView() && curMapTimes) return;
+  mapView = { x1: -180, x2: 180, y1: -180, y2: 180 };
+  startMapCompute(a);
+}
+
+// =====================================================================
+// État de la simulation et historique
+// =====================================================================
+function sampleHist(arr, tmin, maxPts = 420) {
+  const src = tmin > 0 ? arr.filter(q => q.t >= tmin) : arr;
+  if (src.length <= maxPts) return src;
+  const out = [];
+  const step = (src.length - 1) / (maxPts - 1);
+  for (let i = 0; i < maxPts; i++) out.push(src[Math.round(i * step)]);
+  return out;
+}
+
+function wrappedPts(data, getX, getY, breakJump = 180) {
+  const out = [];
+  let prev = null;
+  for (let i = 0; i < data.length; i++) {
+    const x = getX(data[i]);
+    const y = getY(data[i]);
+    if (prev !== null && Math.abs(y - prev) > breakJump) {
+      out.push([x, NaN]);
+    }
+    out.push([x, y]);
+    prev = y;
+  }
+  return out;
+}
+
+function toDegWrap(rad) {
+  return ((rad * RAD + 180) % 360 + 360) % 360 - 180;
 }
 
 function initPendulums(a) {
   const N = a.tab === 0 ? Math.round(a.p.nPend) : (a.tab === 2 ? 2 : 1);
-  const th1 = a.p.th1 * Math.PI / 180;
-  const th2 = a.p.th2 * Math.PI / 180;
-  const dRad = a.p.dTh * Math.PI / 180;
+  const th1 = a.p.th1 * DEG;
+  const th2 = a.p.th2 * DEG;
+  const dRad = a.p.dTh * DEG;
   pendulums = [];
   for (let i = 0; i < N; i++) {
     const frac = N > 1 ? (i / (N - 1)) : 0;
@@ -1249,60 +1593,19 @@ function initPendulums(a) {
   simTime = 0;
   hist = [];
   lyapEst = 0;
+  lyapFit = null;
   horizonT = -1;
+  flipT = -1;
   recordHist(a, true);
-}
-
-function computeFlipMap() {
-  if (mapComputed) return;
-  mapCanvas = document.createElement('canvas');
-  mapCanvas.width = MAP_N;
-  mapCanvas.height = MAP_N;
-  mapCtx = mapCanvas.getContext('2d');
-  if (!mapCtx || !mapCtx.createImageData) return;
-  mapImg = mapCtx.createImageData(MAP_N, MAP_N);
-  const d = mapImg.data;
-  const L1 = 1, L2 = 1, m1 = 1, m2 = 1;
-  const h = 0.032, maxSteps = 220; // ~7 s de simulation
-
-  for (let iy = 0; iy < MAP_N; iy++) {
-    const t20 = Math.PI - (iy / (MAP_N - 1)) * TAU; // +π en haut, -π en bas
-    for (let ix = 0; ix < MAP_N; ix++) {
-      const t10 = -Math.PI + (ix / (MAP_N - 1)) * TAU;
-      // Critère énergétique rapide : si E < 2 g L (impossible de retourner le 2e bras)
-      const E = 2 * G_ACC * (1 - Math.cos(t10)) + G_ACC * (1 - Math.cos(t20));
-      let flipStep = maxSteps;
-      if (E > 1.98 * G_ACC) {
-        const p = { t1: t10, t2: t20, w1: 0, w2: 0 };
-        for (let s = 0; s < maxSteps; s++) {
-          rk4Step(p, h, L1, L2, m1, m2);
-          if (Math.abs(p.t2) > Math.PI || Math.abs(p.t1) > Math.PI) { flipStep = s; break; }
-        }
-      }
-      const idx = (iy * MAP_N + ix) * 4;
-      if (flipStep >= maxSteps) {
-        // Îlot régulier (pas de retournement) : bleu profond
-        d[idx] = 24; d[idx + 1] = 36; d[idx + 2] = 64; d[idx + 3] = 255;
-      } else {
-        // Temps de retournement court -> jaune/orange vif ; plus long -> violet/bleu
-        const u = Math.pow(flipStep / maxSteps, 0.55);
-        d[idx] = Math.round(250 - u * 165);
-        d[idx + 1] = Math.round(215 - u * 155);
-        d[idx + 2] = Math.round(65 + u * 140);
-        d[idx + 3] = 255;
-      }
-    }
-  }
-  mapCtx.putImageData(mapImg, 0, 0);
-  mapComputed = true;
 }
 
 function recordHist(a, force = false) {
   if (!force && hist.length && simTime - hist[hist.length - 1].t < 0.04) return;
   if (!pendulums.length) return;
+  const { L1, L2, m1, m2 } = simParams(a);
   const p0 = pendulums[0];
   const pLast = pendulums[pendulums.length - 1];
-  const en = energyOf(p0, a.p.L1, a.p.L2, a.p.m1, a.p.m2);
+  const en = energyOf(p0, L1, L2, m1, m2);
   const E0 = hist.length ? hist[0].E0 : en.Em;
   const dist = pendulums.length > 1 ? Math.max(1e-7, stateDist(p0, pLast)) : 1e-7;
   if (pendulums.length > 1 && horizonT < 0 && dist >= 0.5) horizonT = simTime;
@@ -1322,16 +1625,26 @@ function recordHist(a, force = false) {
   });
   if (hist.length > 2400) hist = hist.filter((_, i) => i % 2 === 0 || i === hist.length - 1);
 
-  // Estimation de l'exposant de Lyapounov λ sur la fenêtre de croissance (entre d0*3 et 0.4 rad)
+  // Estimation de l'exposant de Lyapounov λ sur la fenêtre de croissance exponentielle
   if (pendulums.length > 1) {
-    const d0 = Math.max(1e-6, a.p.dTh * Math.PI / 180);
+    const d0 = Math.max(1e-6, a.p.dTh * DEG);
     const lo = Math.log10(d0 * 2.5), hi = Math.log10(0.45);
     const pts = hist.filter(q => q.logD >= lo && q.logD <= hi);
     if (pts.length >= 6) {
       let sx = 0, sy = 0, sxx = 0, sxy = 0;
-      for (const q of pts) { sx += q.t; sy += q.logD * Math.LN10; sxx += q.t * q.t; sxy += q.t * q.logD * Math.LN10; }
+      for (const q of pts) {
+        sx += q.t;
+        sy += q.logD;
+        sxx += q.t * q.t;
+        sxy += q.t * q.logD;
+      }
       const n = pts.length, den = n * sxx - sx * sx;
-      if (den > 1e-6) lyapEst = Math.max(0, (n * sxy - sx * sy) / den);
+      if (den > 1e-6) {
+        const slope10 = (n * sxy - sx * sy) / den;
+        const intercept = (sy - slope10 * sx) / n;
+        lyapEst = Math.max(0, slope10 * Math.LN10);
+        lyapFit = slope10 > 0.01 ? { a: intercept, b: slope10, t1: pts[0].t, t2: pts[pts.length - 1].t } : null;
+      }
     }
   }
 }
@@ -1340,11 +1653,15 @@ function advance(a, dt) {
   const safeDt = Math.min(dt, 0.25);
   const sub = Math.max(1, Math.ceil(safeDt / 0.004));
   const h = safeDt / sub;
-  const L1 = a.p.L1, L2 = a.p.L2, m1 = a.p.m1, m2 = a.p.m2;
+  const { L1, L2, m1, m2 } = simParams(a);
   for (let s = 0; s < sub; s++) {
     simTime += h;
     for (let i = 0; i < pendulums.length; i++) {
       rk4Step(pendulums[i], h, L1, L2, m1, m2);
+    }
+    if (flipT < 0 && pendulums.length) {
+      const p0 = pendulums[0];
+      if (Math.abs(p0.t1) > Math.PI || Math.abs(p0.t2) > Math.PI) flipT = simTime;
     }
   }
   if (a.p.trails) {
@@ -1362,6 +1679,9 @@ function advance(a, dt) {
   recordHist(a);
 }
 
+// =====================================================================
+// Application AnimKit
+// =====================================================================
 const A = AnimKit.app({
   code: '',
   sommaire: 'divers',
@@ -1369,14 +1689,16 @@ const A = AnimKit.app({
   menuCommun: true,
   chapitre: 'Mécanique & chaos',
   titre: 'Double pendule : chaos & Lyapounov',
-  sousTitre: 'Éventail de conditions initiales proches, exposant de Lyapounov, modes propres et carte fractale',
+  sousTitre: 'Éventail de conditions initiales proches, exposant de Lyapounov, modes propres, portrait de phase et carte fractale zoomable',
   onglets: ['Éventail chaotique', 'Modes propres vs chaos', 'Carte de retournement (θ₁, θ₂)'],
   temps: true,
   pas: 1 / 24,
   fichier: 'DoublePendule',
   panneaux: [
-    { id: 'scene', titre: 'Double pendule (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true },
-    { id: 'graphe', titre: 'Divergence, énergie & portrait de phase', poids: 1.05, ratioTel: 0.85 }
+    { id: 'scene', titre: 'Double pendule (molette : zoom · glisser : déplacer)', type: 'canvas', poids: 1.35, ratioTel: 0.9, zoom: true, onglets: [0, 1] },
+    { id: 'graphe', titre: 'Divergence, énergie & portrait de phase', poids: 1.05, ratioTel: 0.85, onglets: [0, 1] },
+    { id: 'carte', titre: 'Carte fractale du temps de retournement · clic : lancer · glisser : zoomer', type: 'canvas', poids: 1.65, ratioTel: 1.0, onglets: [2] },
+    { id: 'scene3', titre: 'Double pendule (L₁ = L₂ = 1 m, m₁ = m₂ = 1 kg)', type: 'canvas', poids: 0.95, ratioTel: 0.85, zoom: true, onglets: [2] }
   ],
   reglages: [
     {
@@ -1388,7 +1710,11 @@ const A = AnimKit.app({
         { label: 'Mode propre symétrique (ω₋)', valeurs: { th1: 12, th2: 17, L1: 1, L2: 1, m1: 1, m2: 1, trails: true }, onglets: [1], lecture: true },
         { label: 'Mode antisymétrique (ω₊)', valeurs: { th1: 14, th2: -20, L1: 1, L2: 1, m1: 1, m2: 1, trails: true }, onglets: [1], lecture: true },
         { label: 'Battements (petits angles)', valeurs: { th1: 15, th2: 0, L1: 1, L2: 1, m1: 1, m2: 1, trails: true }, onglets: [1], lecture: true },
-        { label: 'Régime chaotique (140°)', valeurs: { th1: 140, th2: 110, L1: 1, L2: 1, m1: 1, m2: 1, trails: true }, onglets: [1], lecture: true }
+        { label: 'Régime chaotique (140°)', valeurs: { th1: 140, th2: 110, L1: 1, L2: 1, m1: 1, m2: 1, trails: true }, onglets: [1], lecture: true },
+        { label: 'Îlot régulier (45°, 60°)', valeurs: { th1: 45, th2: 60, dTh: 0.05, trails: true }, onglets: [2], lecture: true, action: a => resetMapView(a) },
+        { label: 'Bordure fractale (95°, 115°)', valeurs: { th1: 95, th2: 115, dTh: 0.01, trails: true }, onglets: [2], lecture: true, action: a => zoomMapAround(a, 95, 115, 2.5) },
+        { label: 'Chaos rapide (135°, 135°)', valeurs: { th1: 135, th2: 135, dTh: 0.01, trails: true }, onglets: [2], lecture: true, action: a => resetMapView(a) },
+        { label: 'Quasi-vertical (170°, 170°)', valeurs: { th1: 170, th2: 170, dTh: 0.005, trails: true }, onglets: [2], lecture: true, action: a => resetMapView(a) }
       ],
       items: [
         { id: 'th1', label: `Angle initial ${mv('θ', '1')}`, min: -180, max: 180, step: 1, value: 125, unit: '°', reinit: true },
@@ -1398,88 +1724,221 @@ const A = AnimKit.app({
       ]
     },
     {
+      titre: 'Carte fractale',
+      onglets: [2],
+      items: [
+        {
+          id: 'palette',
+          type: 'select',
+          label: 'Palette de couleurs',
+          value: 'inferno',
+          options: [
+            ['inferno', 'Inferno'],
+            ['viridis', 'Viridis'],
+            ['blueorange', 'Bleu · Orange'],
+            ['twilight', 'Nuit · Or']
+          ]
+        },
+        { id: 'showBarrier', type: 'check', label: 'Frontière énergétique E = 2mgL', value: true },
+        {
+          type: 'boutons',
+          items: [
+            { id: 'zoomMap', label: 'Zoom ×3 (curseur)', titre: 'Zoomer autour du point choisi et recalculer la carte', action: a => zoomMapAround(a, a.p.th1, a.p.th2, 3) },
+            { id: 'resetMap', label: 'Vue complète', titre: 'Revenir à [−180°, +180°]²', action: a => resetMapView(a) }
+          ]
+        }
+      ]
+    },
+    {
       titre: 'Géométrie & affichage',
       items: [
         { id: 'L1', label: `Longueur ${mv('L', '1')}`, min: 0.5, max: 1.5, step: 0.1, value: 1.0, unit: 'm', onglets: [0, 1], reinit: true },
         { id: 'L2', label: `Longueur ${mv('L', '2')}`, min: 0.5, max: 1.5, step: 0.1, value: 1.0, unit: 'm', onglets: [0, 1], reinit: true },
         { id: 'm1', label: `Masse ${mv('m', '1')}`, min: 0.5, max: 3.0, step: 0.1, value: 1.0, unit: 'kg', onglets: [0, 1], reinit: true },
         { id: 'm2', label: `Masse ${mv('m', '2')}`, min: 0.5, max: 3.0, step: 0.1, value: 1.0, unit: 'kg', onglets: [0, 1], reinit: true },
+        {
+          id: 'view2',
+          type: 'seg',
+          label: 'Graphe inférieur',
+          value: 'energy',
+          options: [['energy', 'Énergies'], ['phase', 'Portrait de phase']],
+          onglets: [1]
+        },
         { id: 'trails', type: 'check', label: 'Traînées des masses', value: true },
-        { id: 'keepHist', type: 'check', label: 'Conserver tout l\'historique', value: true }
+        { id: 'keepHist', type: 'check', label: 'Conserver tout l\'historique', value: true, onglets: [0, 1] }
       ]
     }
   ],
   aide: {
-    voit: 'Un ou plusieurs doubles pendules intégrés par Runge–Kutta d\'ordre 4 à pas fin. Dans l\'onglet 1, les N pendules partent presque exactement au même endroit (écart δθ₀) puis divergent de façon exponentielle.',
-    faire: '<ul><li>Onglet 1 : diviser l\'écart initial δθ₀ par 10 (de 0.1° à 0.01° puis 0.001°) et constater que le temps d\'horizon de prévision n\'augmente que d\'une constante (loi logarithmique t<sub>h</sub> ≈ ln(0.5/δθ₀)/λ).</li><li>Onglet 2 : tester les deux modes propres (θ₂ = ±√2 θ₁ aux petits angles) et contrôler la conservation de l\'énergie mécanique E<sub>m</sub>.</li><li>Onglet 3 : cliquer directement dans la carte fractale (θ₁, θ₂) pour choisir un point de départ dans l\'îlot régulier bleu ou dans la mer chaotique jaune/violette !</li></ul>',
-    modele: '<p>Aux petits angles pour L₁ = L₂ = L et m₁ = m₂, les deux pulsations propres valent ω<sub>±</sub> = √((2 ± √2)g/L), associées aux modes θ₂ = ∓√2 θ₁.</p><p>En régime chaotique, la distance δ(t) dans l\'espace des phases croît en moyenne comme δ₀ exp(λt) avant de saturer à l\'échelle du cercle.</p>',
-    cours: 'Pistes d\'exploration : vérification de la conservation d\'énergie selon le solveur (Euler vs RK4), mesure de l\'exposant de Lyapounov λ, frontière régulier/chaotique dans le plan (θ₁, θ₂).'
+    voit: 'Un ou plusieurs doubles pendules intégrés par Runge–Kutta d\'ordre 4 à pas fin. Dans l\'onglet 1, les N pendules partent presque au même point (écart δθ₀) puis divergent de façon exponentielle. Dans l\'onglet 3, la carte fractale indique le temps au bout duquel un bras se retourne (|θ₁| ou |θ₂| > π) en fonction de (θ₁(0), θ₂(0)).',
+    faire: '<ul><li>Onglet 1 : diviser l\'écart initial δθ₀ par 10 (de 0.1° à 0.01° puis 0.001°) et constater que le temps d\'horizon t<sub>h</sub> n\'augmente que d\'une constante (loi logarithmique t<sub>h</sub> ≈ ln(0.5/δθ₀)/λ).</li><li>Onglet 2 : tester les deux modes propres, basculer entre le bilan d\'énergie mécanique E<sub>m</sub> et le portrait de phase (θ₂, θ̇₂).</li><li>Onglet 3 : cliquer dans la carte pour lancer deux pendules proches, <strong>glisser un rectangle</strong> pour zoomer dans la bordure fractale (recalcul haute résolution), et double-cliquer pour revenir à la vue complète.</li></ul>',
+    modele: '<p>Aux petits angles pour L₁ = L₂ = L et m₁ = m₂, les deux pulsations propres valent ω<sub>±</sub> = √((2 ± √2)g/L), associées aux modes θ₂ = ∓√2 θ₁.</p><p>En régime chaotique, la distance δ(t) dans l\'espace des phases croît en moyenne comme δ₀ exp(λt) avant de saturer à l\'échelle du cercle.</p><p>Pour L₁ = L₂ = L et m₁ = m₂, aucun retournement n\'est énergétiquement possible si E<sub>p</sub>(0) &lt; 2mgL, soit 2 cos θ₁ + cos θ₂ &gt; 1 (frontière tracée en pointillés).</p>',
+    cours: 'Pistes d\'exploration TIPE : conservation d\'énergie selon le solveur (Euler vs RK4), mesure de l\'exposant de Lyapounov λ, portrait de phase régulier vs chaotique, structure fractale de la frontière dans le plan (θ₁, θ₂).'
+  },
+  change(a, id) {
+    if (id === 'palette') recolorMap(a);
   },
   init(a) {
-    let panLast = null;
-    a.drag('scene', {
-      hit(x, y, e) {
-        if (e && e.type === 'dblclick') return false;
-        if (a.tab === 2 && x >= mapRect.x && x <= mapRect.x + mapRect.s && y >= mapRect.y && y <= mapRect.y + mapRect.s) {
+    // Pan/déplacement des panneaux pendules (scene et scene3)
+    for (const panelId of ['scene', 'scene3']) {
+      let panLast = null;
+      a.drag(panelId, {
+        hit(x, y, e) {
+          if (e && (e.type === 'dblclick' || e.type === 'pointermove')) return false;
           return true;
-        }
-        if (e && e.type === 'pointermove') return false;
-        return true;
-      },
-      start(x, y) {
-        if (a.tab === 2 && x >= mapRect.x && x <= mapRect.x + mapRect.s && y >= mapRect.y && y <= mapRect.y + mapRect.s) {
-          panLast = null;
-          pickMapAngle(a, x, y);
-        } else {
-          panLast = [x, y];
-        }
-      },
-      move(x, y) {
-        if (panLast) {
-          const P = a.panels.scene;
+        },
+        start(x, y) { panLast = [x, y]; },
+        move(x, y) {
+          if (!panLast) return;
+          const P = a.panels[panelId];
           P.panX = (P.panX || 0) + (x - panLast[0]);
           P.panY = (P.panY || 0) + (y - panLast[1]);
           panLast = [x, y];
-        } else if (a.tab === 2 && x >= mapRect.x && x <= mapRect.x + mapRect.s && y >= mapRect.y && y <= mapRect.y + mapRect.s) {
-          pickMapAngle(a, x, y);
+        },
+        end() { panLast = null; }
+      });
+    }
+
+    // Interactions sur la carte fractale : clic = choisir point, glisser = zoom rectangle
+    let dragStart = null;
+    a.drag('carte', {
+      hit(x, y, e) {
+        if (a.tab !== 2) return false;
+        if (e && e.type === 'dblclick') return false;
+        return x >= mapRect.x && x <= mapRect.x + mapRect.s && y >= mapRect.y && y <= mapRect.y + mapRect.s;
+      },
+      start(x, y) {
+        dragStart = [x, y];
+        dragBox = null;
+      },
+      move(x, y) {
+        if (!dragStart) return;
+        const cx = clamp(x, mapRect.x, mapRect.x + mapRect.s);
+        const cy = clamp(y, mapRect.y, mapRect.y + mapRect.s);
+        const dx = cx - dragStart[0], dy = cy - dragStart[1];
+        if (Math.hypot(dx, dy) > 10) {
+          const side = Math.max(Math.abs(dx), Math.abs(dy));
+          const x1 = clamp(dragStart[0] + Math.sign(dx || 1) * side, mapRect.x, mapRect.x + mapRect.s);
+          const y1 = clamp(dragStart[1] + Math.sign(dy || 1) * side, mapRect.y, mapRect.y + mapRect.s);
+          dragBox = { x0: dragStart[0], y0: dragStart[1], x1, y1 };
+        } else {
+          dragBox = null;
         }
       },
-      end() { panLast = null; }
+      end() {
+        if (dragBox) {
+          const bx0 = Math.min(dragBox.x0, dragBox.x1);
+          const bx1 = Math.max(dragBox.x0, dragBox.x1);
+          const by0 = Math.min(dragBox.y0, dragBox.y1);
+          const by1 = Math.max(dragBox.y0, dragBox.y1);
+          dragBox = null;
+          dragStart = null;
+          const u0 = clamp((bx0 - mapRect.x) / mapRect.s, 0, 1);
+          const u1 = clamp((bx1 - mapRect.x) / mapRect.s, 0, 1);
+          const v0 = clamp((by0 - mapRect.y) / mapRect.s, 0, 1);
+          const v1 = clamp((by1 - mapRect.y) / mapRect.s, 0, 1);
+          const spanX = mapView.x2 - mapView.x1;
+          const spanY = mapView.y2 - mapView.y1;
+          const nx1 = mapView.x1 + u0 * spanX;
+          const nx2 = mapView.x1 + u1 * spanX;
+          const ny2 = mapView.y2 - v0 * spanY;
+          const ny1 = mapView.y2 - v1 * spanY;
+          const cx = 0.5 * (nx1 + nx2), cy = 0.5 * (ny1 + ny2);
+          const half = clamp(0.5 * Math.max(nx2 - nx1, ny2 - ny1), 1, 180);
+          const cxc = clamp(cx, -180 + half, 180 - half);
+          const cyc = clamp(cy, -180 + half, 180 - half);
+          mapView = { x1: cxc - half, x2: cxc + half, y1: cyc - half, y2: cyc + half };
+          startMapCompute(a);
+        } else if (dragStart) {
+          const [x, y] = dragStart;
+          dragStart = null;
+          pickMapAngle(a, x, y);
+        }
+      }
     });
+
+    // Survol & double-clic sur la carte (uniquement dans un vrai navigateur)
+    const carteNode = a.panels.carte && a.panels.carte.node;
+    if (carteNode && carteNode.addEventListener) {
+      carteNode.addEventListener('pointermove', e => {
+        if (a.tab !== 2 || dragBox) return;
+        const r = carteNode.getBoundingClientRect();
+        const x = e.clientX - r.left, y = e.clientY - r.top;
+        if (x >= mapRect.x && x <= mapRect.x + mapRect.s && y >= mapRect.y && y <= mapRect.y + mapRect.s) {
+          const u = (x - mapRect.x) / mapRect.s;
+          const v = (y - mapRect.y) / mapRect.s;
+          const th1 = mapView.x1 + u * (mapView.x2 - mapView.x1);
+          const th2 = mapView.y2 - v * (mapView.y2 - mapView.y1);
+          hoverMap = { th1, th2, tFlip: lookupMapFlipTime(th1, th2) };
+          carteNode.style.cursor = 'crosshair';
+        } else {
+          if (!hoverMap) return;
+          hoverMap = null;
+          carteNode.style.cursor = '';
+        }
+        a.render();
+      });
+      carteNode.addEventListener('pointerleave', () => {
+        if (!hoverMap) return;
+        hoverMap = null;
+        a.render();
+      });
+      carteNode.addEventListener('dblclick', () => {
+        if (a.tab !== 2) return;
+        resetMapView(a);
+        a.render();
+      });
+    }
   },
   onglet(a) {
-    if (a.tab === 2) computeFlipMap();
+    hoverMap = null;
+    dragBox = null;
+    if (a.tab === 2) startMapCompute(a);
     a.reset();
   },
   reset(a) {
-    if (a.tab === 2) computeFlipMap();
+    if (a.tab === 2 && !curMapTimes) startMapCompute(a);
     initPendulums(a);
   },
   step(a, dt) { advance(a, dt); },
   draw(a) {
-    drawScene(a);
-    drawGraph(a);
+    if (a.tab === 2) {
+      drawCarte(a);
+      drawScenePanel(a, 'scene3');
+    } else {
+      drawScenePanel(a, 'scene');
+      drawGraph(a);
+    }
     drawMetrics(a);
     a.clock(`t = ${FM.fix(simTime, 2)} s`);
     a.legend(a.tab === 1
-      ? [{ c: a.C.B, label: 'θ₁ (haut)' }, { c: a.C.E, label: 'θ₂ (bas)' }, { c: a.C.v, label: `Énergie mécanique ${mv('E', 'm')}` }]
-      : [{ c: a.C.B, label: 'Pendule 1' }, { c: a.C.F, label: 'Pendule N (+δθ₀)' }]);
+      ? (a.p.view2 === 'phase'
+        ? [{ c: a.C.B, label: 'θ₁ (haut)' }, { c: a.C.E, label: 'θ₂ (bas)' }, { c: a.C.F, label: 'Portrait de phase (θ₂, θ̇₂)' }]
+        : [{ c: a.C.B, label: 'θ₁ (haut)' }, { c: a.C.E, label: 'θ₂ (bas)' }, { c: a.C.v, label: `Énergie mécanique ${mv('E', 'm')}` }])
+      : [{ c: a.C.B, label: 'Pendule 1' }, { c: a.C.F, label: a.tab === 2 ? 'Pendule 2 (+δθ₀)' : 'Pendule N (+δθ₀)' }]);
   }
 });
 
 function pickMapAngle(a, x, y) {
   const u = clamp((x - mapRect.x) / mapRect.s, 0, 1);
   const v = clamp((y - mapRect.y) / mapRect.s, 0, 1);
-  a.p.th1 = Math.round(-180 + u * 360);
-  a.p.th2 = Math.round(180 - v * 360);
+  const th1 = mapView.x1 + u * (mapView.x2 - mapView.x1);
+  const th2 = mapView.y2 - v * (mapView.y2 - mapView.y1);
+  const dec = (mapView.x2 - mapView.x1) < 30 ? 1 : 0;
+  a.p.th1 = +th1.toFixed(dec);
+  a.p.th2 = +th2.toFixed(dec);
   a.refresh();
   initPendulums(a);
-  a.play(true);
+  if (!a.running) a.play(true);
 }
 
-function drawScene(a) {
-  const P = a.panels.scene, ctx = P.ctx, C = a.C;
-  if (!ctx || P.w < 10 || P.h < 10) return;
+// =====================================================================
+// Rendu des panneaux
+// =====================================================================
+function drawScenePanel(a, panelId) {
+  const P = a.panels[panelId];
+  if (!P || !P.ctx || P.w < 10 || P.h < 10) return;
+  const ctx = P.ctx, C = a.C;
   ctx.clearRect(0, 0, P.w, P.h);
 
   const z = P.zoom || 1;
@@ -1488,65 +1947,270 @@ function drawScene(a) {
   ctx.scale(z, z);
   ctx.translate(-P.w * 0.5, -P.h * 0.5);
 
-  const L1 = a.tab === 2 ? 1 : a.p.L1;
-  const L2 = a.tab === 2 ? 1 : a.p.L2;
+  const { L1, L2, m1, m2 } = simParams(a);
   const Ltot = L1 + L2;
+  const cx = P.w * 0.5;
+  const cy = P.h * (panelId === 'scene3' ? 0.47 : 0.46);
+  const sc = Math.min(P.w - 36, P.h - (panelId === 'scene3' ? 66 : 36)) * 0.45 / Ltot;
+  drawPendulumSet(ctx, cx, cy, sc, L1, L2, m1, m2, a, C);
+  ctx.restore();
 
-  if (a.tab === 2) {
-    // Split : carte fractale à gauche/haut + pendules live à droite/bas
-    const horiz = P.w >= P.h * 1.15;
-    const sMap = horiz ? Math.min(P.w * 0.52, P.h - 46) : Math.min(P.w - 40, P.h * 0.48);
-    const mx = horiz ? 20 : (P.w - sMap) * 0.5;
-    const my = horiz ? (P.h - sMap) * 0.5 : 16;
-    mapRect = { x: mx, y: my, s: sMap };
-
-    if (mapCanvas) {
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(mapCanvas, mx, my, sMap, sMap);
+  // Bandeau discret d'état sur le panneau pendule de l'onglet 3
+  if (panelId === 'scene3') {
+    const insideBarrier = 2 * Math.cos(a.p.th1 * DEG) + Math.cos(a.p.th2 * DEG) > 1.002;
+    let msg, col;
+    if (flipT >= 0) {
+      msg = `Retournement à t = ${FM.fix(flipT, 2)} s`;
+      col = C.F;
+    } else if (insideBarrier) {
+      msg = 'E < 2mgL : retournement impossible';
+      col = C.B;
+    } else {
+      msg = `θ₁ = ${FM.fix(a.p.th1, 0)}°, θ₂ = ${FM.fix(a.p.th2, 0)}° · en attente de retournement`;
+      col = C.ink2;
     }
-    ctx.strokeStyle = C.rule;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(mx, my, sMap, sMap);
+    ctx.save();
+    ctx.font = `600 ${Math.max(12, 11.5 * a.k)}px ${AnimKit.FONT}`;
+    ctx.fillStyle = col;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(msg, P.w * 0.5, P.h - 10);
+    ctx.restore();
+  }
+}
 
-    // Curseur du point (th1, th2) choisi
-    const px = mx + ((a.p.th1 + 180) / 360) * sMap;
-    const py = my + ((180 - a.p.th2) / 360) * sMap;
+function drawCarte(a) {
+  const P = a.panels.carte;
+  if (!P || !P.ctx || P.w < 20 || P.h < 20) return;
+  const ctx = P.ctx, C = a.C;
+  ctx.clearRect(0, 0, P.w, P.h);
+
+  const fs = Math.max(11, 11 * a.k);
+  const padL = Math.round(fs * 4.3);
+  const padR = Math.round(fs * 5.6);
+  const padT = Math.round(fs * 1.4);
+  const padB = Math.round(fs * 4.1);
+  const sMap = Math.max(70, Math.min(P.w - padL - padR, P.h - padT - padB));
+  const totalW = padL + sMap + padR;
+  const totalH = padT + sMap + padB;
+  const mx = Math.round((P.w - totalW) * 0.5 + padL);
+  const my = Math.round((P.h - totalH) * 0.5 + padT);
+  mapRect = { x: mx, y: my, s: sMap };
+
+  // Image de la carte fractale
+  if (mapCanvas) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = !curMapDone;
+    ctx.drawImage(mapCanvas, mx, my, sMap, sMap);
+    ctx.restore();
+  }
+
+  // Frontière énergétique exacte : 2 cos(θ₁) + cos(θ₂) = 1
+  if (a.p.showBarrier) {
+    const spanX = mapView.x2 - mapView.x1;
+    const spanY = mapView.y2 - mapView.y1;
+    const toPx = (th1, th2) => [
+      mx + ((th1 - mapView.x1) / spanX) * sMap,
+      my + ((mapView.y2 - th2) / spanY) * sMap
+    ];
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(px, py, 5.5, 0, TAU);
+    ctx.rect(mx, my, sMap, sMap);
+    ctx.clip();
+
+    const pts = [];
+    for (let deg = -90; deg <= 90; deg += 1) {
+      const c2 = clamp(1 - 2 * Math.cos(deg * DEG), -1, 1);
+      pts.push([deg, Math.acos(c2) * RAD]);
+    }
+    for (let deg = 90; deg >= -90; deg -= 1) {
+      const c2 = clamp(1 - 2 * Math.cos(deg * DEG), -1, 1);
+      pts.push([deg, -Math.acos(c2) * RAD]);
+    }
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const [px, py] = toPx(pts[i][0], pts[i][1]);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Cadre de la carte
+  ctx.strokeStyle = C.ink2;
+  ctx.lineWidth = 1.25;
+  ctx.strokeRect(mx + 0.5, my + 0.5, sMap - 1, sMap - 1);
+
+  // Fine barre de progression pendant le raffinement 200x200
+  if (!curMapDone && curMapProgress < 1) {
+    ctx.fillStyle = C.c;
+    ctx.fillRect(mx, my, sMap * clamp(curMapProgress, 0.05, 1), 3);
+  }
+
+  // Axes gradués θ₁ et θ₂
+  const spanX = mapView.x2 - mapView.x1;
+  const spanY = mapView.y2 - mapView.y1;
+  const xTicks = isFullView() ? [-180, -90, 0, 90, 180] : AnimKit.ticks(mapView.x1, mapView.x2, 4);
+  const yTicks = isFullView() ? [-180, -90, 0, 90, 180] : AnimKit.ticks(mapView.y1, mapView.y2, 4);
+  const decTick = spanX < 15 ? 1 : 0;
+
+  ctx.save();
+  ctx.font = `${fs}px ${AnimKit.FONT}`;
+  ctx.fillStyle = C.ink2;
+  ctx.strokeStyle = C.ink2;
+  ctx.lineWidth = 1;
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (const v of xTicks) {
+    const px = mx + ((v - mapView.x1) / spanX) * sMap;
+    if (px < mx - 1 || px > mx + sMap + 1) continue;
+    ctx.beginPath(); ctx.moveTo(px, my + sMap); ctx.lineTo(px, my + sMap + 4); ctx.stroke();
+    ctx.fillText(`${FM.fix(v, decTick)}°`, px, my + sMap + 6);
+  }
+
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (const v of yTicks) {
+    const py = my + ((mapView.y2 - v) / spanY) * sMap;
+    if (py < my - 1 || py > my + sMap + 1) continue;
+    ctx.beginPath(); ctx.moveTo(mx - 4, py); ctx.lineTo(mx, py); ctx.stroke();
+    ctx.fillText(`${FM.fix(v, decTick)}°`, mx - 6, py);
+  }
+
+  // Titres des axes
+  ctx.font = `600 ${fs * 1.05}px ${AnimKit.FONT}`;
+  ctx.fillStyle = C.ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText('θ₁ initial (°)', mx + sMap * 0.5, my + sMap + fs * 1.65);
+
+  ctx.save();
+  ctx.translate(mx - padL + fs * 0.8, my + sMap * 0.5);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('θ₂ initial (°)', 0, 0);
+  ctx.restore();
+
+  // Barre de couleur verticale (temps de retournement)
+  const cbX = mx + sMap + Math.round(fs * 1.2);
+  const cbW = Math.max(12, Math.round(fs * 1.15));
+  const cbGap = Math.round(fs * 2.1);
+  const cbH = Math.max(40, sMap - cbGap);
+  const palName = a.p.palette || 'inferno';
+  const rgba = [0, 0, 0, 255];
+  const stepsBar = Math.min(120, Math.round(cbH));
+  for (let i = 0; i < stepsBar; i++) {
+    const u = i / Math.max(1, stepsBar - 1);
+    const tVal = Math.pow(u, 1 / 0.45) * MAP_TMAX;
+    paletteRGB(palName, tVal, rgba, 0);
+    ctx.fillStyle = `rgb(${rgba[0]},${rgba[1]},${rgba[2]})`;
+    const y0 = my + (i / stepsBar) * cbH;
+    const hSeg = cbH / stepsBar + 0.8;
+    ctx.fillRect(cbX, y0, cbW, hSeg);
+  }
+  ctx.strokeStyle = C.ink2;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(cbX + 0.5, my + 0.5, cbW - 1, cbH - 1);
+
+  ctx.font = `${fs * 0.92}px ${AnimKit.FONT}`;
+  ctx.fillStyle = C.ink2;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  for (const tv of [0, 1, 3, 6, 10]) {
+    const u = Math.pow(tv / MAP_TMAX, 0.45);
+    const py = my + u * cbH;
+    ctx.beginPath(); ctx.moveTo(cbX + cbW, py); ctx.lineTo(cbX + cbW + 3, py); ctx.stroke();
+    ctx.fillText(`${tv} s`, cbX + cbW + 5, py);
+  }
+
+  // Pastille "pas de retournement"
+  const regY = my + cbH + Math.round(fs * 0.85);
+  const regH = Math.max(12, Math.round(fs * 1.1));
+  const pal = PALETTES[palName] || PALETTES.inferno;
+  ctx.fillStyle = `rgb(${pal.reg[0]},${pal.reg[1]},${pal.reg[2]})`;
+  ctx.fillRect(cbX, regY, cbW, regH);
+  ctx.strokeStyle = C.ink2;
+  ctx.strokeRect(cbX + 0.5, regY + 0.5, cbW - 1, regH - 1);
+  ctx.fillStyle = C.ink2;
+  ctx.fillText(`>${MAP_TMAX} s`, cbX + cbW + 5, regY + regH * 0.5);
+
+  // Réticule du point (θ₁, θ₂) choisi
+  if (a.p.th1 >= mapView.x1 && a.p.th1 <= mapView.x2 && a.p.th2 >= mapView.y1 && a.p.th2 <= mapView.y2) {
+    const px = mx + ((a.p.th1 - mapView.x1) / spanX) * sMap;
+    const py = my + ((mapView.y2 - a.p.th2) / spanY) * sMap;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(px - 10, py); ctx.lineTo(px + 10, py);
+    ctx.moveTo(px, py - 10); ctx.lineTo(px, py + 10);
+    ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, TAU);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.strokeStyle = '#111111';
     ctx.lineWidth = 1.8;
     ctx.stroke();
-
-    ctx.font = `600 ${Math.max(11, 10.5 * a.k)}px ${AnimKit.FONT}`;
-    ctx.fillStyle = C.ink2;
-    ctx.textAlign = 'center';
-    ctx.fillText('Cliquer sur la carte (θ₁, θ₂) · bleu = régulier', mx + sMap * 0.5, my + sMap + 14);
-
-    // Pendules dans la seconde moitié
-    const cx = horiz ? mx + sMap + (P.w - mx - sMap) * 0.5 : P.w * 0.5;
-    const cy = horiz ? P.h * 0.5 : my + sMap + 24 + (P.h - my - sMap - 24) * 0.5;
-    const sc = Math.min(horiz ? (P.w - mx - sMap - 24) : (P.w - 30), horiz ? (P.h - 40) : (P.h - my - sMap - 40)) * 0.44 / Ltot;
-    drawPendulumSet(ctx, cx, cy, sc, L1, L2, a, C);
-  } else {
-    mapRect = { x: -10, y: -10, s: 0 };
-    const cx = P.w * 0.5, cy = P.h * 0.46;
-    const sc = Math.min(P.w - 36, P.h - 36) * 0.45 / Ltot;
-    drawPendulumSet(ctx, cx, cy, sc, L1, L2, a, C);
+    ctx.restore();
   }
+
+  // Cadre de sélection zoom rectangle
+  if (dragBox) {
+    const bx = Math.min(dragBox.x0, dragBox.x1);
+    const by = Math.min(dragBox.y0, dragBox.y1);
+    const bw = Math.abs(dragBox.x1 - dragBox.x0);
+    const bh = Math.abs(dragBox.y1 - dragBox.y0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([5, 3]);
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.restore();
+  }
+
+  // Ligne d'information discrète en bas de la carte (survol ou zoom)
+  ctx.font = `500 ${fs * 0.95}px ${AnimKit.FONT}`;
+  ctx.fillStyle = C.ink2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  let statusTxt;
+  if (hoverMap) {
+    const tf = hoverMap.tFlip;
+    const tStr = tf === null ? '—' : (tf < 0 ? `pas de retournement (< ${MAP_TMAX} s)` : `t_ret ≈ ${FM.fix(tf, 2)} s`);
+    statusTxt = `Survol : θ₁ = ${FM.fix(hoverMap.th1, decTick)}°, θ₂ = ${FM.fix(hoverMap.th2, decTick)}° · ${tStr}`;
+  } else if (!isFullView()) {
+    const zf = 360 / spanX;
+    statusTxt = `Zoom ×${FM.fix(zf, 1)} · double-clic pour la vue complète [−180°, +180°]²`;
+  } else {
+    statusTxt = 'Cliquer pour lancer · glisser un rectangle pour zoomer · pointillés : seuil E = 2mgL';
+  }
+  ctx.fillText(statusTxt, mx + sMap * 0.5, P.h - 4);
   ctx.restore();
 }
 
-function drawPendulumSet(ctx, cx, cy, sc, L1, L2, a, C) {
-  // Cercle enveloppe discret
+function drawPendulumSet(ctx, cx, cy, sc, L1, L2, m1, m2, a, C) {
   ctx.beginPath();
   ctx.arc(cx, cy, (L1 + L2) * sc, 0, TAU);
   ctx.strokeStyle = C.grid;
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Traînées
   if (a.p.trails) {
     for (let i = 0; i < pendulums.length; i++) {
       const tr = pendulums[i].trail;
@@ -1564,7 +2228,6 @@ function drawPendulumSet(ctx, cx, cy, sc, L1, L2, a, C) {
     }
   }
 
-  // Bras et masses
   const N = pendulums.length;
   for (let i = 0; i < N; i++) {
     const p = pendulums[i];
@@ -1585,15 +2248,14 @@ function drawPendulumSet(ctx, cx, cy, sc, L1, L2, a, C) {
     ctx.lineTo(x2, y2);
     ctx.stroke();
 
-    const r1 = N > 8 ? 4.2 : 6.5 * Math.cbrt(a.p.m1);
-    const r2 = N > 8 ? 4.8 : 7.0 * Math.cbrt(a.p.m2);
+    const r1 = N > 8 ? 4.2 : 6.5 * Math.cbrt(m1);
+    const r2 = N > 8 ? 4.8 : 7.0 * Math.cbrt(m2);
     ctx.fillStyle = p.col;
     ctx.beginPath(); ctx.arc(x1, y1, r1, 0, TAU); ctx.fill();
     ctx.beginPath(); ctx.arc(x2, y2, r2, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
-  // Pivot
   ctx.beginPath();
   ctx.arc(cx, cy, 4.5, 0, TAU);
   ctx.fillStyle = C.ink;
@@ -1602,75 +2264,142 @@ function drawPendulumSet(ctx, cx, cy, sc, L1, L2, a, C) {
 
 function drawGraph(a) {
   const P = a.panels.graphe, S = a.S, C = a.C;
+  if (!P || P.w < 40 || P.h < 40) return;
   const w = P.w, h = P.h;
-  if (w < 40 || h < 40) return;
   const tmax = Math.max(10, Math.ceil(simTime / 5) * 5);
   const tmin = a.p.keepHist ? 0 : Math.max(0, tmax - 20);
   const data = sampleHist(hist, tmin);
   const h1 = Math.max(100, h * 0.52);
   let svg = '';
 
-  if (a.tab === 0 || a.tab === 2) {
-    // Haut : log10(écart δ(t)) ; Bas : θ2 du 1er et dernier pendule
-    const yLo = Math.min(-4, Math.floor(Math.log10(Math.max(1e-6, a.p.dTh * Math.PI / 180))) - 0.5);
+  if (a.tab === 0) {
+    // Haut : log10(écart δ(t)) + droite de Lyapounov + repère d'horizon
+    const yLo = Math.min(-4, Math.floor(Math.log10(Math.max(1e-6, a.p.dTh * DEG))) - 0.5);
     const G1 = S.graph({
       x: 10, y: 12, w: w - 20, h: h1 - 14,
       xmin: tmin, xmax: tmax, ymin: yLo, ymax: 1.2,
       xlab: 't (s)', ylab: 'log₁₀ δ(t)', ny: 4
     });
     svg += S.clip('cl_dp1', G1) + G1.svg;
-    svg += S.line(G1.x0, G1.Y(Math.log10(0.5)), G1.x0 + G1.w, G1.Y(Math.log10(0.5)), { c: C.pred, dash: '4,4', w: 1.2 });
-    svg += S.text(G1.x0 + G1.w - 4, G1.Y(Math.log10(0.5)) - 7, 'seuil 0.5 rad', { anchor: 'end', size: 12, c: C.pred });
+    const ySeuil = G1.Y(Math.log10(0.5));
+    svg += S.line(G1.x0, ySeuil, G1.x0 + G1.w, ySeuil, { c: C.pred, dash: '4,4', w: 1.2 });
+    svg += S.text(G1.x0 + G1.w - 4, ySeuil - 7, 'seuil 0.5 rad', { anchor: 'end', size: 12, c: C.pred });
+
+    if (horizonT >= tmin && horizonT <= tmax) {
+      const xh = G1.X(horizonT);
+      svg += S.line(xh, G1.y0, xh, G1.y0 + G1.h, { c: C.E, dash: '3,3', w: 1.2 });
+      svg += S.text(Math.min(G1.x0 + G1.w - 6, xh + 5), G1.y0 + 14, `tₕ = ${FM.fix(horizonT, 1)} s`, { anchor: xh > G1.x0 + G1.w * 0.75 ? 'end' : 'start', size: 12, c: C.E });
+    }
+
+    if (lyapFit && lyapEst > 0.02) {
+      const ta = Math.max(tmin, lyapFit.t1), tb = Math.min(tmax, lyapFit.t2);
+      if (tb > ta + 0.1) {
+        const ya = lyapFit.a + lyapFit.b * ta;
+        const yb = lyapFit.a + lyapFit.b * tb;
+        svg += `<g clip-path="url(#cl_dp1)">` + S.line(G1.X(ta), G1.Y(ya), G1.X(tb), G1.Y(yb), { c: C.v, dash: '6,3', w: 2.0 }) + '</g>';
+        const xm = G1.X(0.5 * (ta + tb));
+        const ym = clamp(G1.Y(0.5 * (ya + yb)) - 10, G1.y0 + 16, G1.y0 + G1.h - 10);
+        svg += S.text(xm, ym, `λ ≈ ${FM.fix(lyapEst, 2)} s⁻¹`, { anchor: 'middle', size: 12, c: C.v, weight: '600' });
+      }
+    }
+
     svg += S.curve(data.map(q => [q.t, q.logD]), G1, { c: C.F, w: 2.3 });
 
+    // Bas : θ2 du 1er et du dernier pendule (coupure propre aux sauts ±180°)
     const G2 = S.graph({
       x: 10, y: h1 + 8, w: w - 20, h: Math.max(80, h - h1 - 16),
       xmin: tmin, xmax: tmax, ymin: -185, ymax: 185,
       xlab: 't (s)', ylab: 'θ₂ (deg, mod 360°)', ny: 4
     });
     svg += S.clip('cl_dp2', G2) + G2.svg;
-    const toDeg = rad => { let d = ((rad * 180 / Math.PI + 180) % 360 + 360) % 360 - 180; return d; };
-    svg += S.curve(data.map(q => [q.t, toDeg(q.t2)]), G2, { c: C.B, w: 2.0 });
-    svg += S.curve(data.map(q => [q.t, toDeg(q.t2b)]), G2, { c: C.F, w: 1.8, dash: '4,3' });
+    svg += S.curve(wrappedPts(data, q => q.t, q => toDegWrap(q.t2)), G2, { c: C.B, w: 2.0 });
+    svg += S.curve(wrappedPts(data, q => q.t, q => toDegWrap(q.t2b)), G2, { c: C.F, w: 1.8, dash: '4,3' });
   } else {
-    // Onglet 2 : θ1(t), θ2(t) en haut ; Énergies Ec, Ep, Em en bas
+    // Onglet 2 : θ1(t), θ2(t) en haut ; Énergies OU Portrait de phase en bas
     const G1 = S.graph({
       x: 10, y: 12, w: w - 20, h: h1 - 14,
       xmin: tmin, xmax: tmax, ymin: -185, ymax: 185,
       xlab: 't (s)', ylab: 'Angles θ₁, θ₂ (°)', ny: 4
     });
     svg += S.clip('cl_dp3', G1) + G1.svg;
-    const toDeg = rad => ((rad * 180 / Math.PI + 180) % 360 + 360) % 360 - 180;
-    svg += S.curve(data.map(q => [q.t, toDeg(q.t1)]), G1, { c: C.B, w: 2.2 });
-    svg += S.curve(data.map(q => [q.t, toDeg(q.t2)]), G1, { c: C.E, w: 2.0 });
+    svg += S.curve(wrappedPts(data, q => q.t, q => toDegWrap(q.t1)), G1, { c: C.B, w: 2.2 });
+    svg += S.curve(wrappedPts(data, q => q.t, q => toDegWrap(q.t2)), G1, { c: C.E, w: 2.0 });
 
-    const eMax = Math.ceil(Math.max(2, ...data.map(q => q.Em)) * 1.15 / 5) * 5;
-    const G2 = S.graph({
-      x: 10, y: h1 + 8, w: w - 20, h: Math.max(80, h - h1 - 16),
-      xmin: tmin, xmax: tmax, ymin: 0, ymax: eMax,
-      xlab: 't (s)', ylab: 'Énergies (J)', ny: 3
-    });
-    svg += S.clip('cl_dp4', G2) + G2.svg;
-    svg += S.curve(data.map(q => [q.t, q.Ec]), G2, { c: C.B, w: 1.7 });
-    svg += S.curve(data.map(q => [q.t, q.Ep]), G2, { c: C.E, w: 1.7 });
-    svg += S.curve(data.map(q => [q.t, q.Em]), G2, { c: C.v, w: 2.3 });
+    if (a.p.view2 === 'phase') {
+      let wMax = 4;
+      for (const q of data) {
+        const aw = Math.abs(q.w2);
+        if (aw > wMax) wMax = aw;
+      }
+      wMax = Math.ceil(wMax * 1.15 / 2) * 2;
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: Math.max(80, h - h1 - 16),
+        xmin: -185, xmax: 185, ymin: -wMax, ymax: wMax,
+        xlab: 'θ₂ (°)', ylab: 'θ̇₂ (rad·s⁻¹)', nx: 4, ny: 3
+      });
+      svg += S.clip('cl_dp4p', G2) + G2.svg;
+      const phPts = [];
+      let prevTh = null;
+      for (let i = 0; i < data.length; i++) {
+        const th = toDegWrap(data[i].t2);
+        if (prevTh !== null && Math.abs(th - prevTh) > 180) phPts.push([NaN, NaN]);
+        phPts.push([th, data[i].w2]);
+        prevTh = th;
+      }
+      svg += S.curve(phPts, G2, { c: C.F, w: 1.7, op: 0.88 });
+      if (data.length) {
+        const last = data[data.length - 1];
+        svg += `<g clip-path="url(#cl_dp4p)">` + S.circle(G2.X(toDegWrap(last.t2)), G2.Y(last.w2), 4.5, { fill: C.F }) + '</g>';
+      }
+    } else {
+      const eMax = Math.ceil(Math.max(2, ...data.map(q => q.Em)) * 1.15 / 5) * 5;
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: Math.max(80, h - h1 - 16),
+        xmin: tmin, xmax: tmax, ymin: 0, ymax: eMax,
+        xlab: 't (s)', ylab: 'Énergies (J)', ny: 3
+      });
+      svg += S.clip('cl_dp4', G2) + G2.svg;
+      svg += S.curve(data.map(q => [q.t, q.Ec]), G2, { c: C.B, w: 1.7 });
+      svg += S.curve(data.map(q => [q.t, q.Ep]), G2, { c: C.E, w: 1.7 });
+      svg += S.curve(data.map(q => [q.t, q.Em]), G2, { c: C.v, w: 2.3 });
+    }
   }
   a.svg('graphe', svg);
 }
 
 function drawMetrics(a) {
-  const last = hist.length ? hist[hist.length - 1] : { Em: 0, E0: 1, logD: -4 };
+  const { L1, L2, m1, m2 } = simParams(a);
+  const last = hist.length ? hist[hist.length - 1] : { Em: 0, E0: 1, logD: -4, w2: 0 };
   const drift = last.E0 > 1e-4 ? Math.abs(last.Em - last.E0) / last.E0 : 0;
+
+  if (a.tab === 2) {
+    const insideBarrier = 2 * Math.cos(a.p.th1 * DEG) + Math.cos(a.p.th2 * DEG) > 1.002;
+    const tMap = lookupMapFlipTime(a.p.th1, a.p.th2);
+    const flipVal = flipT >= 0 ? FM.fix(flipT, 2) : (insideBarrier ? 'jamais' : '—');
+    const flipUnit = flipT >= 0 ? 's' : '';
+    const flipHint = insideBarrier
+      ? 'E < 2mgL (îlot régulier)'
+      : (tMap !== null && tMap >= 0 ? `carte : ≈ ${FM.fix(tMap, 2)} s` : `carte : > ${MAP_TMAX} s`);
+
+    a.metrics([
+      { label: 'Retournement', value: flipVal, unit: flipUnit, hint: flipHint },
+      { label: 'Horizon (δ = 0.5)', value: horizonT >= 0 ? FM.fix(horizonT, 2) : '—', unit: horizonT >= 0 ? 's' : '', hint: `δ₀ = ${a.p.dTh}°` },
+      { label: 'Lyapounov λ', value: lyapEst > 0.01 ? FM.fix(lyapEst, 2) : '—', unit: lyapEst > 0.01 ? 's<sup>−1</sup>' : '', hint: 'pente de ln δ(t)' },
+      { label: `Énergie ${mv('E', 'm')}`, value: FM.fix(last.Em, 2), unit: 'J', hint: `dérive RK4 : ${FM.sci(drift, 2)}` }
+    ]);
+    return;
+  }
+
   const list = [
     { label: `Énergie ${mv('E', 'm')}`, value: FM.fix(last.Em, 2), unit: 'J', hint: `dérive RK4 : ${FM.sci(drift, 2)}` }
   ];
-  if (a.tab === 0 || a.tab === 2) {
+  if (a.tab === 0) {
     list.push({ label: 'Horizon (δ = 0.5)', value: horizonT >= 0 ? FM.fix(horizonT, 2) : '—', unit: horizonT >= 0 ? 's' : '', hint: `δ₀ = ${a.p.dTh}°` });
     list.push({ label: 'Lyapounov λ', value: lyapEst > 0.01 ? FM.fix(lyapEst, 2) : '—', unit: lyapEst > 0.01 ? 's<sup>−1</sup>' : '', hint: 'pente de ln δ(t)' });
   } else {
-    const fMinus = Math.sqrt((2 - Math.SQRT2) * G_ACC / a.p.L1) / TAU;
-    const fPlus = Math.sqrt((2 + Math.SQRT2) * G_ACC / a.p.L1) / TAU;
-    list.push({ label: 'Modes propres', value: `${FM.fix(fMinus, 2)} / ${FM.fix(fPlus, 2)}`, unit: 'Hz', hint: 'pour m₁=m₂, L₁=L₂' });
+    const { fMinus, fPlus } = normalFrequencies(L1, L2, m1, m2);
+    list.push({ label: 'Modes propres', value: `${FM.fix(fMinus, 2)} / ${FM.fix(fPlus, 2)}`, unit: 'Hz', hint: 'petits angles (f₋ / f₊)' });
+    list.push({ label: 'Vitesse θ̇₂', value: FM.fix(last.w2, 2), unit: 'rad·s<sup>−1</sup>', hint: 'bras inférieur' });
   }
   a.metrics(list);
 }
