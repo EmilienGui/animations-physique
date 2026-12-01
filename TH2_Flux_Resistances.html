@@ -457,7 +457,7 @@ sub,sup{line-height:0}
   background:var(--rule);
   border-top:1px solid var(--rule);
 }
-.th2-readings div {padding:.35em .65em;background:var(--card);min-width:0}
+.th2-readings div {padding:.35em .65em;background:color-mix(in srgb,var(--card-bg) 82%,transparent);min-width:0}
 .th2-readings dt {font-size:.76em;color:var(--ink2)}
 .th2-readings dd {margin:0;font-size:1em;font-weight:650;font-variant-numeric:tabular-nums}
 .th2-animation [data-hit] {cursor:grab}
@@ -465,7 +465,6 @@ sub,sup{line-height:0}
 .th2-animation .ak-scrub {width:auto;min-width:5em}
 .th2-animation .ak-clock {font-size:.85em}
 .th2-animation .ak-phead {font-size:.85em;font-weight:600}
-.th2-animation .ak-play {background:var(--c-soft);color:var(--ink);border-color:var(--c)}
 @media(max-width:640px) {
   .th2-animation .ak-tabs {flex-wrap:wrap;gap:3px}
   .th2-animation .ak-tab {padding:.3em .5em}
@@ -484,28 +483,40 @@ sub,sup{line-height:0}
 }
 
 .th2-flux .th2-wall-cases {
-  background: var(--c-soft);
-  border-color: var(--c);
+  background: transparent;
 }
 .th2-flux .th2-wall-cases .ak-seg {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: .38em;
+  padding: 0;
   overflow: visible;
   border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .th2-flux .th2-wall-cases .ak-seg button {
   min-height: 2.35em;
-  padding: .26em .42em;
+  padding: .3em .52em;
   border: 1px solid var(--rule);
-  border-radius: .35em;
-  background: var(--card);
-  text-align: left;
+  border-radius: 9px;
+  background: var(--btn-bg);
+  color: var(--ink);
+  box-shadow: var(--btn-shadow);
+  text-align: center;
+}
+.th2-flux .th2-wall-cases .ak-seg button:hover {
+  border-color: var(--rule-strong);
+  background: var(--btn-bg-hover);
 }
 .th2-flux .th2-wall-cases .ak-seg button[aria-pressed="true"] {
-  border-color: var(--c);
-  color: var(--c-ink);
-  font-weight: 700;
+  background: var(--btn-active-bg);
+  border-color: var(--btn-active-border);
+  color: var(--btn-active-ink);
+  font-weight: 620;
+  box-shadow: var(--btn-active-shadow);
+  text-shadow: 0 1px 1px rgba(0,0,0,.22);
 }
 @media (max-width: 640px) {
   .th2-flux .th2-wall-cases .ak-seg button {min-height: 44px}
@@ -740,10 +751,11 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isMP=/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html');
-    const page=isMP?'mp.html':'index.html';
+    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
-    return 'https://emiliengui.github.io/animations-physique/'+(isMP?'mp.html':'');
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
   })();
   $('[data-act=help]',top).before(el('a',{
     class:'ib ak-sommaire',href:sommaireHref,

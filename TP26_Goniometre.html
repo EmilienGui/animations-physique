@@ -456,17 +456,18 @@ sub,sup{line-height:0}
 #ak .ak-panel .ak-phead{padding:.6em .8em .45em;display:flex;align-items:center;justify-content:space-between;gap:.3em;font-size:.83em;font-weight:650;color:var(--ink);min-height:2.5em}
 #ak .ak-panel[data-id="champ"]{background:color-mix(in srgb,var(--paper) 44%,var(--card))}
 .gn-tag{font-weight:480;color:var(--c-ink);font-size:.86em;text-align:right}
-.gn-button{border:1px solid var(--rule);background:var(--card);color:var(--ink);border-radius:.42em;padding:.28em .62em;cursor:pointer;line-height:1.3}
-.gn-button:hover,.gn-button:focus-visible{border-color:var(--c-btn);background:var(--c-soft)}
-.gn-primary{background:var(--c-btn);color:var(--c-btn-ink);border-color:var(--c-btn);font-weight:650}
-.gn-primary:hover{background:var(--c-ink);color:var(--card)}
+.gn-button{border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;padding:.28em .72em;cursor:pointer;line-height:1.3;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,transform .08s}
+.gn-button:hover,.gn-button:focus-visible{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.gn-button:active{transform:scale(.98)}
+.gn-primary{background:var(--btn-active-bg);color:var(--btn-active-ink);border-color:var(--btn-active-border);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+.gn-primary:hover{background:var(--btn-active-bg);color:var(--btn-active-ink);filter:brightness(1.08)}
 .gn-drive{display:flex;flex-wrap:wrap;justify-content:center;gap:.25em .65em;padding:.25em .5em .55em}
 .gn-drive-row{display:flex;gap:.22em;align-items:center;font-size:.76em;white-space:nowrap}
 .gn-drive-row span{color:var(--ink2);margin-right:.22em}
 .gn-drive-row button{min-width:2.45em;padding:.32em .35em}
 .gn-tip{font-size:.77em;color:var(--ink2);text-align:center;padding:.25em .5em .65em}
 .gn-entry{display:flex;align-items:center;flex-wrap:wrap;gap:.28em;padding:.2em .85em;font-size:.83em}
-.gn-entry input,.gn-book textarea{color:var(--ink);border:1px solid var(--rule);background:var(--paper);border-radius:.35em;padding:.33em .45em;min-width:0}
+.gn-entry input,.gn-book textarea{color:var(--ink);border:1px solid var(--rule);background:var(--elev);border-radius:8px;padding:.3em .5em;min-width:0}
 .gn-entry input[type=number]{width:4.6em;appearance:textfield;-moz-appearance:textfield}
 .gn-entry input::-webkit-inner-spin-button{appearance:none}
 .gn-entry input[type=text]{flex:1 1 8em;max-width:22em}
@@ -734,10 +735,11 @@ function app(cfg){
   const sommaireHref=(()=>{
     if(location.pathname.includes('/TIPE/'))return './index.html';
     const ref=document.referrer||'';
-    const isMP=/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html');
-    const page=isMP?'mp.html':'index.html';
+    const isDivers=/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(cfg.titreFenetre||'')||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
     if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
-    return 'https://emiliengui.github.io/animations-physique/'+(isMP?'mp.html':'');
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
   })();
   $('[data-act=help]',top).before(el('a',{
     class:'ib ak-sommaire',href:sommaireHref,
