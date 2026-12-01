@@ -1168,6 +1168,7 @@ let lastClusterTTL = 0;
 
 // Buffers amas / percolation
 let clusterId = new Int32Array(N2);
+let clusterSize = new Int32Array(N2);
 let clusterQ = new Int32Array(N2);
 let clusterDx = new Int16Array(N2);
 let clusterDy = new Int16Array(N2);
@@ -1316,6 +1317,7 @@ function allocateLattice(newL) {
   lastClusterSize = 0;
   lastClusterTTL = 0;
   clusterId = new Int32Array(N2);
+  clusterSize = new Int32Array(N2);
   clusterQ = new Int32Array(N2);
   clusterDx = new Int16Array(N2);
   clusterDy = new Int16Array(N2);
@@ -1522,6 +1524,7 @@ function computeClusters() {
         clusterQ[tail] = n3; clusterDx[tail] = dx; clusterDy[tail] = ndy; tail++;
       }
     }
+    clusterSize[cid] = tail;
     if (tail > largestSize) {
       largestSize = tail;
       largestId = cid;
@@ -2099,6 +2102,19 @@ const A = AnimKit.app({
       items: [
         { id: 'showGraph', type: 'check', label: 'Afficher les courbes (touche C)', value: true },
         { id: 'vue', type: 'seg', label: 'Rendu du réseau', options: [['spins', 'Spins'], ['walls', 'Parois'], ['energy', 'Énergie'], ['clusters', 'Amas']], value: 'spins' },
+        {
+          id: 'palette', type: 'select', label: 'Palette de couleurs',
+          options: [
+            ['abyss', 'Abysses & Or (contraste élevé)'],
+            ['kerr', 'Microscopie de Kerr (Encre & Ivoire)'],
+            ['icefire', 'Glace & Braise (bipolaire)'],
+            ['emerald', 'Nuit & Émeraude'],
+            ['inferno', 'Obsidienne & Magma']
+          ],
+          value: 'abyss',
+          si: a => a.p.vue === 'spins'
+        },
+        { id: 'relief', type: 'check', label: 'Relief des bords de domaines', value: true, si: a => a.p.vue === 'spins' },
         { id: 'kadanoff', type: 'check', label: 'Renormalisation de Kadanoff (2×, 4×, 8×)', value: false },
         { id: 'gradT', type: 'check', label: 'Gradient thermique T(x) sur le réseau', value: false, onglets: [0] },
         { id: 'graphe1', type: 'seg', label: 'Graphe inférieur', options: [['E', 'Énergie E(t)'], ['corr', 'Corrélation g(r)'], ['r2', 'Bulle R<sup>2</sup>(t)']], value: 'E', onglets: [0], si: a => a.p.showGraph },
@@ -2235,28 +2251,29 @@ const A = AnimKit.app({
 
     if (a.p.vue === 'energy') {
       a.legend([
-        { c: '#26185f', label: 'e = −4 J (stable)' },
-        { c: '#b83754', label: 'e = 0 (paroi)' },
-        { c: '#fcf49c', label: 'e = +4 J (excité)' }
+        { c: '#0d0820', label: 'e = −4 J (cœur)' },
+        { c: '#a82c58', label: 'e = 0 (paroi)' },
+        { c: '#fcf7a4', label: 'e = +4 J (excité)' }
       ]);
     } else if (a.p.vue === 'clusters') {
       a.legend([
-        { c: '#34d399', label: clusterStats.percolates ? 'Amas percolant (traversant)' : 'Plus grand amas' },
-        { c: a.C.B, label: 'Autres amas +1' },
-        { c: a.C.E, label: 'Autres amas −1' }
+        { c: clusterStats.percolates ? '#2de8ba' : '#facc3a', label: clusterStats.percolates ? 'Amas percolant (traversant)' : 'Plus grand amas' },
+        { c: '#38bdf8', label: 'Grands amas +1' },
+        { c: '#f59e0b', label: 'Grands amas −1' }
       ]);
     } else if (a.p.vue === 'walls') {
       a.legend([
-        { c: a.C.B, label: 'Spin +1 (↑)' },
-        { c: a.C.E, label: 'Spin −1 (↓)' },
-        { c: '#ff5268', label: 'Parois (liaisons frustrées)' }
+        { c: '#ec4870', label: 'Paroi lisse (1 liaison)' },
+        { c: '#fb923c', label: 'Courbure (2 liaisons)' },
+        { c: '#fef9c3', label: 'Pointe / isolé (3–4)' }
       ]);
     } else {
+      const pal = SPIN_PALETTES[a.p.palette] || SPIN_PALETTES.abyss;
       const leg = [
-        { c: a.C.B, label: 'Spin +1 (↑)' },
-        { c: a.C.E, label: 'Spin −1 (↓)' }
+        { c: pal.swatchUp, label: 'Spin +1 (↑)' },
+        { c: pal.swatchDn, label: 'Spin −1 (↓)' }
       ];
-      if (a.p.algo === 'wolff' && a.tab !== 2) leg.push({ c: '#38e8ff', label: 'Dernier cluster Wolff' });
+      if (a.p.algo === 'wolff' && a.tab !== 2) leg.push({ c: pal.swatchWolff, label: 'Dernier cluster Wolff' });
       if (a.p.impRate > 0 || a.p.outil === 'defect') leg.push({ c: '#475569', label: 'Lacune (s = 0)' });
       a.legend(leg);
     }
@@ -2264,21 +2281,80 @@ const A = AnimKit.app({
 });
 
 // =====================================================================
-// Rendu du réseau 2D (4 modes visuels + Kadanoff + gradient + HUD)
+// Palettes haute lisibilité & rendu du réseau 2D (4 modes + Kadanoff)
 // =====================================================================
+const SPIN_PALETTES = {
+  abyss: {
+    // [cœur (4 amis), bord (3 amis), lisière (≤2 amis)]
+    up: [[15, 29, 58], [26, 56, 108], [52, 114, 196]],
+    dn: [[232, 160, 40], [246, 192, 78], [254, 232, 156]],
+    wolffUp: [56, 224, 255],
+    wolffDn: [255, 248, 196],
+    swatchUp: '#1b3d78',
+    swatchDn: '#f0b238',
+    swatchWolff: '#38e0ff'
+  },
+  kerr: {
+    up: [[15, 19, 28], [30, 38, 54], [64, 78, 104]],
+    dn: [[224, 216, 202], [240, 234, 222], [253, 250, 244]],
+    wolffUp: [96, 165, 250],
+    wolffDn: [253, 224, 71],
+    swatchUp: '#1e2636',
+    swatchDn: '#ebe4d6',
+    swatchWolff: '#60a5fa'
+  },
+  icefire: {
+    up: [[12, 42, 78], [18, 104, 166], [76, 204, 242]],
+    dn: [[148, 22, 52], [224, 52, 82], [254, 158, 164]],
+    wolffUp: [132, 246, 255],
+    wolffDn: [255, 222, 134],
+    swatchUp: '#1472b4',
+    swatchDn: '#e03452',
+    swatchWolff: '#84f6ff'
+  },
+  emerald: {
+    up: [[24, 15, 52], [58, 32, 112], [116, 68, 196]],
+    dn: [[16, 160, 116], [48, 212, 156], [164, 248, 214]],
+    wolffUp: [196, 136, 252],
+    wolffDn: [224, 252, 162],
+    swatchUp: '#4c2892',
+    swatchDn: '#28c48d',
+    swatchWolff: '#c488fc'
+  },
+  inferno: {
+    up: [[16, 12, 28], [44, 22, 66], [94, 40, 112]],
+    dn: [[222, 84, 22], [248, 148, 38], [254, 238, 150]],
+    wolffUp: [232, 124, 248],
+    wolffDn: [255, 252, 208],
+    swatchUp: '#3d1f5c',
+    swatchDn: '#f07c20',
+    swatchWolff: '#e87cf8'
+  }
+};
+
+// Palette Inferno haute dynamique pour l'énergie locale (-4, -2, 0, +2, +4)
 const ENERGY_PAL = [
-  [22, 18, 56],   // -4 (très stable)
-  [78, 32, 114],  // -2
-  [184, 55, 84],  //  0 (interface)
-  [242, 134, 42], // +2
-  [252, 245, 164] // +4 (très excité)
+  [13, 8, 32],    // -4 J (cœur ordonné)
+  [68, 20, 106],  // -2 J (bord calme)
+  [168, 44, 88],  //  0 J (paroi)
+  [237, 120, 37], // +2 J (courbure / défaut)
+  [252, 247, 164] // +4 J (spin isolé excité)
 ];
 
-const CLUSTER_PAL_UP = [
-  [58, 122, 214], [78, 148, 232], [44, 98, 186], [96, 166, 242], [52, 112, 198]
+// Filaments lumineux selon le nombre de liaisons frustrées (1, 2, 3, 4)
+const WALL_GLOW = [
+  [236, 72, 112],  // 1 liaison frustrée (paroi droite)
+  [251, 146, 60],  // 2 liaisons (angle / courbure)
+  [253, 224, 71],  // 3 liaisons (pointe)
+  [255, 252, 232]  // 4 liaisons (spin isolé)
 ];
-const CLUSTER_PAL_DN = [
-  [214, 128, 46], [234, 154, 68], [186, 98, 34], [242, 174, 88], [198, 112, 42]
+
+// Teintes harmonieuses pour les amas (modulées par log(taille))
+const CLUSTER_HUES_UP = [
+  [56, 189, 248], [96, 165, 250], [129, 140, 248], [45, 212, 191], [59, 130, 246]
+];
+const CLUSTER_HUES_DN = [
+  [251, 191, 36], [249, 115, 22], [244, 114, 182], [251, 113, 133], [234, 179, 8]
 ];
 
 function renderSpinTexture(a) {
@@ -2288,17 +2364,16 @@ function renderSpinTexture(a) {
   const vue = a.p.vue || 'spins';
   const J = a.p.couplage || 1;
   const gradOn = a.tab === 0 && !!a.p.gradT;
+  const pal = SPIN_PALETTES[a.p.palette] || SPIN_PALETTES.abyss;
+  const relief = a.p.relief !== false;
   const showWolff = a.p.algo === 'wolff' && lastClusterTTL > 0.05 && lastClusterStamp > 0 && a.tab !== 2 && vue === 'spins';
 
-  const up = dark ? [88, 148, 248] : [35, 86, 182];
-  const dn = dark ? [242, 160, 64] : [224, 118, 22];
-  const upDim = dark ? [46, 76, 132] : [92, 132, 198];
-  const dnDim = dark ? [136, 86, 38] : [214, 152, 92];
-  const vac = dark ? [26, 30, 40] : [212, 218, 228];
-  const wallCol = dark ? [255, 92, 114] : [214, 34, 64];
-  const percCol = dark ? [52, 224, 162] : [14, 158, 108];
-  const wolffUp = [84, 234, 255];
-  const wolffDn = [255, 226, 108];
+  const vac = dark ? [7, 10, 16] : [148, 163, 184];
+  const wallBgUp = dark ? [13, 21, 38] : [224, 233, 248];
+  const wallBgDn = dark ? [30, 22, 16] : [248, 236, 218];
+  const percCol = clusterStats.percolates ? [45, 232, 186] : [250, 204, 58];
+  const clusterBg = dark ? [11, 15, 24] : [238, 242, 248];
+  const logNorm = 1 / Math.log(Math.max(8, L * 3.5));
 
   if (vue === 'clusters') computeClusters();
 
@@ -2316,9 +2391,18 @@ function renderSpinTexture(a) {
       }
 
       if (vue === 'spins') {
-        let c = s > 0 ? up : dn;
+        let c;
         if (showWolff && wolffVis[i] === lastClusterStamp) {
-          c = s > 0 ? wolffUp : wolffDn;
+          c = s > 0 ? pal.wolffUp : pal.wolffDn;
+        } else if (relief) {
+          const sl = (!gradOn || x > 0) ? spins[row + ((x - 1 + L) % L)] : 0;
+          const sr = (!gradOn || x + 1 < L) ? spins[row + ((x + 1) % L)] : 0;
+          const aligned = (J * s * sl > 0 ? 1 : 0) + (J * s * sr > 0 ? 1 : 0) +
+            (J * s * spins[upR + x] > 0 ? 1 : 0) + (J * s * spins[dnR + x] > 0 ? 1 : 0);
+          const shade = aligned >= 4 ? 0 : (aligned === 3 ? 1 : 2);
+          c = s > 0 ? pal.up[shade] : pal.dn[shade];
+        } else {
+          c = s > 0 ? pal.up[1] : pal.dn[1];
         }
         d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
       } else if (vue === 'walls') {
@@ -2326,9 +2410,9 @@ function renderSpinTexture(a) {
         const sr = (!gradOn || x + 1 < L) ? spins[row + ((x + 1) % L)] : 0;
         const su = spins[upR + x];
         const sd = spins[dnR + x];
-        const frust = (sl !== 0 && J * s * sl < 0) || (sr !== 0 && J * s * sr < 0) ||
-          (su !== 0 && J * s * su < 0) || (sd !== 0 && J * s * sd < 0);
-        const c = frust ? wallCol : (s > 0 ? upDim : dnDim);
+        const f = (sl !== 0 && J * s * sl < 0 ? 1 : 0) + (sr !== 0 && J * s * sr < 0 ? 1 : 0) +
+          (su !== 0 && J * s * su < 0 ? 1 : 0) + (sd !== 0 && J * s * sd < 0 ? 1 : 0);
+        const c = f > 0 ? WALL_GLOW[f - 1] : (s > 0 ? wallBgUp : wallBgDn);
         d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
       } else if (vue === 'energy') {
         const sl = (!gradOn || x > 0) ? spins[row + ((x - 1 + L) % L)] : 0;
@@ -2339,16 +2423,19 @@ function renderSpinTexture(a) {
         const c = ENERGY_PAL[idxE];
         d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
       } else {
-        // Mode amas & percolation
+        // Mode amas & percolation : luminosité pondérée par log(taille)
         const cid = clusterId[i];
-        let c;
         if (cid === clusterStats.largestId) {
-          c = percCol;
+          d[p] = percCol[0]; d[p + 1] = percCol[1]; d[p + 2] = percCol[2]; d[p + 3] = 255;
         } else {
-          const pal = s > 0 ? CLUSTER_PAL_UP : CLUSTER_PAL_DN;
-          c = pal[cid % pal.length];
+          const hues = s > 0 ? CLUSTER_HUES_UP : CLUSTER_HUES_DN;
+          const base = hues[(cid * 3) % hues.length];
+          const w = 0.24 + 0.72 * clamp(Math.log(clusterSize[cid] + 1) * logNorm, 0, 1);
+          d[p] = Math.round(clusterBg[0] + (base[0] - clusterBg[0]) * w);
+          d[p + 1] = Math.round(clusterBg[1] + (base[1] - clusterBg[1]) * w);
+          d[p + 2] = Math.round(clusterBg[2] + (base[2] - clusterBg[2]) * w);
+          d[p + 3] = 255;
         }
-        d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
       }
     }
   }
@@ -2356,7 +2443,7 @@ function renderSpinTexture(a) {
   return true;
 }
 
-function renderKadanoffBlock(src, srcL, level, dark) {
+function renderKadanoffBlock(src, srcL, level, palName) {
   const dstL = srcL >> 1;
   if (dstL < 4) return null;
   const dst = new Int8Array(dstL * dstL);
@@ -2375,10 +2462,11 @@ function renderKadanoffBlock(src, srcL, level, dark) {
   const cv = ensureKadCanvas(level, dstL);
   const img = kadImgs[level];
   const ctx = kadCtxs[level];
+  const pal = SPIN_PALETTES[palName] || SPIN_PALETTES.abyss;
   if (cv && img && ctx) {
     const d = img.data;
-    const up = dark ? [88, 148, 248] : [35, 86, 182];
-    const dn = dark ? [242, 160, 64] : [224, 118, 22];
+    const up = pal.up[1];
+    const dn = pal.dn[1];
     for (let i = 0; i < dst.length; i++) {
       const col = dst[i] > 0 ? up : dn;
       const p = i * 4;
@@ -2496,7 +2584,7 @@ function drawScene(a) {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       for (let lv = 0; lv < 3; lv++) {
-        const res = renderKadanoffBlock(curArr, curL, lv, C.dark);
+        const res = renderKadanoffBlock(curArr, curL, lv, a.p.palette);
         if (!res || !res.canvas) break;
         const bx = kx + (kadW - boxS) * 0.5;
         const by = startY + lv * (boxS + 18 + gap) + 15;

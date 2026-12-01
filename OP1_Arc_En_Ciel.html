@@ -1428,17 +1428,16 @@ const has1 = c => c === 'p' || c === 'ps';
 const has2 = c => c === 's' || c === 'ps';
 const ordresActifs = c => c === 'ps' ? [1, 2] : c === 's' ? [2] : [1];
 
-// Table de conversion luminance linéaire -> sRGB (256 niveaux) pour rendu 60 fps sans Math.pow par pixel
-const LIN_SRGB = (() => {
-  const lut = new Uint8Array(2048);
+// Table de réponse perceptuelle pour le rendu photométrique du ciel (contraste vif sans délavage gamma)
+const BOW_LUT = (() => {
+  const lut = new Float32Array(2048);
   for (let i = 0; i < 2048; i++) {
-    const v = i / 2047;
-    const s = v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.2) - 0.055;
-    lut[i] = Math.min(255, Math.max(0, Math.round(s * 255)));
+    const v = (i / 2047) * 3.0;
+    lut[i] = 220 * Math.pow(v / (1 + 0.16 * v), 0.86);
   }
   return lut;
 })();
-const toSrgb = v => LIN_SRGB[v <= 0 ? 0 : v >= 1 ? 2047 : (v * 2047) | 0];
+const bowTone = v => v <= 0 ? 0 : BOW_LUT[v >= 3 ? 2047 : (v * (2047 / 3)) | 0];
 
 const nR = a => a.p.dispersion ? NR : 4 / 3, nB = a => a.p.dispersion ? NB : 4 / 3;
 const NM = (NR + NB) / 2;
@@ -1885,9 +1884,11 @@ function goutteOptique(a) {
   const ctx = P.ctx, W = P.w, H = P.h, k = a.k, tab = a.tab;
   const isSingle = tab === 0;
   const isDM = tab === 2 && a.p.lumiere === 'dm';
-  const R = (isSingle || isDM ? Math.min(W * .25, (H - 36 * k) * .37) : Math.min(W * .27, H * .34)) * P.zoom;
-  const cx = W * (isSingle || isDM ? .52 : .56);
-  const cy = H * (!isSingle && !isDM && a.p.ordre === 's' ? .55 : !isSingle && !isDM && a.p.ordre === 'ps' ? .50 : .46);
+  const R = (isSingle || isDM
+    ? Math.min(W * .25, (H - 36 * k) * .37)
+    : Math.min(W * (a.p.ordre === 'ps' ? .23 : .245), H * (a.p.ordre === 'ps' ? .27 : .295))) * P.zoom;
+  const cx = W * (isSingle || isDM ? .52 : .61);
+  const cy = H * (isSingle || isDM ? .46 : a.p.ordre === 's' ? .62 : a.p.ordre === 'ps' ? .50 : .38);
   const Pm = p => [cx + p[0] * R, cy - p[1] * R];
   const Lfar = Math.max(W, H) * 1.65;
   geo.optique = { cx, cy, R, hx: null, s: 1 };
@@ -2073,19 +2074,19 @@ function goutteOptique(a) {
   const isWhite = tab === 2 && a.p.lumiere === 'blanche';
   const isMono = tab === 2 && a.p.lumiere === 'mono';
   const Ls = isWhite
-    ? Array.from({ length: 19 }, (_, idx) => 400 + idx * (300 / 18))
+    ? Array.from({ length: 16 }, (_, idx) => 400 + idx * 20)
     : [isMono ? a.p.lambda : 580];
   const densityScale = Math.pow(120 / nR, 0.85);
   const lw = Math.max(0.85, 1.15 * Math.min(1.25, k));
 
   for (const ord of ordres) {
     const s = ord === 2 ? -1 : 1; // k=1 au-dessus de l'axe, k=2 au-dessous pour une lecture limpide
-    const boostOrd = ord === 2 ? 2.6 : 1.0;
+    const boostOrd = ord === 2 ? 2.5 : 1.0;
     for (const l of Ls) {
       const n = tab === 1 ? a.p.n : RP.nEau(l);
-      const col = isWhite ? RP.rgbAdd255(l) : (isMono ? RP.rgb255(l) : [255, 200, 95]);
-      const incAlpha = (isWhite ? 0.016 : 0.13) * densityScale;
-      const outFactor = (isWhite ? 0.78 : 8.5) * densityScale * boostOrd;
+      const col = isWhite || isMono ? RP.rgb255(l) : [255, 210, 110];
+      const incAlpha = (isWhite ? 0.015 : 0.13) * densityScale;
+      const outFactor = (isWhite ? 0.64 : 8.2) * densityScale * boostOrd;
       ctx.lineWidth = lw;
       for (let j = 0; j < nR; j++) {
         const b = (j + 0.5) / nR;
@@ -2372,16 +2373,16 @@ function cielRealiste(a) {
       const usePol = !!a.p.polar, alpha = a.p.polAngle * DEG;
       const ca = Math.cos(alpha), sa = Math.sin(alpha);
       const { s1, p1, s2, p2, NB, dth } = sky;
-      const invDth = 1 / dth, exp1 = 1.15, exp2 = 1.55;
+      const invDth = 1 / dth, exp1 = 1.05, exp2 = 2.30, sat = 1.55;
 
       for (let j = 0; j < h2; j++) {
         const Y = j * sy;
         const dy = ay - Y;
         const vNorm = Math.max(0, Math.min(1, Y / H));
-        const cloud = 0.003 * Math.sin(vNorm * 14 + 0.8);
-        const bgR = 0.012 + 0.020 * vNorm + cloud;
-        const bgG = 0.018 + 0.028 * vNorm + cloud;
-        const bgB = 0.036 + 0.044 * vNorm + cloud * 1.2;
+        const cloud = 3.5 * Math.sin(vNorm * 14 + 0.8);
+        const bgR = 26 + 22 * vNorm + cloud;
+        const bgG = 34 + 26 * vNorm + cloud;
+        const bgB = 54 + 34 * vNorm + cloud * 1.2;
 
         for (let i = 0; i < w2; i++) {
           const X = i * sx;
@@ -2389,7 +2390,7 @@ function cielRealiste(a) {
           const dist = Math.hypot(dx, dy);
           const th = dist / pxPerDeg;
           const m = (th * invDth) | 0;
-          let r = bgR, g = bgG, b = bgB;
+          let br = 0, bg = 0, bb = 0;
           if (m >= 0 && m < NB) {
             const m3 = 3 * m;
             let s2w = 0.5, c2w = 0.5;
@@ -2398,24 +2399,32 @@ function cielRealiste(a) {
               s2w = sVal * sVal;
               c2w = 1 - s2w;
             }
-            const gainPol = usePol ? 0.92 : 1.0;
+            const gainPol = usePol ? 0.96 : 1.0;
             if (use1) {
               const g1 = exp1 * gainPol;
-              r += (s1[m3] * s2w + p1[m3] * c2w) * g1;
-              g += (s1[m3 + 1] * s2w + p1[m3 + 1] * c2w) * g1;
-              b += (s1[m3 + 2] * s2w + p1[m3 + 2] * c2w) * g1;
+              br += (s1[m3] * s2w + p1[m3] * c2w) * g1;
+              bg += (s1[m3 + 1] * s2w + p1[m3 + 1] * c2w) * g1;
+              bb += (s1[m3 + 2] * s2w + p1[m3 + 2] * c2w) * g1;
             }
             if (use2) {
               const g2 = exp2 * gainPol;
-              r += (s2[m3] * s2w + p2[m3] * c2w) * g2;
-              g += (s2[m3 + 1] * s2w + p2[m3 + 1] * c2w) * g2;
-              b += (s2[m3 + 2] * s2w + p2[m3 + 2] * c2w) * g2;
+              br += (s2[m3] * s2w + p2[m3] * c2w) * g2;
+              bg += (s2[m3 + 1] * s2w + p2[m3 + 1] * c2w) * g2;
+              bb += (s2[m3 + 2] * s2w + p2[m3 + 2] * c2w) * g2;
             }
+            // Perception du violet et vibrance chromatique à luminance constante
+            const vio = bb - bg * 1.12;
+            if (vio > 0) br += vio * 0.42;
+            const lum = 0.299 * br + 0.587 * bg + 0.114 * bb;
+            br = lum + (br - lum) * sat;
+            bg = lum + (bg - lum) * sat;
+            bb = lum + (bb - lum) * sat;
           }
           const pIdx = 4 * (j * w2 + i);
-          data[pIdx] = toSrgb(r / (1 + 0.25 * r));
-          data[pIdx + 1] = toSrgb(g / (1 + 0.25 * g));
-          data[pIdx + 2] = toSrgb(b / (1 + 0.25 * b));
+          const r = bgR + bowTone(br), g = bgG + bowTone(bg), b = bgB + bowTone(bb);
+          data[pIdx] = r >= 255 ? 255 : r | 0;
+          data[pIdx + 1] = g >= 255 ? 255 : g | 0;
+          data[pIdx + 2] = b >= 255 ? 255 : b | 0;
           data[pIdx + 3] = 255;
         }
       }
