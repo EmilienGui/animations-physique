@@ -1,0 +1,2985 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Simulation interactive du modèle d&#x27;Ising 2D (Metropolis &amp; clusters de Wolff) : domaines magnétiques, parois, énergie locale, percolation, gradient thermique T(x), renormalisation de Kadanoff, loi d&#x27;Allen-Cahn, balayage critique multi-tailles (|M|, C_v, χ, Onsager &amp; Weiss) et hystérésis quantitatif M(B) avec impuretés et effet Barkhausen.">
+<meta name="generator" content="AnimKit · E. Guillaume">
+<title>Modèle d&#x27;Ising 2D — Transitions de phase, Wolff et hystérésis</title>
+<style>
+/* =====================================================================
+   AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
+   ===================================================================== */
+:root{
+  --RougeGrenat:139 36 50; --BleuMarine:37 75 112; --VioletImperial:103 44 139;
+  --TurquoiseLagon:62 139 137; --OrangeBrule:218 108 0; --VertEmeraude:0 128 96; --Anthracite:72 65 77;
+  --chap:var(--Anthracite);
+  --c:rgb(var(--chap));
+  --c-ink:color-mix(in srgb,var(--c) 84%,#000);
+  --c-soft:color-mix(in srgb,var(--c) 10%,var(--card));
+  --c-btn:var(--c);
+  --c-btn-ink:#ffffff;
+  --paper:#f1f3f7; --card:#ffffff; --card-bg:rgba(255,255,255,.94); --elev:#edf0f5;
+  --ink:#0f1318; --ink2:#4b5563;
+  --rule:rgba(15,23,42,.10); --rule-strong:rgba(15,23,42,.20); --grid:rgba(15,23,42,.08);
+  --shadow-card:0 1px 3px rgba(15,23,42,.06),0 0 0 1px rgba(15,23,42,.05);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.85);
+  --glass-blur:none;
+  --bg-glow:none;
+  /* boutons & sliders (clair : net et très contrasté pour vidéoproj) */
+  --btn-bg:linear-gradient(180deg,#ffffff 0%,#f5f7fa 100%);
+  --btn-bg-hover:linear-gradient(180deg,#ffffff 0%,#ebeff5 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.07);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in srgb,var(--c) 86%,#fff) 0%,var(--c) 100%);
+  --btn-active-border:color-mix(in srgb,var(--c) 85%,#000);
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 6px color-mix(in srgb,var(--c) 28%,transparent);
+  --thumb-bg:linear-gradient(180deg,color-mix(in srgb,var(--c) 16%,#ffffff) 0%,color-mix(in srgb,var(--c) 30%,#e6ebf3) 100%);
+  --thumb-border:color-mix(in srgb,var(--c) 76%,rgba(15,23,42,.3));
+  --thumb-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 5px color-mix(in srgb,var(--c) 24%,rgba(15,23,42,.2));
+  --switch-off:#94a3b8;
+  --q-v:#117a54; --q-F:#cc2936; --q-B:#1b54c8; --q-E:#d46600; --q-Ec:#1b54c8; --q-Ep:#d46600; --q-Em:#0f1318; --q-pred:#64748b;
+  --q-hot:#cc2936; --q-cold:#1b54c8;
+  --font:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --paper:#090b10; --card:#141822; --card-bg:rgba(21,25,35,.74); --elev:rgba(255,255,255,.075);
+  --ink:#f3f5f9; --ink2:#9aa5b8;
+  --rule:rgba(255,255,255,.10); --rule-strong:rgba(255,255,255,.22); --grid:rgba(255,255,255,.07);
+  --shadow-card:inset 0 1px 0 rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.38);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.16);
+  --glass-blur:blur(20px) saturate(145%);
+  --bg-glow:
+    radial-gradient(62% 52% at 14% 6%,color-mix(in srgb,var(--c) 24%,transparent),transparent 70%),
+    radial-gradient(50% 48% at 92% 94%,color-mix(in srgb,var(--c) 16%,transparent),transparent 72%),
+    radial-gradient(45% 40% at 78% 12%,rgba(120,165,255,.07),transparent 70%);
+  /* boutons & sliders Liquid Glass (sombre) */
+  --btn-bg:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.045) 100%);
+  --btn-bg-hover:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.075) 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.26);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in oklch,var(--c) 62%,rgba(255,255,255,.35)) 0%,color-mix(in oklch,var(--c) 82%,rgba(10,12,20,.35)) 100%);
+  --btn-active-border:color-mix(in oklch,var(--c) 45%,rgba(255,255,255,.5));
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.2),0 3px 12px color-mix(in srgb,var(--c) 42%,transparent);
+  --thumb-bg:linear-gradient(180deg,color-mix(in oklch,var(--c) 48%,rgba(255,255,255,.36)) 0%,color-mix(in oklch,var(--c) 82%,rgba(12,15,24,.65)) 100%);
+  --thumb-border:color-mix(in oklch,var(--c) 36%,rgba(255,255,255,.58));
+  --thumb-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -1px 1px rgba(0,0,0,.28),0 2px 8px rgba(0,0,0,.5);
+  --switch-off:#5e6a7d;
+  --c-ink:color-mix(in oklch,var(--c) 66%,#fff);
+  --c-soft:color-mix(in srgb,var(--c) 22%,rgba(255,255,255,.04));
+  --c-btn:color-mix(in oklch,var(--c) 76%,#fff);
+  --c-btn-ink:#090b10;
+  --q-v:#46e09e; --q-F:#ff6974; --q-B:#70a7ff; --q-E:#ffa84c; --q-Ec:#70a7ff; --q-Ep:#ffa84c; --q-Em:#f3f5f9; --q-pred:#93a0b3;
+  --q-hot:#ff6974; --q-cold:#70a7ff;
+  color-scheme:dark;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.4;text-rendering:optimizeLegibility}
+button,input,select{font:inherit;color:inherit}
+sub,sup{line-height:0}
+
+/* ---------- mathématiques en HTML ---------- */
+.m{font-family:var(--math);font-style:italic}
+.mr{font-family:var(--math);font-style:normal}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;line-height:1.1;margin:0 .1em}
+.frac>span:first-child{border-bottom:.08em solid currentColor;padding:0 .2em .05em}
+.frac>span:last-child{padding-top:.05em}
+.sqrt{display:inline-flex;align-items:stretch;vertical-align:middle}
+.sqrt>.sym{font-family:var(--math);font-size:1.25em;line-height:1}
+.sqrt>.rad{border-top:.08em solid currentColor;padding:.05em .1em 0 .05em}
+.vec{display:inline-block;position:relative;font-family:var(--math);font-style:italic;padding-top:.15em}
+.vec::after{content:"";position:absolute;left:.05em;right:-.05em;top:0;height:.4em;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 8'%3E%3Cpath d='M0 4H18M14 1l4 3-4 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E");}
+:root[data-theme="dark"] .vec::after{filter:invert(1)}
+
+/* ---------- coquille (police confortable : 16.5px) ---------- */
+.ak{--fs:16.5px;font-size:var(--fs);position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background-color:var(--paper);background-image:var(--bg-glow)}
+.ak.is-proj{--fs:22.5px}
+@media (max-width:640px){.ak{--fs:16px}}
+
+/* bandeau supérieur verre dépoli unifié avec les onglets */
+.ak-top{display:flex;align-items:center;gap:.65em;padding:.42em .88em;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--rule);flex:none}
+.ak-top:has(+ .ak-tabs){border-bottom:0;padding-bottom:.22em}
+.ak-badge{background:var(--c-soft);color:var(--c-ink);border:1px solid color-mix(in srgb,var(--c-btn) 34%,transparent);box-shadow:var(--inset-hi);font-weight:700;border-radius:8px;padding:.12em .52em;font-size:.84em;flex:none;letter-spacing:.04em}
+.ak-titles{min-width:0}
+.ak-title{font-weight:660;font-size:1.08em;letter-spacing:-.012em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-sub{color:var(--ink2);font-size:.84em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-tools{margin-left:auto;display:flex;align-items:center;gap:.18em;flex:none}
+
+/* boutons Liquid Glass */
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:.38em;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;padding:.28em .72em;font-size:.88em;font-weight:530;cursor:pointer;min-height:2.15em;white-space:nowrap;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,color .14s,transform .08s,box-shadow .14s}
+.ib:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.ib:active{transform:scale(.98)}
+.ib:focus-visible,.mini:focus-visible{outline:2px solid var(--c-ink);outline-offset:2px}
+.ib:disabled{opacity:.42;cursor:default;transform:none}
+.ib svg{width:1.08em;height:1.08em;flex:none}
+.ib.on,.ib[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* boutons d'outils discrets dans le bandeau */
+.ak-tools .ib{border-color:transparent;background:transparent;box-shadow:none;color:var(--ink2);padding:.28em .56em}
+.ak-tools .ib:hover{background:var(--btn-bg);color:var(--ink);border-color:var(--rule);box-shadow:var(--btn-shadow)}
+.ak-tools .ib.on,.ak-tools .ib[aria-pressed="true"]{background:var(--c-soft);color:var(--c-ink);border-color:color-mix(in srgb,var(--c-btn) 34%,transparent);box-shadow:var(--inset-hi);text-shadow:none}
+
+/* onglets en pilules verre */
+.ak-tabs{display:flex;align-items:center;gap:.25em;padding:.18em .85em .42em;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--rule);overflow-x:auto;flex:none;scrollbar-width:none}
+.ak-tab{position:relative;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:.91em;font-weight:500;padding:.34em .84em;border-radius:99px;cursor:pointer;white-space:nowrap;transition:color .14s,background .14s,border-color .14s,box-shadow .14s}
+.ak-tab:hover{color:var(--ink);background:var(--elev)}
+.ak-tab b{color:inherit;opacity:.45;font-weight:500;font-size:.82em;margin-right:.4em;font-variant-numeric:tabular-nums}
+.ak-tab[aria-selected="true"]{color:var(--ink);font-weight:630;background:linear-gradient(180deg,color-mix(in srgb,var(--c-btn) 22%,rgba(255,255,255,.12)) 0%,color-mix(in srgb,var(--c-btn) 14%,rgba(255,255,255,.04)) 100%);border-color:color-mix(in srgb,var(--c-btn) 42%,var(--rule));box-shadow:var(--inset-hi),0 2px 8px rgba(0,0,0,.22)}
+.ak-tab[aria-selected="true"] b{color:var(--c-ink);opacity:.95}
+:root:not([data-theme="dark"]) .ak-tab[aria-selected="true"]{background:var(--c-soft);color:var(--c-ink);border-color:color-mix(in srgb,var(--c-btn) 28%,transparent);box-shadow:var(--inset-hi)}
+
+/* corps */
+.ak-body{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 19.5em;gap:.7em;padding:.7em}
+.ak-main{display:flex;flex-direction:column;gap:.55em;min-width:0;min-height:0}
+.ak-card{background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-card)}
+.ak-scene{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+:root[data-theme="dark"] .ak-scene{background:rgba(18,21,30,.82)}
+:root:not([data-theme="dark"]) .ak-scene{background:#ffffff}
+.ak-panels{flex:1;min-height:0;display:flex}
+.ak-panel{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
+.ak-panel+.ak-panel{border-left:1px solid var(--rule)}
+.ak-panel[hidden]{display:none}
+.ak-phead{font-size:.82em;font-weight:580;letter-spacing:.01em;color:var(--ink2);padding:.44em .82em 0;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-panel>svg,.ak-panel>canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.ak-panel>svg text{font-variant-numeric:tabular-nums}
+
+/* ---------- outils de zoom : masqués au repos sur bureau, verre dépoli au survol ---------- */
+.ak-ptools{position:absolute;top:6px;right:6px;display:flex;gap:3px;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--card-bg) 88%,transparent);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border:1px solid var(--rule);box-shadow:var(--inset-hi),0 4px 14px rgba(0,0,0,.22);z-index:1}
+@media (hover:hover) and (pointer:fine){
+  .ak-ptools{opacity:0;transform:translateY(-2px);transition:opacity .16s,transform .16s}
+  .ak-panel:hover .ak-ptools,.ak-ptools:hover,.ak-ptools:has(button:focus-visible),.ak-ptools.is-zoomed{opacity:1;transform:none}
+}
+.ak-ptools .mini{border:0;background:transparent;border-radius:99px;padding:.08em .42em;min-height:1.6em;box-shadow:none}
+.ak-ptools .mini:hover{background:var(--elev)}
+.ak-ptools [data-z="0"]{display:grid;place-items:center;width:1.75em;padding:0}
+.ak-ptools [data-z="0"] svg{display:block;width:1.02em;height:1.02em}
+.ak-ptools.is-zoomed [data-z="0"]{background:var(--c-soft);color:var(--c-ink)}
+
+.mini{border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;font-size:.86em;font-weight:530;padding:.22em .72em;cursor:pointer;min-height:1.95em;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,transform .08s}
+.mini:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.mini:active{transform:scale(.98)}
+.mini[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* ---------- légende et barre de lecture ---------- */
+.ak-legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.2em 1.2em;padding:.3em .85em;font-size:.82em;line-height:1.35;color:var(--ink2);border-top:1px solid var(--rule);flex:none}
+.ak.is-proj .ak-legend{font-size:.84em}
+.ak-legend:empty{display:none}
+.ak-legend i{display:inline-block;width:1.4em;height:2.5px;vertical-align:middle;margin-right:.4em;border-radius:2px}
+.ak-legend i.dash{background:repeating-linear-gradient(90deg,var(--lc) 0 .32em,transparent .32em .52em)!important}
+.ak-legend i.dot{width:.58em;height:.58em;border-radius:50%}
+
+.ak-transport{display:flex;align-items:center;gap:.44em;padding:.46em .72em;border-top:1px solid var(--rule);flex-wrap:wrap;flex:none;background:color-mix(in srgb,var(--card-bg) 70%,transparent)}
+.ak-transport[hidden]{display:none}
+.ak-play{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:640;min-width:6.8em;border-radius:99px;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.24)}
+.ak-play:hover{background:var(--btn-active-bg);border-color:var(--btn-active-border);filter:brightness(1.08)}
+.ak-speed{
+  -webkit-appearance:none;appearance:none;font-size:.88em;font-weight:580;border:1px solid var(--rule);border-radius:99px;
+  background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right .55em center,0 0;background-size:1em 1em,100% 100%;
+  box-shadow:var(--btn-shadow);
+  padding:.24em 1.85em .24em .72em;min-height:2.15em;cursor:pointer;transition:border-color .14s,filter .14s;
+}
+.ak-speed:hover{border-color:var(--rule-strong);filter:brightness(1.06)}
+:root[data-theme="dark"] .ak-speed{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+.ak-extra{display:flex;gap:.35em;align-items:center;flex-wrap:wrap}
+.ak-extra:empty{display:none}
+.ak-scrub{flex:1 1 11em;min-width:7.5em;-webkit-appearance:none;appearance:none;height:1.55em;margin:0 .35em;background:transparent;cursor:pointer}
+.ak-scrub::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(to right,var(--c-btn) 0%,var(--c-btn) var(--pct,0%),color-mix(in srgb,var(--switch-off) 34%,transparent) var(--pct,0%),color-mix(in srgb,var(--switch-off) 34%,transparent) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.ak-scrub::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:16px;border-radius:99px;
+  background:var(--thumb-bg);border:1.5px solid var(--thumb-border);margin-top:-5.5px;
+  box-shadow:var(--thumb-shadow);transition:transform .12s,box-shadow .12s;
+}
+.ak-scrub:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ak-scrub::-moz-range-track{height:5px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 34%,transparent)}
+.ak-scrub::-moz-range-progress{height:5px;border-radius:99px;background:var(--c-btn)}
+.ak-scrub::-moz-range-thumb{width:26px;height:16px;border-radius:99px;background:var(--thumb-bg);border:1px solid var(--thumb-border);box-shadow:var(--thumb-shadow)}
+.ak-scrub[hidden]{display:none}
+.ak-clock{font-variant-numeric:tabular-nums;font-weight:600;font-size:.92em;color:var(--ink2);margin-left:auto;white-space:nowrap}
+
+/* ---------- mesures épinglées et repliables ---------- */
+.ak-right{display:flex;flex-direction:column;gap:.6em;min-height:0;min-width:0}
+.ak-metrics-wrap{flex:none;display:flex;flex-direction:column;overflow:hidden;max-height:42vh}
+.ak-metrics-wrap:not(.has-items){display:none}
+.ak-metrics-head{display:flex;align-items:center;justify-content:space-between;gap:.4em;width:100%;border:0;background:transparent;padding:.52em .8em;cursor:pointer;text-align:left;color:var(--ink2);font-size:.78em;letter-spacing:.06em;text-transform:uppercase;font-weight:680;transition:color .14s,background-color .14s}
+.ak-metrics-head:hover{color:var(--ink);background:var(--elev)}
+.ak-metrics-head .ak-m-meta{display:flex;align-items:center;gap:.45em}
+.ak-metrics-count{background:var(--elev);color:var(--ink2);border:1px solid var(--rule);border-radius:99px;padding:.05em .52em;font-size:.92em;font-weight:650;letter-spacing:0}
+.ak-metrics-chev{transition:transform .18s;display:inline-block;font-size:1.1em;line-height:1}
+.ak-metrics-wrap.is-collapsed .ak-metrics-chev{transform:rotate(-90deg)}
+.ak-metrics-wrap.is-collapsed .ak-metrics{display:none}
+.ak-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:.38em;padding:0 .65em .65em;overflow-y:auto;overscroll-behavior:contain}
+.ak-metrics:empty{display:none}
+.ak-metric{padding:.42em .62em;min-width:0;display:flex;flex-direction:column;gap:.08em;background:color-mix(in srgb,var(--elev) 65%,transparent);border:1px solid var(--rule);border-radius:10px;cursor:pointer;transition:border-color .14s}
+.ak-metric:hover{border-color:var(--rule-strong)}
+.ak-metric .k{font-size:.8em;color:var(--ink2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-metric .v{font-size:1.1em;font-weight:640;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
+.ak-metric .u{font-size:.74em;font-weight:500;color:var(--ink2);margin-left:.22em}
+.ak-metric .h{font-size:.76em;color:var(--ink2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-metric.is-expanded{grid-column:1/-1}
+.ak-metric.is-expanded .k,.ak-metric.is-expanded .h{white-space:normal;overflow:visible;text-overflow:clip}
+.ak-metric.warn{border-color:color-mix(in srgb,var(--q-F) 55%,transparent);background:color-mix(in srgb,var(--q-F) 10%,transparent)}
+
+/* ---------- colonne réglages (verre dépoli unifié) ---------- */
+.ak-side{flex:1;display:flex;flex-direction:column;gap:0;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule-strong) transparent;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-card)}
+.ak-grp{padding:.78em .88em;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.ak-grp+.ak-grp{border-top:1px solid var(--rule)}
+.ak-grp[hidden],.ak-item[hidden],.ak-preset[hidden]{display:none}
+.ak-grp h4{margin:0 0 .58em;font-size:.76em;font-weight:680;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);display:flex;align-items:center;gap:.4em;padding:0;border:0}
+.ak-grp h4 span{display:none}
+
+/* presets en grille 2 colonnes Liquid Glass */
+.ak-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em;margin-bottom:.2em}
+.ak-preset{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:9px;font-size:.84em;font-weight:530;padding:.34em .52em;cursor:pointer;line-height:1.25;box-shadow:var(--btn-shadow);transition:background .14s,border-color .14s,color .14s,transform .08s}
+.ak-preset.is-full{grid-column:1/-1}
+.ak-preset:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.ak-preset:active{transform:scale(.98)}
+.ak-preset.is-active,.ak-preset[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+.ak-btns{display:flex;flex-wrap:wrap;gap:.38em}
+
+.ak-item{margin:.65em 0}
+.ak-item:first-of-type{margin-top:0}
+.ak-item:last-of-type{margin-bottom:0}
+.ak-row{display:flex;align-items:center;gap:.35em;font-size:.92em}
+.ak-row label{flex:1;min-width:0;cursor:pointer;line-height:1.35;color:var(--ink)}
+
+/* stepper léger */
+.ak-stepper{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:8px;background:var(--elev);overflow:hidden;flex:none;transition:border-color .14s,background-color .14s}
+.ak-stepper:hover,.ak-stepper:focus-within{border-color:var(--rule-strong)}
+.ak-stepper:focus-within{outline:2px solid color-mix(in srgb,var(--c-btn) 45%,transparent);outline-offset:0;border-color:var(--c-btn)}
+.ak-step{border:0;background:transparent;color:var(--ink2);opacity:.55;width:1.45em;height:1.65em;display:grid;place-items:center;cursor:pointer;font-size:.94em;font-weight:600;line-height:1;padding:0;transition:opacity .12s,background-color .12s,color .12s}
+.ak-stepper:hover .ak-step,.ak-stepper:focus-within .ak-step{opacity:1}
+.ak-step:hover{background:color-mix(in srgb,var(--c-soft) 90%,transparent);color:var(--c-ink)}
+.ak-step:active{background:var(--c-btn);color:var(--c-btn-ink)}
+.ak-num{width:4.1em;font-size:.92em;font-weight:600;text-align:center;border:0;padding:.12em .18em;background:transparent;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.ak-num:focus{outline:none}
+.ak-num::-webkit-inner-spin-button,.ak-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ak-unit{color:var(--ink2);font-size:.84em;flex:0 0 3.2em;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.ak-sel{
+  -webkit-appearance:none;appearance:none;width:100%;font-size:.9em;font-weight:500;
+  border:1px solid var(--rule);border-radius:9px;
+  background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right .55em center,0 0;background-size:1em 1em,100% 100%;
+  box-shadow:var(--btn-shadow);
+  padding:.35em 2em .35em .68em;margin-top:.28em;cursor:pointer;transition:border-color .14s,filter .14s;
+}
+.ak-sel:hover{border-color:var(--rule-strong);filter:brightness(1.04)}
+.ak-sel:focus-visible{outline:2px solid color-mix(in srgb,var(--c-btn) 45%,transparent);border-color:var(--c-btn)}
+:root[data-theme="dark"] .ak-sel{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+
+/* contrôles segmentés Liquid Glass façon iOS 26 */
+.ak-seg{display:flex;gap:3px;padding:3px;border:1px solid var(--rule);border-radius:99px;background:color-mix(in srgb,var(--elev) 85%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.22);margin-top:.3em}
+.ak-seg button{flex:1;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--ink2);padding:.3em .45em;font-size:.87em;font-weight:530;cursor:pointer;transition:background .14s,color .14s,box-shadow .14s,border-color .14s}
+.ak-seg button:hover{color:var(--ink)}
+.ak-seg button+button{border-left:0}
+.ak-seg button[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* sliders : pilules ellipses Liquid Glass */
+.ak input[type=range].ak-range{
+  -webkit-appearance:none;appearance:none;width:100%;height:1.55em;margin:.2em 0 0;background:transparent;cursor:pointer;
+}
+.ak input[type=range].ak-range::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(to right,var(--c-btn) 0%,var(--c-btn) var(--pct,50%),color-mix(in srgb,var(--switch-off) 34%,transparent) var(--pct,50%),color-mix(in srgb,var(--switch-off) 34%,transparent) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.ak input[type=range].ak-range::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:16px;border-radius:99px;
+  background:var(--thumb-bg);border:1.5px solid var(--thumb-border);margin-top:-5.5px;
+  box-shadow:var(--thumb-shadow);
+  transition:transform .12s,box-shadow .12s;
+}
+.ak input[type=range].ak-range:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ak input[type=range].ak-range:focus-visible{outline:none}
+.ak input[type=range].ak-range:focus-visible::-webkit-slider-thumb{box-shadow:var(--thumb-shadow),0 0 0 3px color-mix(in srgb,var(--c-btn) 40%,transparent)}
+.ak input[type=range].ak-range::-moz-range-track{height:5px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 34%,transparent)}
+.ak input[type=range].ak-range::-moz-range-progress{height:5px;border-radius:99px;background:var(--c-btn)}
+.ak input[type=range].ak-range::-moz-range-thumb{
+  width:26px;height:16px;border-radius:99px;background:var(--thumb-bg);border:1px solid var(--thumb-border);
+  box-shadow:var(--thumb-shadow);
+}
+
+/* interrupteurs Liquid Glass façon iOS */
+.ak-chk{position:relative;display:flex;gap:.55em;align-items:center;min-height:30px;font-size:.92em;cursor:pointer}
+.ak-chk>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;clip-path:inset(50%)}
+.ak-switch-track{
+  position:relative;flex:0 0 40px;height:22px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 42%,var(--paper));
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.28),inset 0 0 0 1px var(--rule);transition:background .16s,box-shadow .16s
+}
+.ak-switch-track::after{
+  content:"";position:absolute;left:2.5px;top:2.5px;width:17px;height:17px;border-radius:50%;
+  background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%);border:1px solid rgba(255,255,255,.65);box-shadow:0 1px 4px rgb(0 0 0/.35);transition:transform .16s
+}
+.ak-chk>input:checked+.ak-switch-track{background:var(--btn-active-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px var(--btn-active-border)}
+.ak-chk>input:checked+.ak-switch-track::after{transform:translateX(18px)}
+.ak-chk>input:focus-visible+.ak-switch-track{outline:2px solid var(--c-ink);outline-offset:2px}
+.ak-chk:has(>input:disabled){opacity:.5;cursor:default}
+
+@media (prefers-reduced-motion:reduce){
+  .ak-ptools,.ak-metrics-chev,.ib,.ak-tab,.ak-preset,.ak-seg button{transition:none}
+  .ak-switch-track,.ak-switch-track::after{transition:none}
+}
+@media (forced-colors:active){
+  .ak-switch-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}
+  .ak-switch-track::after{background:CanvasText}
+  .ak-chk>input:checked+.ak-switch-track{background:Highlight}
+  .ak-chk>input:checked+.ak-switch-track::after{background:HighlightText}
+  .ak-chk>input:focus-visible+.ak-switch-track{outline:2px solid Highlight}
+}
+.ak-note{font-size:.86em;color:var(--ink2);margin:.32em 0 0;line-height:1.42}
+.ak-dlg-sub{color:var(--ink2);font-style:italic}
+.ak-drawer-head{display:none;justify-content:space-between;align-items:center;font-weight:600;padding:.55em .8em;border-bottom:1px solid var(--rule)}
+.ak-btn-settings{display:none}
+
+/* ---------- projection ---------- */
+.ak.is-proj .ak-body{grid-template-columns:minmax(0,1fr)}
+.ak.is-proj .ak-right{display:contents}
+.ak.is-proj .ak-metrics-wrap{display:none}
+.ak.is-proj .ak-transport .ak-lbl{display:none}
+.ak.is-proj .ak-play{min-width:6.6em}
+.ak.is-proj input[type=range].ak-range::-webkit-slider-thumb,.ak.is-proj .ak-scrub::-webkit-slider-thumb{width:30px;height:19px;margin-top:-7px}
+.ak.is-proj .ak-side{position:absolute;top:var(--ak-top,calc(2.95em + 1px));right:0;bottom:0;width:19.5em;max-width:92%;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:0;border-left:1px solid var(--rule);transform:translateX(105%);transition:transform .2s;box-shadow:-10px 0 32px rgb(0 0 0/.32);z-index:5;visibility:hidden}
+.ak.is-proj.drawer-open .ak-side{transform:none;visibility:visible}
+.ak.is-proj.drawer-open .ak-body{grid-template-columns:minmax(0,1fr) 19.5em}
+.ak.is-proj.drawer-open .ak-right{display:flex}
+.ak.is-proj.drawer-open .ak-metrics-wrap.has-items{display:flex}
+.ak.is-proj.drawer-open .ak-side{position:static;width:auto;max-width:none;border-radius:14px;border:1px solid var(--rule);box-shadow:var(--shadow-card);transition:none}
+.ak.is-proj .ak-drawer-head{display:flex}
+.ak.is-proj .ak-btn-settings{display:inline-flex}
+
+/* ---------- téléphone ---------- */
+@media (max-width:640px){.ak{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}}
+@media (max-width:640px){
+  .ak-chk{min-height:42px}
+  .ak-body{grid-template-columns:minmax(0,1fr);padding:.45em}
+  .ak-sub,.ak-lbl{display:none}
+  .ak-tools .ib{padding:.3em .45em}
+  .ak-title{font-size:1.05em}
+  .ak-ptools .mini{min-height:34px}
+  .ak-ptools [data-z="0"]{min-width:34px}
+  .ak-tools [data-act=image],.ak-tools [data-act=proj]{display:none}
+  .ak-btn-settings{display:inline-flex}
+  .ak-side{position:fixed;left:0;right:0;bottom:0;max-height:72%;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-top:1px solid var(--rule);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .2s;box-shadow:0 -8px 28px rgb(0 0 0/.35);z-index:5;visibility:hidden}
+  .ak.drawer-open .ak-side{transform:none;visibility:visible}
+  .ak-drawer-head{display:flex}
+  .ak-panels{flex-direction:column;flex:none}
+  .ak-panel{flex:none!important}
+  .ak-scene{flex:none;overflow:visible}
+  .ak-panel+.ak-panel{border-left:0;border-top:1px solid var(--rule)}
+  .ak-panel>svg,.ak-panel>canvas{flex:none}
+  .ak-right{display:contents}
+  .ak-metrics{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}
+  .ib,.ak-grp .mini,.ak-play,.ak-speed{min-height:42px}
+  .ak-transport{position:sticky;bottom:0;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);z-index:2}
+  .ak input[type=range].ak-range::-webkit-slider-thumb,.ak-scrub::-webkit-slider-thumb{width:30px;height:19px;margin-top:-7px}
+}
+
+/* ---------- disposition « atelier » ---------- */
+.ak-atelier .ak-body{grid-template-columns:minmax(19em,5fr) minmax(0,7fr)}
+.ak.ak-atelier .ak-right,.ak.ak-atelier.is-proj .ak-right{display:none}
+.ak.ak-atelier .ak-btn-settings,.ak.ak-atelier.is-proj .ak-btn-settings{display:none}
+.ak.ak-atelier.is-proj .ak-body{grid-template-columns:minmax(18em,4fr) minmax(0,8fr)}
+.ak-saisie{padding:.75em .88em;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:.45em;overscroll-behavior:contain}
+.ak-zone-h{font-size:.76em;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);font-weight:680}
+.ak-res{padding:.48em .82em;flex:none}
+.ak-detail{flex:none;padding:0 .82em}
+.ak-detail summary{cursor:pointer;padding:.48em 0;font-size:.92em;font-weight:600;color:var(--c-ink)}
+.ak-detail[open]{max-height:42%;overflow:auto}
+.ak-detail-body{padding:0 0 .6em}
+@media (max-width:640px){
+  .ak-atelier .ak-body{grid-template-columns:minmax(0,1fr)}
+  .ak-atelier .ak-saisie{overflow:visible}
+  .ak-atelier .ak-detail[open]{max-height:none;overflow:visible}
+}
+
+/* ---------- aide, messages ---------- */
+.ak-dialog{max-width:min(680px,92vw);max-height:85vh;border:1px solid var(--rule-strong);border-radius:16px;background:var(--card-bg);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);color:var(--ink);padding:0;font-family:var(--font);box-shadow:var(--inset-hi),0 24px 60px rgba(0,0,0,.45)}
+.ak-dialog::backdrop{background:rgb(0 0 0/.48);backdrop-filter:blur(4px)}
+.ak-dialog header{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:12px 16px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:color-mix(in srgb,var(--card) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ak-dialog h3{margin:0;font-size:17px;font-weight:650}
+.ak-dialog .db{padding:6px 18px 18px;font-size:15.5px}
+.ak-dialog h4{color:var(--c-ink);margin:14px 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.ak-dialog p,.ak-dialog li{margin:.32em 0}
+.ak-dialog kbd{font:12px var(--font);border:1px solid var(--rule-strong);border-bottom-width:2px;border-radius:5px;padding:1px 5px;background:var(--elev)}
+.ak-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:99px;font-size:14.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.ak-toast.show{opacity:1}
+@media print{.ak-tools,.ak-side,.ak-metrics-wrap,.ak-transport{display:none}}
+
+/* Bandeau commun & retour sommaire */
+.ak-menu-commun .ak-top{flex-wrap:wrap;gap:6px 12px}
+.ak-menu-commun .ak-tools{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:100%}
+.ak-menu-commun .ak-tools .ib{min-height:38px;padding:0 10px;font-size:15px}
+.ak-menu-commun .ak-tools [data-act="fs"]{width:38px;padding:0}
+.ak-menu-commun .ak-tools .ak-btn-settings{display:none}
+@media(max-width:820px){
+  .ak-menu-commun .ak-tools{margin-left:0;flex:1 0 100%;justify-content:flex-start}
+}
+@media(max-width:640px){
+  .ak-menu-commun .ak-tools{gap:4px}
+  .ak-menu-commun .ak-tools .ib{min-height:42px;padding:0 6px;font-size:13.5px}
+  .ak-menu-commun .ak-tools .ak-lbl{display:inline}
+  .ak-menu-commun .ak-tools .ib svg{display:none}
+  .ak-menu-commun .ak-tools [data-act="fs"]{width:42px;padding:0}
+  .ak-menu-commun .ak-tools [data-act="fs"] svg{display:block}
+  .ak-menu-commun .ak-tools [data-act="image"],
+  .ak-menu-commun .ak-tools [data-act="proj"],
+  .ak-menu-commun:not(.is-proj) .ak-tools .ak-btn-settings{display:inline-flex}
+}
+.ak-sommaire{text-decoration:none}
+.ak-sommaire:focus-visible{outline:2px solid var(--c-ink);outline-offset:2px}
+@media(max-width:960px){
+  .ak.is-proj:not(.ak-menu-commun) .ak-top{flex-wrap:wrap}
+  .ak.is-proj:not(.ak-menu-commun) .ak-titles{flex:1}
+  .ak.is-proj:not(.ak-menu-commun) .ak-tools{max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+}
+@media(max-width:640px){
+  .ak-tools .ak-sommaire .ak-lbl{display:none}
+  .ak-tools .ak-sommaire.ib svg{display:block}
+  .ak-menu-commun .ak-tools .ak-sommaire{width:42px;padding:0}
+}
+
+</style>
+</head>
+<body>
+<noscript>Cette animation nécessite JavaScript.</noscript>
+<script>
+/* =====================================================================
+   AnimKit · script commun des animations (version test UI)
+   ===================================================================== */
+(function(){
+'use strict';
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+const MATH='"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif';
+const MINUS='−';
+const THEME_KEY='cpge-anim-theme';
+const METRICS_KEY='cpge-anim-metrics-open';
+
+/* ---------------- nombres : point décimal, vrai signe moins ---------------- */
+const fmt={
+  sig(x,n=3){
+    if(x===null||x===undefined||!isFinite(x))return '—';
+    if(Math.abs(x)<1e-12)return '0';
+    const e=Math.floor(Math.log10(Math.abs(x)));
+    if(e<-3||e>=6){const m=x/10**e;return (+m.toFixed(n-1)).toFixed(n-1).replace('-',MINUS)+' × 10<sup>'+String(e).replace('-',MINUS)+'</sup>'}
+    const d=Math.max(0,n-1-e);
+    let s=(+x.toFixed(d)).toFixed(d);
+    if(/^-?0(\.0*)?$/.test(s))s=s.replace('-','');
+    return s.replace('-',MINUS);
+  },
+  fix(x,d=2){
+    if(x===null||x===undefined||!isFinite(x))return '—';
+    let s=(Math.abs(x)<0.5*10**-d?0:x).toFixed(d);
+    return s.replace('-',MINUS);
+  },
+  sci(x,n=2){
+    if(!isFinite(x))return '—';
+    if(x===0)return '0';
+    const e=Math.floor(Math.log10(Math.abs(x)));
+    if(e>=-2&&e<=3)return fmt.sig(x,n);
+    return fmt.sig(x/10**e,n)+' × 10<sup>'+String(e).replace('-',MINUS)+'</sup>';
+  },
+  deg(rad,d=0){return fmt.fix(rad*180/Math.PI,d)}
+};
+
+/* ---------------- graduations ---------------- */
+function niceStep(range,n){
+  const raw=range/Math.max(1,n), p=10**Math.floor(Math.log10(raw)), r=raw/p;
+  return (r<1.5?1:r<3?2:r<7?5:10)*p;
+}
+function ticks(a,b,n=5){
+  if(!(b>a))return[a];
+  const st=niceStep(b-a,n), out=[];
+  for(let v=Math.ceil(a/st-1e-9)*st;v<=b+st*1e-9;v+=st)out.push(Math.abs(v)<st*1e-9?0:+v.toPrecision(12));
+  return out;
+}
+function tickLabel(v,step){
+  const d=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
+  return fmt.fix(v,d);
+}
+function chartTicks(list, min, max, count, formatter, zoomed){
+  if(!list||zoomed&&list.length&&!formatter)return ticks(min,max,count);
+  if(!zoomed)return list;
+  const marge=(max-min)*1e-8;
+  return list.filter(v=>v>=min-marge&&v<=max+marge);
+}
+
+/* ---------------- icônes ---------------- */
+const IC={
+  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+  sommaire:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h0"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>',
+  image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
+  proj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/></svg>',
+  fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  cadrer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
+  step:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5l9 7-9 7zM16 5h2.5v14H16z"/></svg>',
+  reset:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2v13.6a1 1 0 0 0 1.54.84l10.6-6.8a1 1 0 0 0 0-1.68l-10.6-6.8A1 1 0 0 0 7 5.2z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>'
+};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+function el(tag,attrs={},html){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs))if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?'':v);if(html!==undefined)e.innerHTML=html;return e}
+function readStore(k,def){try{const v=localStorage.getItem(k);return v===null?def:v}catch{return def}}
+function writeStore(k,v){try{localStorage.setItem(k,v)}catch{}}
+
+function interrupteur(label,id){
+  const conteneur=el('label',{class:'ak-chk'});
+  conteneur.append(
+    el('input',{type:'checkbox',role:'switch',id}),
+    el('span',{class:'ak-switch-track','aria-hidden':'true'}),
+    el('span',{},label)
+  );
+  return conteneur;
+}
+
+/* ---------------- mathématiques en HTML ---------------- */
+const M={
+  v:(s,sub,sup)=>`<span class="m">${s}</span>${sub!==undefined?`<sub>${sub}</sub>`:''}${sup!==undefined?`<sup>${sup}</sup>`:''}`,
+  frac:(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`,
+  sqrt:x=>`<span class="sqrt"><span class="sym">√</span><span class="rad">${x}</span></span>`,
+  vec:s=>`<span class="vec">${s}</span>`
+};
+
+/* ---------------- dessin SVG (chaînes) ---------------- */
+function makeS(app){
+  const C=()=>app.C, k=()=>app.k;
+  const a=(o,name,val)=>val===undefined||val===null||val===false?'':` ${name}="${val}"`;
+  const n=v=>typeof v==='number'?+v.toFixed(2):v;
+  const S={
+    FONT,MATH,
+    v(sym,sub,sup){
+      let s=`<tspan font-family='${MATH}' font-style="italic">${sym}</tspan>`;
+      if(sub!==undefined)s+=`<tspan font-size="72%" dy="0.42em">${sub}</tspan><tspan dy="-0.3em">​</tspan>`;
+      if(sup!==undefined)s+=`<tspan font-size="72%" dy="-0.55em">${sup}</tspan><tspan dy="0.4em">​</tspan>`;
+      return s;
+    },
+    sup:x=>`<tspan font-size="72%" dy="-0.55em">${x}</tspan><tspan dy="0.4em">\u200b</tspan>`,
+    r:sym=>`<tspan font-family='${MATH}'>${sym}</tspan>`,
+    line(x1,y1,x2,y2,o={}){const sw=o.raw?(o.w??1.5):Math.max(1,(o.w??1.5)*k()*.94);return`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${o.c||C().ink}" stroke-width="${n(sw)}"${a(o,'stroke-dasharray',o.dash)}${a(o,'stroke-linecap',o.cap||'round')}${a(o,'opacity',o.op)}${o.crisp?' shape-rendering="crispEdges"':''}/>`},
+    path(d,o={}){const sw=o.raw?(o.w??1.5):Math.max(1,(o.w??1.5)*k()*.94);return`<path d="${d}" fill="${o.fill||'none'}" stroke="${o.c===undefined?C().ink:o.c}" stroke-width="${n(sw)}"${a(o,'stroke-dasharray',o.dash)} stroke-linejoin="round" stroke-linecap="round"${a(o,'opacity',o.op)}${a(o,'fill-opacity',o.fop)}/>`},
+    poly(pts,o={}){if(pts.length<2)return'';return S.path('M'+pts.map(p=>n(p[0])+','+n(p[1])).join('L')+(o.close?'Z':''),o)},
+    circle(x,y,r,o={}){const sw=Math.max(1,(o.w??1.5)*k()*.94),ring=!o.c&&o.fill&&o.fill!=='none'&&o.ring!==false&&!o.op&&r>=2.8&&r<=7.5;return`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${o.fill||'none'}"${o.c?` stroke="${o.c}" stroke-width="${n(sw)}"`:ring?` stroke="${C().card}" stroke-width="${n(1.5*k())}"`:''}${a(o,'opacity',o.op)}${a(o,'stroke-dasharray',o.dash)}${a(o,'data-hit',o.hit)}${a(o,'style',o.style)}/>`},
+    rect(x,y,w,h,o={}){const sw=Math.max(1,(o.w??1)*k()*.95);return`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${o.fill||'none'}"${o.c?` stroke="${o.c}" stroke-width="${n(sw)}"`:''}${a(o,'rx',o.rx)}${a(o,'opacity',o.op)}${a(o,'fill-opacity',o.fop)}${a(o,'stroke-dasharray',o.dash)}/>`},
+    arrow(x1,y1,x2,y2,o={}){
+      const w=Math.max(1.25,(o.w??2)*k()*.92), L=Math.hypot(x2-x1,y2-y1); if(L<1)return'';
+      const hl=Math.min(o.head?o.head*.95:(6+w*2.4),L*.56), an=Math.atan2(y2-y1,x2-x1), c=o.c||C().ink;
+      const bx=x2-hl*.72*Math.cos(an), by=y2-hl*.72*Math.sin(an);
+      const nx=x2-hl*.76*Math.cos(an), ny=y2-hl*.76*Math.sin(an);
+      return`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(bx)}" y2="${n(by)}" stroke="${c}" stroke-width="${n(w)}" stroke-linecap="round"${a(o,'stroke-dasharray',o.dash)}${a(o,'opacity',o.op)}/>`+
+        `<path d="M${n(x2)},${n(y2)}L${n(x2-hl*Math.cos(an-.35))},${n(y2-hl*Math.sin(an-.35))}L${n(nx)},${n(ny)}L${n(x2-hl*Math.cos(an+.35))},${n(y2-hl*Math.sin(an+.35))}Z" fill="${c}"${a(o,'opacity',o.op)}/>`;
+    },
+    text(x,y,content,o={}){
+      const size=(o.size??13.5)*k(), halo=o.halo===false?'':` style="paint-order:stroke;stroke:${o.bg||C().card};stroke-width:${n(2.4*k())}px;stroke-linejoin:round"`;
+      const anc=o.anchor||'start', dy=o.base==='top'?'0.8em':o.base==='bottom'?'0':'0.35em';
+      return`<text x="${n(x)}" y="${n(y)}" dy="${dy}" text-anchor="${anc}" font-size="${n(size)}" font-family='${o.math?MATH:FONT}' fill="${o.c||C().ink2}"${o.weight?` font-weight="${o.weight}"`:''}${o.italic?' font-style="italic"':''}${halo}${a(o,'transform',o.rot!==undefined?`rotate(${o.rot} ${n(x)} ${n(y)})`:undefined)}>${content}</text>`;
+    },
+    arc(cx,cy,r,a1,a2,o={}){
+      const p=t=>[cx+r*Math.cos(t),cy-r*Math.sin(t)], [x1,y1]=p(a1), [x2,y2]=p(a2), large=Math.abs(a2-a1)>Math.PI?1:0, sweep=a2>a1?0:1;
+      let s=`<path d="M${n(x1)},${n(y1)}A${n(r)},${n(r)} 0 ${large} ${sweep} ${n(x2)},${n(y2)}" fill="none" stroke="${o.c||C().ink}" stroke-width="${n((o.w??1.5)*k())}"/>`;
+      if(o.arrow&&Math.abs(a2-a1)>0.08){const t=a2, d=a2>a1?1:-1, tx=-Math.sin(t)*d, ty=-Math.cos(t)*d, hl=6*k();
+        s+=`<path d="M${n(x2)},${n(y2)}L${n(x2-hl*tx-hl*.45*Math.cos(t))},${n(y2-hl*ty+hl*.45*Math.sin(t))}L${n(x2-hl*tx+hl*.45*Math.cos(t))},${n(y2-hl*ty-hl*.45*Math.sin(t))}Z" fill="${o.c||C().ink}"/>`}
+      return s;
+    },
+    graph(o){
+      const C0=C(), K=k(), fs=12*K, padL=o.padL??(fs*3.2), padB=o.padB??(fs*2.3), padT=o.padT??(fs*1.4), padR=o.padR??(fs*.8);
+      const x0=o.x+padL, y0=o.y+padT, w=Math.max(10,o.w-padL-padR), h=Math.max(10,o.h-padT-padB);
+      const frame=app._graphFrame, id=frame?.graphs.length;
+      const view=frame?.views[id]||null;
+      frame?.graphs.push({id,x0,y0,w,h,view});
+      const dx=o.xmax-o.xmin, dy=o.ymax-o.ymin;
+      const xmin=view?o.xmin+dx*view.vx:o.xmin, xmax=view?xmin+dx/view.vz:o.xmax;
+      const ymax=view?o.ymax-dy*view.vy:o.ymax, ymin=view?ymax-dy/view.vz:o.ymin;
+      const X=v=>x0+(v-xmin)/(xmax-xmin)*w, Y=v=>y0+h-(v-ymin)/(ymax-ymin)*h;
+      let s='';
+      const xt=chartTicks(o.xticks,xmin,xmax,o.nx??Math.max(2,Math.round(w/(fs*5.5))),o.xfmt,view);
+      const yt=chartTicks(o.yticks,ymin,ymax,o.ny??Math.max(1,Math.round(h/(fs*3))),o.yfmt,view);
+      const xs=xt.length>1?xt[1]-xt[0]:1, ys=yt.length>1?yt[1]-yt[0]:1;
+      if(o.grid!==false){for(const v of xt)s+=`<line x1="${n(X(v))}" y1="${n(y0)}" x2="${n(X(v))}" y2="${n(y0+h)}" stroke="${C0.grid}" stroke-width="1" shape-rendering="crispEdges"/>`;
+        for(const v of yt)s+=`<line x1="${n(x0)}" y1="${n(Y(v))}" x2="${n(x0+w)}" y2="${n(Y(v))}" stroke="${C0.grid}" stroke-width="1" shape-rendering="crispEdges"/>`}
+      s+=S.line(x0,y0+h,x0+w,y0+h,{c:C0.ink2,w:1.25,raw:true,cap:'butt',crisp:true});
+      s+=S.line(x0,y0,x0,y0+h,{c:C0.ink2,w:1.25,raw:true,cap:'butt',crisp:true});
+      if(ymin<0&&ymax>0&&o.zeroAxis!==false)s+=S.line(x0,Y(0),x0+w,Y(0),{c:C0.ink2,w:1,raw:true,op:.55,cap:'butt',crisp:true});
+      for(const v of xt){const px=n(X(v));s+=`<line x1="${px}" y1="${n(y0+h)}" x2="${px}" y2="${n(y0+h+4)}" stroke="${C0.ink2}" stroke-width="1" shape-rendering="crispEdges"/>`;if(o.xlabels!==false)s+=S.text(X(v),y0+h+fs*1.05,(o.xfmt||tickLabel)(v,xs),{anchor:'middle',size:12.5,halo:false})}
+      for(const v of yt){const py=n(Y(v));s+=`<line x1="${n(x0-4)}" y1="${py}" x2="${n(x0)}" y2="${py}" stroke="${C0.ink2}" stroke-width="1" shape-rendering="crispEdges"/>`;if(o.ylabels!==false)s+=S.text(x0-fs*.5,Y(v),(o.yfmt||tickLabel)(v,ys),{anchor:'end',size:12.5,halo:false})}
+      if(o.xlab)s+=S.text(x0+w,y0+h+fs*2.0,o.xlab,{anchor:'end',size:13,halo:false,c:C0.ink2});
+      if(o.ylab)s+=S.text(x0+fs*.3,y0-fs*.75,o.ylab,{anchor:'start',size:13,halo:false,c:C0.ink2});
+      if(frame)s=`<g data-ak-graph="${id}">${s}</g>`;
+      return{svg:s,X,Y,x0,y0,w,h,xv:px=>xmin+(px-x0)/w*(xmax-xmin),yv:py=>ymax-(py-y0)/h*(ymax-ymin)};
+    },
+    curve(pts,G,o={}){
+      let d='',pen=false;
+      for(const[x,y]of pts){if(!isFinite(y)||!isFinite(x)){pen=false;continue}
+        const X=G.X(x), Y=Math.max(G.y0-2e3,Math.min(G.y0+G.h+2e3,G.Y(y)));d+=(pen?'L':'M')+n(X)+','+n(Y);pen=true}
+      return`<g clip-path="url(#${G.clip||''})">`+S.path(d,o)+'</g>';
+    },
+    clip(id,G){G.clip=id;return`<defs><clipPath id="${id}"><rect x="${n(G.x0)}" y="${n(G.y0-1)}" width="${n(G.w+1)}" height="${n(G.h+2)}"/></clipPath></defs>`}
+  };
+  return S;
+}
+
+/* ===================================================================== */
+function app(cfg){
+  const A={cfg,p:{},tab:0,t:0,running:false,speed:1,k:1,narrow:false,C:{},fmt,M,panels:{},_dirty:false};
+  A.S=makeS(A);
+  const root=document.documentElement;
+  const savedTheme=readStore(THEME_KEY,'dark');
+  root.dataset.theme=savedTheme==='light'?'light':'dark';
+  if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
+
+  /* ---------- structure ---------- */
+  const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
+  const top=el('header',{class:'ak-top'});
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  <nav class="ak-tools" aria-label="Outils">
+   <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
+   <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
+   <button class="ib" data-act="theme" title="Thème clair / sombre (T)">${IC.moon}<span class="ak-lbl">Thème</span></button>
+   <button class="ib" data-act="image" title="Enregistrer une image PNG (I)">${IC.image}<span class="ak-lbl">Image</span></button>
+   <button class="ib" data-act="proj" title="Mode projection (P)">${IC.proj}<span class="ak-lbl">Projection</span></button>
+   <button class="ib" data-act="fs" title="Plein écran (F)">${IC.fs}</button>
+  </nav>`;
+  const nav=$('.ak-tools',top);
+  const themeButton=$('[data-act=theme]',nav);
+  const projButton=$('[data-act=proj]',nav);
+  const fullButton=$('[data-act=fs]',nav);
+  if(cfg.menuCommun){
+    nav.insertBefore($('[data-act=settings]',nav),fullButton);
+  }
+  function syncMenu(){
+    const dark=root.dataset.theme==='dark', projected=ak.classList.contains('is-proj');
+    const full=Boolean(document.fullscreenElement);
+    themeButton.innerHTML=`${dark?IC.sun:IC.moon}<span class="ak-lbl">${dark?'Clair':'Sombre'}</span>`;
+    themeButton.title=dark?'Passer au thème clair (T)':'Passer au thème sombre (T)';
+    $('.ak-lbl',projButton).textContent=projected?'Réglages':'Projection';
+    projButton.title=projected?'Rétablir les réglages (P)':'Agrandir la scène et masquer les réglages (P)';
+    projButton.setAttribute('aria-pressed',String(projected));
+    const fullscreenLabel=full?'Quitter le plein écran':'Plein écran';
+    fullButton.setAttribute('aria-label',fullscreenLabel);
+    fullButton.title=fullscreenLabel+' (F)';
+  }
+  syncMenu();
+  document.addEventListener('fullscreenchange',syncMenu);
+
+  const sommaireHref=(()=>{
+    const ref=document.referrer||'';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
+    if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
+  })();
+  $('[data-act=help]',top).before(el('a',{
+    class:'ib ak-sommaire',href:sommaireHref,
+    'aria-label':'Sommaire des animations',title:'Retour au sommaire des animations'
+  },`${IC.sommaire}<span class="ak-lbl">Sommaire</span>`));
+  ak.append(top);
+
+  const tabs=cfg.onglets&&cfg.onglets.length>1?el('div',{class:'ak-tabs',role:'tablist'}):null;
+  if(tabs){cfg.onglets.forEach((t,i)=>{const b=el('button',{class:'ak-tab',role:'tab','aria-selected':String(i===0),'data-tab':i},`<b>${i+1}</b>${t}`);b.onclick=()=>A.setTab(i);tabs.append(b)});ak.append(tabs)}
+  const body=el('div',{class:'ak-body'}); ak.append(body);
+  const main=el('main',{class:'ak-main'}); body.append(main);
+  const scene=el('section',{class:'ak-card ak-scene'}); main.append(scene);
+
+  A.zones={};
+  if(cfg.atelier){
+    const at=typeof cfg.atelier==='object'?cfg.atelier:{};
+    ak.classList.add('ak-atelier');
+    const left=el('section',{class:'ak-card ak-saisie'},`<div class="ak-zone-h">${at.saisie||'Mes mesures'}</div>`);
+    A.zones.saisie=el('div',{class:'ak-saisie-body'}); left.append(A.zones.saisie);
+    A.zones.resultat=el('section',{class:'ak-card ak-res','aria-live':'polite'});
+    const det=el('details',{class:'ak-card ak-detail'},`<summary>${at.detail||'Voir le calcul'}</summary>`);
+    A.zones.detail=el('div',{class:'ak-detail-body'}); det.append(A.zones.detail);
+    body.insertBefore(left,main); main.insertBefore(A.zones.resultat,scene); main.append(det);
+  }
+  const pwrap=el('div',{class:'ak-panels'}); scene.append(pwrap);
+  for(const pc of (cfg.panneaux||[{id:'scene'}])){
+    const pe=el('div',{class:'ak-panel','data-id':pc.id}); pe.style.flex=`${pc.poids||1} 1 0`;
+    if(pc.titre)pe.append(el('div',{class:'ak-phead'},pc.titre));
+    const type=pc.type||'svg';
+    const node=type==='canvas'?el('canvas'):document.createElementNS('http://www.w3.org/2000/svg','svg');
+    if(type!=='canvas'){node.setAttribute('xmlns','http://www.w3.org/2000/svg');node.setAttribute('role','img');node.setAttribute('aria-label',pc.titre||cfg.titre)}
+    pe.append(node);
+    const P={id:pc.id,cfg:pc,el:pe,node,type,w:300,h:200,zoom:1,panX:0,panY:0,vz:1,vx:0,vy:0,_drags:[],head:pe.querySelector('.ak-phead')};
+    P.vue=type!=='canvas'?(pc.zoom===false?null:'svg'):(pc.zoom?'interne':null);
+    if(P.vue){const tl=el('div',{class:'ak-ptools'});tl.innerHTML=`
+      <button class="mini" data-z="-" title="Dézoomer (−)">−</button>
+      <button class="mini" data-z="0" aria-label="Cadrer" title="Cadrer : vue initiale (0)">${IC.cadrer}</button>
+      <button class="mini" data-z="+" title="Zoomer (+)">+</button>`;
+      tl.onclick=e=>{const z=e.target.closest('[data-z]');if(!z)return;const v=z.dataset.z;if(v==='0')A.cadrer(P);else A.zoomer(P,v==='+'?1.25:.8)};P.tools=tl;pe.append(tl)}
+    A.panels[pc.id]=P; pwrap.append(pe);
+  }
+
+  const legend=el('div',{class:'ak-legend'}); scene.append(legend);
+  const tr=el('div',{class:'ak-transport'});
+  tr.innerHTML=`<button class="ib ak-play" data-act="play" title="Lecture / pause (Espace)">${IC.play}<span>Lecture</span></button>
+   <button class="ib" data-act="step" title="Pas à pas (→)">${IC.step}<span class="ak-lbl">Pas</span></button>
+   <button class="ib" data-act="reset" title="Recommencer (R)">${IC.reset}<span class="ak-lbl">Recommencer</span></button>
+   <select class="ak-speed" title="Vitesse de lecture">${(cfg.vitesses||[.25,.5,1,2,4]).map(v=>`<option value="${v}"${v===(cfg.vitesse||1)?' selected':''}>× ${v}</option>`).join('')}</select>
+   <input type="range" class="ak-scrub" min="0" max="1" step="any" value="0" aria-label="Curseur temporel" hidden><span class="ak-extra"></span><span class="ak-clock"></span>`;
+  scene.append(tr);
+
+  /* colonne de droite : mesures épinglées en haut (repliées par défaut) + réglages qui défilent */
+  const right=el('div',{class:'ak-right'}); body.append(right);
+  const metricsWrap=el('section',{class:'ak-card ak-metrics-wrap','aria-label':'Mesures'});
+  const metricsOpen=readStore(METRICS_KEY,'0')==='1';
+  if(!metricsOpen)metricsWrap.classList.add('is-collapsed');
+  const metricsHead=el('button',{class:'ak-metrics-head',type:'button','aria-expanded':String(metricsOpen),title:'Afficher ou réduire les mesures'},
+    `<span>Mesures</span><span class="ak-m-meta"><span class="ak-metrics-count">0</span><span class="ak-metrics-chev" aria-hidden="true">▾</span></span>`);
+  const metrics=el('div',{class:'ak-metrics'});
+  const expandedMetrics=new Set();
+  metrics.addEventListener('click',e=>{
+    const card=e.target.closest('.ak-metric');
+    if(!card)return;
+    const idx=card.dataset.idx;
+    if(expandedMetrics.has(idx))expandedMetrics.delete(idx);
+    else expandedMetrics.add(idx);
+    card.classList.toggle('is-expanded',expandedMetrics.has(idx));
+  });
+  metricsWrap.append(metricsHead,metrics);
+  metricsHead.onclick=()=>{
+    const collapsed=metricsWrap.classList.toggle('is-collapsed');
+    metricsHead.setAttribute('aria-expanded',String(!collapsed));
+    writeStore(METRICS_KEY,collapsed?'0':'1');
+    A.render();
+  };
+  const side=el('aside',{class:'ak-side','aria-label':'Réglages'});
+  side.innerHTML='<div class="ak-drawer-head"><span>Réglages</span><button class="mini" data-act="settings">Fermer ✕</button></div>';
+  right.append(metricsWrap,side);
+
+  const dlg=el('dialog',{class:'ak-dialog'}); const toastEl=el('div',{class:'ak-toast'});
+  document.body.append(ak,dlg,toastEl);
+  A.root=ak; A.extra=$('.ak-extra',tr);
+  const scrub=$('.ak-scrub',tr);
+  const setScrubPct=v=>scrub.style.setProperty('--pct',(Math.max(0,Math.min(1,v))*100).toFixed(2)+'%');
+  if(cfg.curseur){scrub.hidden=false;scrub.oninput=()=>{A.play(false);setScrubPct(+scrub.value);cfg.curseur.set(A,+scrub.value*cfg.curseur.max(A));A.render()}}
+  const syncScrub=()=>{if(!cfg.curseur)return;const m=cfg.curseur.max(A)||1,v=Math.max(0,Math.min(1,cfg.curseur.get(A)/m));if(document.activeElement!==scrub)scrub.value=v;setScrubPct(v)};
+
+  /* ---------- couleurs ---------- */
+  function readColors(){
+    const cs=getComputedStyle(ak), g=v=>cs.getPropertyValue(v).trim();
+    const rgb=s=>{s=s.trim();if(s[0]==='#'){if(s.length===4)s='#'+[...s.slice(1)].map(x=>x+x).join('');return[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))}return s.match(/[\d.]+/g).slice(0,3).map(Number)};
+    const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v*t+b[i]*(1-t))).join(',')+')';
+    const dark=root.dataset.theme==='dark', base=rgb(getComputedStyle(root).getPropertyValue('--'+(cfg.partie||'Anthracite')));
+    const c=mix(base,base,1), cInk=dark?mix(base,[255,255,255],.58):mix(base,[0,0,0],.84), cSoft=dark?mix(base,rgb(g('--card')),.19):mix(base,rgb(g('--card')),.10);
+    A.C={paper:g('--paper'),card:g('--card'),ink:g('--ink'),ink2:g('--ink2'),rule:g('--rule'),grid:g('--grid'),c,cInk,cSoft,
+      v:g('--q-v'),F:g('--q-F'),B:g('--q-B'),E:g('--q-E'),Ec:g('--q-Ec'),Ep:g('--q-Ep'),Em:g('--q-Em'),pred:g('--q-pred'),hot:g('--q-hot'),cold:g('--q-cold'),
+      dark};
+  }
+
+  /* ---------- réglages ---------- */
+  const items={}; const groups=[]; const presetBtns=[];
+  function stepDec(st){const s=String(st);return s.includes('.')?s.split('.')[1].length:0}
+  function clearActivePresets(){presetBtns.forEach(b=>{b.classList.remove('is-active');b.setAttribute('aria-pressed','false')})}
+  function buildSettings(){
+    (cfg.reglages||[]).forEach(gc=>{
+      const g=el('div',{class:'ak-card ak-grp'}); const h=el('h4',{},`<span></span>${gc.titre}`); g.append(h);
+      groups.push({gc,el:g,h});
+      if(gc.presets){const pr=el('div',{class:'ak-presets'});gc.presets.forEach(ps=>{const b=el('button',{class:'ak-preset',type:'button','aria-pressed':'false',title:ps.titre||''},ps.label);b.onclick=()=>A.preset(ps);ps._btn=b;presetBtns.push(b);pr.append(b)});g.append(pr)}
+      for(const it of gc.items||[]){
+        const box=el('div',{class:'ak-item'}); const type=it.type||'range';
+        it._default=it.value;
+        if(type==='range'){
+          const dec=it.dec??stepDec(it.step??1);
+          const mn=it.log?Math.log10(it.min):it.min, mx=it.log?Math.log10(it.max):it.max;
+          const stp=it.step??1;
+          box.innerHTML=`<div class="ak-row"><label for="r_${it.id}" title="Double-clic : valeur par défaut">${it.label}</label><div class="ak-stepper"><button type="button" class="ak-step" data-d="-1" aria-label="Diminuer" title="Diminuer">−</button><input class="ak-num" id="n_${it.id}" type="number" step="${stp}" min="${it.min}" max="${it.max}" inputmode="decimal"><button type="button" class="ak-step" data-d="1" aria-label="Augmenter" title="Augmenter">+</button></div><span class="ak-unit">${it.unit||''}</span></div><input class="ak-range" type="range" id="r_${it.id}" min="${mn}" max="${mx}" step="${it.log?(it.stepLog??.002):stp}" title="Double-clic : valeur par défaut">`;
+          const R=$('input[type=range]',box), N=$('.ak-num',box), L=$('label',box);
+          const lg=!!it.log;
+          const setPct=rv=>{const pct=mx>mn?((rv-mn)/(mx-mn)*100):0;R.style.setProperty('--pct',Math.max(0,Math.min(100,pct)).toFixed(2)+'%')};
+          const show=v=>{const rv=lg?Math.log10(Math.max(v,it.min)):v;R.value=rv;N.value=(+v).toFixed(dec);setPct(rv)};
+          const resetParam=()=>{show(it._default);A._change(it,it._default);A.toast(`${L.textContent} réinitialisé`)};
+          $$('.ak-step',box).forEach(b=>b.onclick=()=>{
+            const dir=Number(b.dataset.d);
+            let v;
+            if(lg){const rv=Math.min(mx,Math.max(mn,Math.log10(Math.max(A.p[it.id],it.min))+dir*((mx-mn)/40)));v=10**rv;}
+            else{v=Math.min(it.max,Math.max(it.min,+(A.p[it.id]+dir*stp).toFixed(dec+2)));}
+            show(v);A._change(it,v);
+          });
+          R.oninput=()=>{const rv=+R.value, v=lg?Math.min(it.max,Math.max(it.min,10**rv)):rv;N.value=v.toFixed(dec);setPct(rv);A._change(it,v)};
+          N.onchange=()=>{let v=parseFloat(String(N.value).replace(',','.'));if(!isFinite(v))v=A.p[it.id];v=Math.min(it.max,Math.max(it.min,v));show(v);A._change(it,v)};
+          R.ondblclick=resetParam; L.ondblclick=resetParam;
+          items[it.id]={it,box,show};
+        }else if(type==='select'){
+          box.innerHTML=`<label class="ak-row" for="s_${it.id}">${it.label}</label><select class="ak-sel" id="s_${it.id}">${it.options.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
+          const S=$('select',box); S.onchange=()=>A._change(it,isNaN(+S.value)||S.value===''?S.value:+S.value);
+          items[it.id]={it,box,show:v=>{S.value=v}};
+        }else if(type==='seg'){
+          box.innerHTML=`${it.label?`<div class="ak-row">${it.label}</div>`:''}<div class="ak-seg">${it.options.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</div>`;
+          const bs=$$('button',box); bs.forEach(b=>b.onclick=()=>{const v=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;bs.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));A._change(it,v)});
+          items[it.id]={it,box,show:v=>bs.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v==String(v))))};
+        }else if(type==='check'){
+          box.append(interrupteur(it.label,'c_'+it.id));
+          const C=$('input',box); C.onchange=()=>A._change(it,C.checked);
+          items[it.id]={it,box,show:v=>{C.checked=!!v}};
+        }else if(type==='boutons'){
+          const bb=el('div',{class:'ak-btns'}); for(const b of it.items){const x=el('button',{class:'mini',type:'button',id:b.id?'b_'+b.id:undefined,title:b.titre||''},b.label);x.onclick=()=>{b.action(A);A.render()};bb.append(x)} box.append(bb);
+          if(it.id)items[it.id]={it,box,show:()=>{}};
+        }else if(type==='note'){
+          box.innerHTML=`<p class="ak-note">${typeof it.html==='function'?'':it.html}</p>`; if(it.id)items[it.id]={it,box,show:()=>{}};
+        }
+        if(it.id&&type!=='boutons'&&type!=='note')A.p[it.id]=it.value;
+        (it._box=box); g.append(box);
+      }
+      side.append(g);
+    });
+    for(const id in items)items[id].show(A.p[id]);
+  }
+  A._change=(it,v)=>{clearActivePresets();A.p[it.id]=v;if(items[it.id])items[it.id]._last=v;if(cfg.change)cfg.change(A,it.id,v);if(it.reinit)A.reset();refreshSettings();A.render()};
+  function vis(c){if(!c)return true;if(c.onglets&&!c.onglets.includes(A.tab))return false;if(c.si&&!c.si(A))return false;return true}
+
+  let sideTop=0,userAt=0;
+  for(const ev of['wheel','touchmove','keydown','pointerdown'])side.addEventListener(ev,()=>{userAt=performance.now()},{passive:true});
+  side.addEventListener('scroll',()=>{const now=performance.now();if(side.scrollTop===0&&sideTop>0&&now-userAt>400){side.scrollTop=sideTop;return}sideTop=side.scrollTop});
+  function guardScroll(){if(side.scrollTop===0&&sideTop>0&&performance.now()-userAt>400)side.scrollTop=sideTop}
+  const setH=(e,v)=>{if(e.hidden!==v)e.hidden=v};
+  const setHTML=(e,v)=>{if(e._h!==v){e.innerHTML=v;e._h=v}};
+  function refreshSettings(){
+    const st=side.scrollTop; let num=0;
+    for(const g of groups){const v=vis(g.gc);setH(g.el,!v);if(v){num++;const t=String(num).padStart(2,'0');if(g.h.firstChild.textContent!==t)g.h.firstChild.textContent=t}
+      const visPs=[];
+      for(const ps of g.gc.presets||[]){const pv=vis(ps);setH(ps._btn,!pv);ps._btn.classList.remove('is-full');if(pv)visPs.push(ps._btn)}
+      if(visPs.length%2===1)visPs[visPs.length-1].classList.add('is-full');
+      for(const it of g.gc.items||[])if(it._box){setH(it._box,!vis(it));if(it.type==='note'&&typeof it.html==='function')setHTML(it._box.firstChild,it.html(A))}}
+    for(const id in items){const I=items[id];if(I._last!==A.p[id]){I.show(A.p[id]);I._last=A.p[id]}}
+    for(const P of Object.values(A.panels))setH(P.el,!vis(P.cfg));
+    const showT=typeof cfg.temps==='function'?cfg.temps(A):!!cfg.temps; setH(tr,!showT); if(!showT&&A.running)A.play(false);
+    if(side.scrollTop!==st)side.scrollTop=st;
+    requestAnimationFrame(()=>{if(side.scrollTop===0&&st>0)side.scrollTop=st});
+  }
+  A.refresh=refreshSettings;
+  A.set=(id,v,{silent=false}={})=>{A.p[id]=v;if(items[id]){items[id].show(v);items[id]._last=v}if(!silent&&cfg.change)cfg.change(A,id,v);refreshSettings();A.render()};
+  A.preset=ps=>{
+    A.play(false);A.cadrerTout();
+    for(const[k,v]of Object.entries(ps.valeurs||{})){A.p[k]=v;if(cfg.change)cfg.change(A,k,v)}
+    clearActivePresets();
+    if(ps._btn){ps._btn.classList.add('is-active');ps._btn.setAttribute('aria-pressed','true')}
+    refreshSettings();A.reset();if(ps.action)ps.action(A);if(ps.lecture)A.play(true);A.render();
+  };
+  A.enable=(id,on)=>{const b=document.getElementById('b_'+id);if(b)b.disabled=!on};
+
+  /* ---------- affichages ---------- */
+  const metricsCount=$('.ak-metrics-count',metricsWrap);
+  A.metrics=arr=>{
+    const L=(arr||[]).filter(Boolean),hh=L.some(m=>m.hint);
+    metrics.classList.toggle('has-h',hh);
+    metricsWrap.classList.toggle('has-items',L.length>0);
+    ak.classList.toggle('ak-has-metrics',L.length>0);
+    if(metricsCount.textContent!==String(L.length))metricsCount.textContent=String(L.length);
+    const html=L.map((m,i)=>`<div class="ak-metric${m.warn?' warn':''}${expandedMetrics.has(String(i))?' is-expanded':''}" data-idx="${i}" title="Cliquer pour développer / réduire"><div class="k">${m.label}</div><div class="v">${m.value}${m.unit?(m.unit==='°'?'°':`<span class="u">${m.unit}</span>`):''}</div>${m.hint?`<div class="h">${m.hint}</div>`:''}</div>`).join('');
+    if(metrics._h!==html){metrics.innerHTML=html;metrics._h=html}
+  };
+  A.insight=()=>{};
+  A.legend=arr=>{const html=(arr||[]).filter(Boolean).map(l=>`<span><i class="${l.dash?'dash':l.dot?'dot':''}" style="background:${l.c};--lc:${l.c}"></i>${l.label}</span>`).join('');if(legend._h!==html){legend.innerHTML=html;legend._h=html}};
+  A.clock=html=>{const c=$('.ak-clock',tr);if(c._h!==html){c.innerHTML=html;c._h=html}};
+  A.toast=m=>{toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastEl._h);toastEl._h=setTimeout(()=>toastEl.classList.remove('show'),1800)};
+  A.panelVisible=id=>!A.panels[id].el.hidden;
+
+  /* ---------- tailles ---------- */
+  function viewBox(P){
+    const {w,h,vx,vy,vz}=P;
+    P.node.setAttribute('viewBox',P.vue==='svg'?`${vx.toFixed(2)} ${vy.toFixed(2)} ${(w/vz).toFixed(2)} ${(h/vz).toFixed(2)}`:`0 0 ${w.toFixed(1)} ${h.toFixed(1)}`);
+  }
+  function measure(){
+    A.narrow=ak.clientWidth<=640; ak.style.setProperty('--ak-top',(top.offsetHeight+(tabs?tabs.offsetHeight:0))+'px');
+    if(A.narrow){if(metricsWrap.parentNode!==right||right.lastElementChild!==metricsWrap)right.append(metricsWrap)}
+    else{if(metricsWrap.parentNode!==right||right.firstElementChild!==metricsWrap)right.insertBefore(metricsWrap,side)}
+    A.k=ak.classList.contains('is-proj')?1.5:A.narrow?1:1.05;
+    for(const P of Object.values(A.panels)){
+      if(P.el.hidden)continue;
+      if(A.narrow){const w=P.el.clientWidth||ak.clientWidth;P.node.style.height=Math.round(w*(P.cfg.ratioTel??.8))+'px'}else P.node.style.height='';
+      const r=P.node.getBoundingClientRect(); P.w=Math.max(50,r.width); P.h=Math.max(50,r.height);
+      if(P.type==='canvas'){const d=window.devicePixelRatio||1;if(P.node.width!==Math.round(P.w*d)||P.node.height!==Math.round(P.h*d)){P.node.width=Math.round(P.w*d);P.node.height=Math.round(P.h*d)}P.ctx=P.node.getContext('2d');P.ctx.setTransform(d,0,0,d,0,0)}
+      else viewBox(P);
+    }
+  }
+  /* ---------- rendu ---------- */
+  let graphPanels=[];
+  const activeChartView=P=>P?.vue==='graphe'&&zoomed(P)?P:null;
+  function drawFrame(){
+    const frame={graphs:[],views:graphPanels.map(activeChartView),outputs:new Map()};
+    A._graphFrame=frame;
+    try{cfg.draw?.(A)}finally{A._graphFrame=null}
+    graphPanels=[];
+    for(const [P,output] of frame.outputs){
+      const graphs=[...output.html.matchAll(/<g data-ak-graph="(\d+)">/g)].map(m=>frame.graphs[+m[1]]).filter(Boolean);
+      output.graphs=graphs;
+      if(P.vue==='svg'||P.vue==='graphe'){
+        const vue=graphs.length?'graphe':'svg';
+        if(vue!==P.vue){P.vue=vue;resetView(P);viewBox(P)}
+        P.graphs=graphs;
+      }
+      const view=activeChartView(P);
+      for(const graph of graphs){
+        graphPanels[graph.id]=P;
+        if(graph.view!==view)frame.changed=true;
+      }
+    }
+    return frame;
+  }
+  function clipCharts(node,graphs){
+    const svgElement=tag=>document.createElementNS(node.namespaceURI,tag);
+    for(const graph of graphs){
+      const axes=node.querySelector(`[data-ak-graph="${graph.id}"]`);
+      if(!axes)continue;
+      const id='ak-cadre-'+graph.id, defs=svgElement('defs'),clip=svgElement('clipPath'),rect=svgElement('rect');
+      clip.id=id;
+      for(const [k,v] of Object.entries({x:graph.x0,y:graph.y0,width:graph.w,height:graph.h}))rect.setAttribute(k,v);
+      clip.append(rect);defs.append(clip);axes.append(defs);
+      let layer=null;
+      for(let next=axes.nextElementSibling;next&&!next.hasAttribute('data-ak-graph');){
+        const child=next;next=child.nextElementSibling;
+        if(child.localName==='defs'||child.hasAttribute('data-ak-hors-graphe')){layer=null;continue}
+        if(!layer){
+          layer=svgElement('g');
+          layer.setAttribute('clip-path',`url(#${id})`);
+          child.before(layer);
+        }
+        layer.append(child);
+      }
+    }
+  }
+  function writeSvg(P,html,graphs=[]){
+    if(P.node._h===html)return;
+    P.node.innerHTML=html;
+    P.node._h=html;
+    if(activeChartView(P))clipCharts(P.node,graphs);
+  }
+  A.renderNow=()=>{
+    A._dirty=false;measure();
+    let frame=drawFrame();
+    if(frame.changed)frame=drawFrame();
+    for(const [P,output] of frame.outputs)writeSvg(P,output.html,output.graphs);
+    syncScrub();guardScroll();
+  };
+  A.render=()=>{if(A._dirty)return;A._dirty=true;requestAnimationFrame(()=>{if(A._dirty)A.renderNow()})};
+  A.svg=(id,html)=>{
+    const P=A.panels[id];if(!P)return;
+    if(A._graphFrame)A._graphFrame.outputs.set(P,{html});
+    else writeSvg(P,html);
+  };
+
+  /* ---------- temps ---------- */
+  let last=0,rafGen=0;
+  const playBtn=$('.ak-play',tr);
+  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;const was=A.running;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(!on){rafGen++;return}if(!was){const gen=++rafGen;last=performance.now();requestAnimationFrame(now=>loop(now,gen))}};
+  function loop(now,gen){if(!A.running||gen!==rafGen)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(t=>loop(t,gen))}
+  A.stepOnce=()=>{A.play(false);if(cfg.step)cfg.step(A,cfg.pas??1/24);A.render()};
+  A.reset=()=>{A.play(false);A.t=0;if(cfg.reset)cfg.reset(A);A.render()};
+  $('.ak-speed',tr).onchange=e=>{A.speed=+e.target.value};A.speed=cfg.vitesse||1;
+
+  /* ---------- onglets ---------- */
+  A.setTab=i=>{if(!tabs||i<0||i>=cfg.onglets.length)return;A.play(false);A.tab=i;A.cadrerTout();clearActivePresets();$$('.ak-tab',tabs).forEach((b,j)=>b.setAttribute('aria-selected',String(j===i)));if(cfg.onglet)cfg.onglet(A,i);refreshSettings();A.render()};
+
+  /* ---------- thème, projection, plein écran ---------- */
+  A.setTheme=t=>{root.dataset.theme=t;writeStore(THEME_KEY,t);readColors();syncMenu();A.renderNow()};
+  A.setProj=on=>{
+    ak.classList.toggle('is-proj',on);
+    ak.classList.remove('drawer-open');
+    projButton.classList.toggle('on',on);
+    syncMenu();
+    A.render();
+  };
+  const acts={
+    play:()=>A.play(),step:()=>A.stepOnce(),reset:()=>A.reset(),
+    help:()=>{dlg.showModal()},theme:()=>A.setTheme(root.dataset.theme==='dark'?'light':'dark'),
+    image:()=>A.exportImage(),proj:()=>{
+      const projected=ak.classList.contains('is-proj');
+      A.setProj(!projected);
+      if(cfg.menuCommun&&projected&&A.narrow)ak.classList.add('drawer-open');
+    },
+    fs:()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>A.toast('Plein écran refusé par le navigateur'))},
+    settings:()=>{ak.classList.toggle('drawer-open');A.render()}
+  };
+  ak.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&acts[b.dataset.act])acts[b.dataset.act]()});
+  addEventListener('keydown',e=>{
+    if(dlg.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.target.matches('input,select,textarea'))return;
+    const k=e.key.toLowerCase(), custom=cfg.touches&&cfg.touches[k];
+    if(custom){e.preventDefault();custom(A);A.render();return}
+    if(k===' '&&!tr.hidden){e.preventDefault();acts.play()}
+    else if(k==='arrowright'&&!tr.hidden){e.preventDefault();acts.step()}
+    else if(k==='r'&&!tr.hidden)acts.reset();
+    else if(k==='h'||k==='?')acts.help();else if(k==='p')acts.proj();else if(k==='f')acts.fs();else if(k==='t')acts.theme();else if(k==='i')acts.image();
+    else if(k==='+'||k==='='||k==='-'||k==='0'){const P=(A._hover&&!A._hover.el.hidden&&A._hover.vue)?A._hover:Object.values(A.panels).find(q=>q.vue&&!q.el.hidden);if(P){e.preventDefault();if(k==='0')A.cadrer(P);else A.zoomer(P,k==='-'?.8:1.25)}}
+    else if(k==='escape'){ak.classList.remove('drawer-open');A.render()}
+    else if(/^[1-9]$/.test(k))A.setTab(+k-1);
+  });
+
+  /* ---------- vue : zoom, cadrage, déplacement ---------- */
+  const deplacable=P=>P.vue==='svg'||P.vue==='graphe';
+  function zoomed(P){
+    if(P.vue==='interne')return Math.abs(P.zoom-1)>1e-6;
+    if(!deplacable(P))return false;
+    const seuil=P.vue==='graphe'?1e-6:.5;
+    return Math.abs(P.vz-1)>1e-6||Math.abs(P.vx)>seuil||Math.abs(P.vy)>seuil;
+  }
+  const markZoom=P=>{if(P.tools)P.tools.classList.toggle('is-zoomed',zoomed(P))};
+  const graphAt=(P,x,y)=>P.graphs.find(g=>x>=g.x0&&x<=g.x0+g.w&&y>=g.y0&&y<=g.y0+g.h);
+  function resetView(P){P.vz=1;P.vx=P.vy=0;P.zoom=1;P.panX=P.panY=0;markZoom(P)}
+  A.zoomer=(P,f,px,py)=>{if(typeof P==='string')P=A.panels[P];if(!P||!P.vue)return;
+    if(P.vue==='interne')P.zoom=Math.max(.4,Math.min(5,P.zoom*f));
+    else{
+      if(P.vue==='graphe'){
+        const graph=graphAt(P,px,py);
+        px=graph?(px-graph.x0)/graph.w:.5;
+        py=graph?(py-graph.y0)/graph.h:.5;
+      }else{px=px??P.w/2;py=py??P.h/2}
+      const z=Math.max(.5,Math.min(8,P.vz*f)), delta=1/P.vz-1/z;
+      P.vx+=px*delta;P.vy+=py*delta;P.vz=z;
+    }
+    markZoom(P);A.render()};
+  A.deplacer=(P,dx,dy,px,py)=>{
+    if(!deplacable(P))return;
+    if(P.vue==='graphe'){const g=graphAt(P,px,py)||P.graphs[0];dx/=g.w;dy/=g.h}
+    P.vx-=dx/P.vz;P.vy-=dy/P.vz;markZoom(P);A.render()
+  };
+  A.cadrer=P=>{if(typeof P==='string')P=A.panels[P];if(!P)return;resetView(P);A.render()};
+  A.cadrerTout=()=>{for(const P of Object.values(A.panels))A.cadrer(P)};
+
+  function wire(P){const N=P.node,pts=new Map();let mode=null,h=null,last=null,pin=null;
+    const scr=e=>{const r=N.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+    const toV=s=>P.vue==='svg'?[P.vx+s[0]/P.vz,P.vy+s[1]/P.vz]:s;
+    const two=()=>{const[a,b]=[...pts.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}};
+    N.addEventListener('pointerdown',e=>{
+      const s=scr(e);A._hover=P;pts.set(e.pointerId,s);
+      if(pts.size===2&&P.vue){if(mode==='drag'&&h&&h.end)h.end(e);mode='pinch';h=null;pin=two();N.setPointerCapture(e.pointerId);e.preventDefault();return}
+      if(pts.size>1)return;
+      const[x,y]=toV(s);
+      if(deplacable(P)&&(e.shiftKey||e.button===1))mode='pan';
+      else{h=P._drags.find(d=>!d.hit||d.hit(x,y,e))||null;
+        if(h){mode='drag';if(h.start)h.start(x,y,e)}
+        else if(deplacable(P)&&zoomed(P))mode='pan';
+        else{mode=null;return}}
+      last=s;N.setPointerCapture(e.pointerId);e.preventDefault();A.render()});
+    N.addEventListener('pointermove',e=>{const s=scr(e);
+      if(!pts.has(e.pointerId)){if(e.pointerType==='mouse'){const[x,y]=toV(s);N.style.cursor=P._drags.some(d=>d.hit&&d.hit(x,y,e))?'grab':(deplacable(P)&&(e.shiftKey||zoomed(P)))?'move':''}return}
+      pts.set(e.pointerId,s);
+      if(mode==='pinch'&&pts.size>=2){const q=two();A.zoomer(P,q.d/pin.d,q.c[0],q.c[1]);A.deplacer(P,q.c[0]-pin.c[0],q.c[1]-pin.c[1],q.c[0],q.c[1]);pin=q;return}
+      if(mode==='pan'){A.deplacer(P,s[0]-last[0],s[1]-last[1],last[0],last[1]);last=s;return}
+      if(mode==='drag'&&h){const[x,y]=toV(s);h.move(x,y,e);A.render()}});
+    const end=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+      if(mode==='drag'&&h&&h.end)h.end(e);
+      if(pts.size===0){mode=null;h=null}else if(mode==='pinch'){mode='pan';last=[...pts.values()][0]}
+      A.render()};
+    N.addEventListener('pointerup',end);N.addEventListener('pointercancel',end);
+    if(P.vue){
+      N.addEventListener('wheel',e=>{if(A.narrow&&!e.ctrlKey)return;e.preventDefault();const s=scr(e);A.zoomer(P,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),s[0],s[1])},{passive:false});
+      N.addEventListener('dblclick',e=>{const[x,y]=toV(scr(e));if(!P._drags.some(d=>d.hit&&d.hit(x,y,e))&&zoomed(P))A.cadrer(P)});
+      N.addEventListener('pointerenter',()=>{A._hover=P});
+    }
+  }
+  for(const P of Object.values(A.panels))wire(P);
+  A.drag=(id,h)=>{A.panels[id]._drags.push(h)};
+
+  /* ---------- export image (toujours en thème clair) ---------- */
+  A.exportImage=async()=>{
+    const was=root.dataset.theme; root.dataset.theme='light'; readColors(); A.renderNow();
+    const vis=Object.values(A.panels).filter(P=>!P.el.hidden), base=pwrap.getBoundingClientRect(), sc=2;
+    const cv=document.createElement('canvas'); cv.width=Math.round(base.width*sc); cv.height=Math.round(base.height*sc);
+    const ctx=cv.getContext('2d'); ctx.fillStyle=A.C.card; ctx.fillRect(0,0,cv.width,cv.height);
+    const jobs=vis.map(P=>new Promise(res=>{const r=P.node.getBoundingClientRect(), x=(r.left-base.left)*sc, y=(r.top-base.top)*sc;
+      if(P.type==='canvas'){ctx.drawImage(P.node,x,y,r.width*sc,r.height*sc);res();return}
+      const clone=P.node.cloneNode(true); clone.setAttribute('width',r.width); clone.setAttribute('height',r.height);
+      const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(clone));
+      const im=new Image(); im.onload=()=>{ctx.drawImage(im,x,y,r.width*sc,r.height*sc);res()}; im.onerror=()=>res(); im.src=src;}));
+    await Promise.all(jobs);
+    root.dataset.theme=was; readColors(); A.renderNow();
+    const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
+  };
+
+  /* ---------- aide ---------- */
+  function buildHelp(){
+    const h=cfg.aide||{}, sec=(t,c)=>c?`<h4>${t}</h4>${/^\s*</.test(c)?c:`<p>${c}</p>`}`:'';
+    dlg.innerHTML=`<header><h3>Aide · ${cfg.titre}</h3><button class="mini" data-close>Fermer ✕</button></header><div class="db">
+    ${cfg.sousTitre?`<p class="ak-dlg-sub">${cfg.sousTitre}</p>`:''}${sec('Ce qu\'on voit',h.voit)}${sec('Ce qu\'on peut faire',h.faire)}${sec('Modèle et hypothèses',h.modele)}${sec('Lien avec le cours',h.cours)}${sec('Pour aller plus loin',h.plus)}
+    <h4>Raccourcis</h4><p>${cfg.temps?'<kbd>Espace</kbd> lecture / pause · <kbd>→</kbd> pas à pas · <kbd>R</kbd> recommencer · ':''}${tabs?`<kbd>1</kbd>–<kbd>${cfg.onglets.length}</kbd> onglets · `:''}<kbd>P</kbd> projection · <kbd>F</kbd> plein écran · <kbd>T</kbd> thème · <kbd>I</kbd> image · <kbd>H</kbd> aide${h.touches?' · '+h.touches:''}</p>
+    <p>Vue : molette, pincement ou <kbd>+</kbd> <kbd>−</kbd> pour zoomer · <kbd>Maj</kbd> + glisser, deux doigts, ou glisser une vue zoomée pour la déplacer · « Cadrer », <kbd>0</kbd> ou double clic : vue initiale · Double-clic sur un curseur : valeur par défaut.</p>
+    ${h.credits?`<h4>Crédits</h4><p>${h.credits}</p>`:''}</div>`;
+    dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg)dlg.close()});
+  }
+
+  /* ---------- démarrage ---------- */
+  buildSettings(); buildHelp(); readColors();
+  if(cfg.init)cfg.init(A);
+  refreshSettings(); A.reset();
+  new ResizeObserver(()=>A.render()).observe(ak);
+  return A;
+}
+
+window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
+})();
+
+</script>
+<script>
+
+// @titre Modèle d'Ising 2D — Transitions de phase, Wolff et hystérésis
+// @sortie ../Anim_Ising.html
+// @description Simulation interactive du modèle d'Ising 2D (Metropolis & clusters de Wolff) : domaines magnétiques, parois, énergie locale, percolation, gradient thermique T(x), renormalisation de Kadanoff, loi d'Allen-Cahn, balayage critique multi-tailles (|M|, C_v, χ, Onsager & Weiss) et hystérésis quantitatif M(B) avec impuretés et effet Barkhausen.
+'use strict';
+/* =====================================================================
+   TIPE · Modèle d'Ising 2D (Metropolis & Wolff)
+   Hamiltonien : H = -J ∑_{<i,j>} s_i s_j - B ∑_i s_i  (k_B = 1, |J| = 1)
+   Température critique exacte (Onsager, 1944) : T_c = 2 / ln(1 + √2) ≈ 2.2692.
+   - Onglet 1 : Domaines, parois, énergie locale, percolation, gradient T(x),
+                renormalisation de Kadanoff, corrélation G(r) & bulle R²(t).
+   - Onglet 2 : Balayage progressif multi-tailles (L = 16, 32, 64, 128),
+                |M|(T), C_v(T), χ(T), E(T) vs Onsager exact & champ moyen de Weiss.
+   - Onglet 3 : Cycle d'hystérésis M(B) quantitatif (M_r, B_c, aire ∮ M dB),
+                boucle de référence figée, impuretés gelées et audio Barkhausen.
+   ===================================================================== */
+const M = AnimKit.M, FM = AnimKit.fmt;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mv = (s, i, e) => M.v(s, i, e);
+
+const TC = 2 / Math.log(1 + Math.SQRT2); // ≈ 2.269185314
+const GRAD_TMIN = 1.05;
+const GRAD_TMAX = 3.75;
+
+const SWEEP_TS = [
+  1.0, 1.25, 1.5, 1.72, 1.9, 2.02, 2.1, 2.16, 2.21, 2.24,
+  TC, 2.30, 2.34, 2.40, 2.48, 2.60, 2.75, 2.95, 3.20, 3.50, 3.85, 4.0
+];
+
+// État du réseau (taille dynamique L)
+let L = 128;
+let N2 = L * L;
+let spins = new Int8Array(N2); // -1, +1, ou 0 (impureté non magnétique / lacune)
+let wolffQueue = new Int32Array(N2);
+let wolffVis = new Uint32Array(N2);
+let wolffStamp = 1;
+let lastClusterStamp = 0;
+let lastClusterSize = 0;
+let lastClusterTTL = 0;
+
+// Buffers amas / percolation
+let clusterId = new Int32Array(N2);
+let clusterSize = new Int32Array(N2);
+let clusterQ = new Int32Array(N2);
+let clusterDx = new Int16Array(N2);
+let clusterDy = new Int16Array(N2);
+let clusterStats = { largestId: -1, largestFrac: 0, percolates: false, count: 0 };
+
+// Buffers canvas hors-écran (principal + vignettes Kadanoff)
+let offCanvas = null, offCtx = null, offImg = null, offSize = 0;
+let kadCanvases = [null, null, null];
+let kadCtxs = [null, null, null];
+let kadImgs = [null, null, null];
+let kadSizes = [0, 0, 0];
+
+// Observables & historiques
+let lastObs = { mag: 0, stagg: 0, order: 0, energy: 0, wallFrac: 0, nMinus: 0, nActive: N2 };
+let hist = [];          // [{t, mag, order, energy, wallFrac, r2, B}]
+let corrData = [];      // [{r, g}]
+let xiEst = 0;
+let r2Fit = null;       // {a, b, t1, t2} pour R²(t) = a + b*t (b < 0)
+
+// Balayage critique (onglet 2)
+let phaseRuns = [];     // [{L, pts:[{T, absM, errM, cv, chi, energy}]}]
+let sweepJob = { active: false, queueL: [], L: 64, tIdx: 0, pts: [], prevL: 128 };
+
+// Hystérésis (onglet 3)
+let hystPts = [];       // [{B, M, phase}]
+let hystRef = null;     // {pts, label, area, Mr, Bc}
+let hystMetrics = { area: null, Mr: null, Bc: null };
+let hystPhase = 0;
+let currentB = 0;
+let sweeps = 0;
+
+// Interaction & UI
+let viewMap = { ox: 0, oy: 0, sc: 1 };
+let isPainting = false;
+let hoverCell = null;   // {x, y, px, py}
+let btnGraphToggle = null;
+
+// Audio Barkhausen (Web Audio API, initialisé à la demande)
+let audioCtx = null;
+let noiseBuf = null;
+
+// =====================================================================
+// Fonctions analytiques exactes (Onsager & champ moyen de Weiss)
+// =====================================================================
+function onsagerM(T) {
+  if (T >= TC) return 0;
+  const sh = Math.sinh(2 / T);
+  const v = 1 - 1 / (sh * sh * sh * sh);
+  return v > 0 ? Math.pow(v, 0.125) : 0;
+}
+
+function ellipticK(k) {
+  if (k >= 1 - 1e-12) return 22;
+  let a = 1;
+  let b = Math.sqrt(Math.max(0, 1 - k * k));
+  for (let i = 0; i < 12; i++) {
+    const an = 0.5 * (a + b);
+    const bn = Math.sqrt(a * b);
+    a = an;
+    b = bn;
+    if (Math.abs(a - b) < 1e-12) break;
+  }
+  return Math.PI / (2 * a);
+}
+
+function onsagerU(T) {
+  const x = 2 / Math.max(0.08, T);
+  const sh = Math.sinh(x), ch = Math.cosh(x);
+  const th = sh / ch;
+  const factor = 2 * th * th - 1;
+  if (Math.abs(factor) < 1e-10) return -ch / sh;
+  const k = Math.min(1 - 1e-12, (2 * sh) / (ch * ch));
+  return -(ch / sh) * (1 + (2 / Math.PI) * factor * ellipticK(k));
+}
+
+function onsagerCv(T) {
+  if (Math.abs(T - TC) < 0.005) return NaN;
+  const h = 3e-4;
+  return (onsagerU(T + h) - onsagerU(T - h)) / (2 * h);
+}
+
+function weissM(T) {
+  if (T >= 4.0) return 0;
+  let m = Math.min(0.999, Math.sqrt(Math.max(1e-6, 3 * (1 - T / 4))));
+  const c = 4 / T;
+  for (let i = 0; i < 30; i++) {
+    const th = Math.tanh(c * m);
+    const f = th - m;
+    const df = c * (1 - th * th) - 1;
+    if (Math.abs(df) < 1e-9) break;
+    m = clamp(m - f / df, 0, 1);
+    if (Math.abs(f) < 1e-9) break;
+  }
+  return m;
+}
+
+function buildOnsagerMGrid() {
+  const pts = [];
+  for (let t = 1.0; t <= 2.18; t += 0.04) pts.push([t, onsagerM(t)]);
+  const fine = [2.20, 2.22, 2.24, 2.255, 2.263, 2.267, 2.2685, TC - 2e-4, TC];
+  for (const t of fine) pts.push([t, onsagerM(t)]);
+  pts.push([TC, 0], [4.0, 0]);
+  return pts;
+}
+
+function buildWeissMGrid() {
+  const pts = [];
+  for (let t = 1.0; t <= 3.92; t += 0.06) pts.push([t, weissM(t)]);
+  for (const t of [3.95, 3.98, 3.995, 4.0]) pts.push([t, weissM(t)]);
+  return pts;
+}
+
+function buildOnsagerUGrid() {
+  const pts = [];
+  for (let t = 1.0; t <= 4.01; t += 0.05) pts.push([t, onsagerU(t)]);
+  return pts;
+}
+
+function buildOnsagerCvGrid() {
+  const left = [], right = [];
+  for (let t = 1.0; t <= 2.22; t += 0.03) left.push([t, onsagerCv(t)]);
+  for (const t of [2.235, 2.248, 2.256, 2.262]) left.push([t, onsagerCv(t)]);
+  for (const t of [2.276, 2.282, 2.290, 2.305]) right.push([t, onsagerCv(t)]);
+  for (let t = 2.33; t <= 4.01; t += 0.04) right.push([t, onsagerCv(t)]);
+  return { left, right };
+}
+
+const ONS_M_CURVE = buildOnsagerMGrid();
+const WEISS_M_CURVE = buildWeissMGrid();
+const ONS_U_CURVE = buildOnsagerUGrid();
+const ONS_CV_CURVE = buildOnsagerCvGrid();
+
+// =====================================================================
+// Allocation & gestion du réseau
+// =====================================================================
+function allocateLattice(newL) {
+  const targetL = clamp(Math.round(newL || 128), 16, 192);
+  if (targetL === L && spins.length === targetL * targetL) return;
+  L = targetL;
+  N2 = L * L;
+  spins = new Int8Array(N2);
+  wolffQueue = new Int32Array(N2);
+  wolffVis = new Uint32Array(N2);
+  wolffStamp = 1;
+  lastClusterStamp = 0;
+  lastClusterSize = 0;
+  lastClusterTTL = 0;
+  clusterId = new Int32Array(N2);
+  clusterSize = new Int32Array(N2);
+  clusterQ = new Int32Array(N2);
+  clusterDx = new Int16Array(N2);
+  clusterDy = new Int16Array(N2);
+  offSize = 0;
+}
+
+function ensureOffCanvas() {
+  if (typeof document === 'undefined' || !document.createElement) return;
+  if (offCanvas && offSize === L) return;
+  offCanvas = document.createElement('canvas');
+  offCanvas.width = L;
+  offCanvas.height = L;
+  offCtx = offCanvas.getContext('2d');
+  if (offCtx && offCtx.createImageData) offImg = offCtx.createImageData(L, L);
+  offSize = L;
+}
+
+function ensureKadCanvas(level, size) {
+  if (typeof document === 'undefined' || !document.createElement) return null;
+  if (kadCanvases[level] && kadSizes[level] === size) return kadCanvases[level];
+  const cv = document.createElement('canvas');
+  cv.width = size;
+  cv.height = size;
+  const ctx = cv.getContext('2d');
+  kadCanvases[level] = cv;
+  kadCtxs[level] = ctx;
+  kadImgs[level] = ctx && ctx.createImageData ? ctx.createImageData(size, size) : null;
+  kadSizes[level] = size;
+  return cv;
+}
+
+function tempAtX(x, T, gradOn) {
+  if (!gradOn) return T;
+  return GRAD_TMIN + (GRAD_TMAX - GRAD_TMIN) * (x / Math.max(1, L - 1));
+}
+
+function computeObs(B, J, gradOn) {
+  let mSum = 0, stSum = 0, eSum = 0, nActive = 0, nMinus = 0;
+  let activeBonds = 0, frustBonds = 0;
+  for (let y = 0; y < L; y++) {
+    const row = y * L;
+    const rowDown = ((y + 1) % L) * L;
+    for (let x = 0; x < L; x++) {
+      const s = spins[row + x];
+      if (s === 0) continue;
+      nActive++;
+      if (s < 0) nMinus++;
+      mSum += s;
+      stSum += ((x + y) & 1) ? -s : s;
+      eSum -= B * s;
+      // Liaison droite (ouverte en x si gradient thermique actif)
+      if (!gradOn || x + 1 < L) {
+        const sr = spins[row + ((x + 1) % L)];
+        if (sr !== 0) {
+          const js = J * s * sr;
+          eSum -= js;
+          activeBonds++;
+          if (js < 0) frustBonds++;
+        }
+      }
+      // Liaison bas (périodique en y)
+      const sd = spins[rowDown + x];
+      if (sd !== 0) {
+        const js = J * s * sd;
+        eSum -= js;
+        activeBonds++;
+        if (js < 0) frustBonds++;
+      }
+    }
+  }
+  const denom = Math.max(1, nActive);
+  const mag = mSum / denom;
+  const stagg = stSum / denom;
+  return {
+    mag,
+    stagg,
+    order: J > 0 ? mag : stagg,
+    energy: eSum / denom,
+    wallFrac: activeBonds > 0 ? frustBonds / activeBonds : 0,
+    nMinus,
+    nActive
+  };
+}
+
+function computeCorrelation(J) {
+  const rMax = Math.min(28, L >> 1);
+  const mRef = J > 0 ? lastObs.mag : lastObs.stagg;
+  const denom0 = Math.max(1e-4, 1 - mRef * mRef);
+  const out = [{ r: 0, g: 1 }];
+  for (let r = 1; r <= rMax; r++) {
+    let sum = 0, cnt = 0;
+    const signR = J < 0 && (r & 1) ? -1 : 1;
+    // Échantillonnage rapide sur toutes les lignes/colonnes (ou pas de 2 si L >= 128)
+    const stride = L >= 128 ? 2 : 1;
+    for (let y = 0; y < L; y += stride) {
+      const row = y * L;
+      const rowR = ((y + r) % L) * L;
+      for (let x = 0; x < L; x += stride) {
+        const s = spins[row + x];
+        if (s === 0) continue;
+        const sx = spins[row + ((x + r) % L)];
+        if (sx !== 0) { sum += signR * s * sx; cnt++; }
+        const sy = spins[rowR + x];
+        if (sy !== 0) { sum += signR * s * sy; cnt++; }
+      }
+    }
+    const raw = cnt > 0 ? (sum / cnt - mRef * mRef) : 0;
+    const g = clamp(raw / denom0, -0.25, 1.0);
+    out.push({ r, g });
+  }
+  corrData = out;
+
+  // Estimation de la longueur de corrélation ξ (passage à 1/e ou pente log sur r = 1..8)
+  const target = Math.exp(-1);
+  let xi = 0;
+  for (let i = 1; i < out.length; i++) {
+    if (out[i].g <= target) {
+      const g0 = out[i - 1].g, g1 = out[i].g;
+      const frac = g0 > g1 ? (g0 - target) / (g0 - g1) : 0;
+      xi = (i - 1) + frac;
+      break;
+    }
+  }
+  if (xi === 0 && out.length > 2) {
+    const gLast = out[out.length - 1].g;
+    xi = gLast > 0.05 ? -rMax / Math.log(Math.min(0.99, gLast)) : rMax;
+  }
+  xiEst = clamp(xi, 0, L);
+}
+
+function fitBubbleR2() {
+  const pts = [];
+  for (let i = 0; i < hist.length; i++) {
+    if (hist[i].r2 > 12) pts.push(hist[i]);
+  }
+  if (pts.length < 6) { r2Fit = null; return; }
+  let sx = 0, sy = 0, sxx = 0, sxy = 0;
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const x = pts[i].t, y = pts[i].r2;
+    sx += x; sy += y; sxx += x * x; sxy += x * y;
+  }
+  const det = n * sxx - sx * sx;
+  if (Math.abs(det) < 1e-9) { r2Fit = null; return; }
+  const b = (n * sxy - sx * sy) / det;
+  const a = (sy - b * sx) / n;
+  r2Fit = { a, b, t1: pts[0].t, t2: pts[n - 1].t };
+}
+
+function computeClusters() {
+  clusterId.fill(-1);
+  let nextId = 0;
+  let largestId = -1, largestSize = 0;
+  let percolates = false;
+
+  for (let start = 0; start < N2; start++) {
+    if (clusterId[start] !== -1) continue;
+    const s0 = spins[start];
+    if (s0 === 0) continue;
+    const cid = nextId++;
+    let head = 0, tail = 0;
+    clusterQ[tail] = start;
+    clusterDx[tail] = 0;
+    clusterDy[tail] = 0;
+    tail++;
+    clusterId[start] = cid;
+
+    let minDx = 0, maxDx = 0, minDy = 0, maxDy = 0;
+    while (head < tail) {
+      const idx = clusterQ[head];
+      const dx = clusterDx[head];
+      const dy = clusterDy[head];
+      head++;
+      const x = idx % L;
+      const y = (idx - x) / L;
+      const row = y * L;
+
+      const n0 = row + (x + 1 === L ? 0 : x + 1);
+      if (clusterId[n0] === -1 && spins[n0] === s0) {
+        clusterId[n0] = cid;
+        const ndx = dx + 1;
+        if (ndx > maxDx) maxDx = ndx;
+        clusterQ[tail] = n0; clusterDx[tail] = ndx; clusterDy[tail] = dy; tail++;
+      }
+      const n1 = row + (x === 0 ? L - 1 : x - 1);
+      if (clusterId[n1] === -1 && spins[n1] === s0) {
+        clusterId[n1] = cid;
+        const ndx = dx - 1;
+        if (ndx < minDx) minDx = ndx;
+        clusterQ[tail] = n1; clusterDx[tail] = ndx; clusterDy[tail] = dy; tail++;
+      }
+      const n2 = (y + 1 === L ? 0 : y + 1) * L + x;
+      if (clusterId[n2] === -1 && spins[n2] === s0) {
+        clusterId[n2] = cid;
+        const ndy = dy + 1;
+        if (ndy > maxDy) maxDy = ndy;
+        clusterQ[tail] = n2; clusterDx[tail] = dx; clusterDy[tail] = ndy; tail++;
+      }
+      const n3 = (y === 0 ? L - 1 : y - 1) * L + x;
+      if (clusterId[n3] === -1 && spins[n3] === s0) {
+        clusterId[n3] = cid;
+        const ndy = dy - 1;
+        if (ndy < minDy) minDy = ndy;
+        clusterQ[tail] = n3; clusterDx[tail] = dx; clusterDy[tail] = ndy; tail++;
+      }
+    }
+    clusterSize[cid] = tail;
+    if (tail > largestSize) {
+      largestSize = tail;
+      largestId = cid;
+    }
+    if (maxDx - minDx >= L - 1 || maxDy - minDy >= L - 1) {
+      percolates = true;
+    }
+  }
+  clusterStats = {
+    largestId,
+    largestFrac: lastObs.nActive > 0 ? largestSize / lastObs.nActive : 0,
+    percolates,
+    count: nextId
+  };
+}
+
+function initLattice(a, mode) {
+  allocateLattice(a.p.gridSize);
+  ensureOffCanvas();
+  const initM = mode || (a.tab === 2 ? 'plus' : a.p.initState);
+  const impProb = clamp((a.p.impRate || 0) / 100, 0, 0.35);
+  const J = a.p.couplage || 1;
+
+  for (let i = 0; i < N2; i++) {
+    if (impProb > 0 && Math.random() < impProb) {
+      spins[i] = 0;
+      continue;
+    }
+    if (initM === 'plus') {
+      spins[i] = 1;
+    } else if (initM === 'minus') {
+      spins[i] = -1;
+    } else if (initM === 'bubble') {
+      const x = i % L, y = (i - x) / L;
+      spins[i] = Math.hypot(x - L * 0.5, y - L * 0.5) < L * 0.25 ? -1 : 1;
+    } else if (initM === 'neel') {
+      const x = i % L, y = (i - x) / L;
+      spins[i] = ((x + y) & 1) ? -1 : 1;
+    } else {
+      spins[i] = Math.random() < 0.5 ? 1 : -1;
+    }
+  }
+
+  sweeps = 0;
+  hystPhase = 0;
+  lastClusterTTL = 0;
+  lastClusterSize = 0;
+  r2Fit = null;
+  hystMetrics = { area: null, Mr: null, Bc: null };
+  currentB = a.tab === 2 ? a.p.Bamp : (a.tab === 1 ? 0 : a.p.Bext);
+  const gradOn = a.tab === 0 && !!a.p.gradT;
+  lastObs = computeObs(currentB, J, gradOn);
+
+  hist = [{
+    t: 0,
+    mag: lastObs.mag,
+    order: lastObs.order,
+    energy: lastObs.energy,
+    wallFrac: lastObs.wallFrac,
+    r2: lastObs.nMinus / Math.PI,
+    B: currentB
+  }];
+  hystPts = [];
+  if (a.tab === 2) hystPts.push({ B: currentB, M: lastObs.mag, phase: 0 });
+  if (a.tab === 0 && a.p.graphe1 === 'corr') computeCorrelation(J);
+}
+
+// =====================================================================
+// Dynamiques Monte Carlo : Metropolis (damier aléatoire) & Wolff (clusters)
+// =====================================================================
+function metropolisSweep(T, B, J, nSweeps, gradOn) {
+  if (!gradOn) {
+    const beta = 1 / Math.max(0.05, T);
+    // Table d'acceptation pour s ∈ {-1,+1} et nbSum ∈ {-4,-3,-2,-1,0,1,2,3,4} (lacunes possibles!)
+    const probPos = new Float64Array(9);
+    const probNeg = new Float64Array(9);
+    for (let k = 0; k < 9; k++) {
+      const nbSum = k - 4;
+      const dE_pos = 2 * (J * nbSum + B);
+      const dE_neg = -2 * (J * nbSum + B);
+      probPos[k] = dE_pos <= 0 ? 1 : Math.exp(-beta * dE_pos);
+      probNeg[k] = dE_neg <= 0 ? 1 : Math.exp(-beta * dE_neg);
+    }
+
+    for (let sw = 0; sw < nSweeps; sw++) {
+      // Ordre de parité tiré au sort pour éviter tout cycle parasite de période 2
+      const p0 = Math.random() < 0.5 ? 0 : 1;
+      for (let step = 0; step < 2; step++) {
+        const parity = step === 0 ? p0 : 1 - p0;
+        for (let y = 0; y < L; y++) {
+          const up = ((y - 1 + L) % L) * L;
+          const dn = ((y + 1) % L) * L;
+          const row = y * L;
+          const x0 = (y + parity) & 1;
+          for (let x = x0; x < L; x += 2) {
+            const i = row + x;
+            const s = spins[i];
+            if (s === 0) continue;
+            const nb = spins[row + ((x - 1 + L) % L)] + spins[row + ((x + 1) % L)] + spins[up + x] + spins[dn + x];
+            const pAcc = s > 0 ? probPos[nb + 4] : probNeg[nb + 4];
+            if (pAcc >= 1 || Math.random() < pAcc) spins[i] = -s;
+          }
+        }
+      }
+    }
+    return;
+  }
+
+  // Mode gradient thermique T(x) : bords ouverts en x, périodiques en y
+  const betas = new Float64Array(L);
+  for (let x = 0; x < L; x++) betas[x] = 1 / Math.max(0.05, tempAtX(x, T, true));
+
+  for (let sw = 0; sw < nSweeps; sw++) {
+    const p0 = Math.random() < 0.5 ? 0 : 1;
+    for (let step = 0; step < 2; step++) {
+      const parity = step === 0 ? p0 : 1 - p0;
+      for (let y = 0; y < L; y++) {
+        const up = ((y - 1 + L) % L) * L;
+        const dn = ((y + 1) % L) * L;
+        const row = y * L;
+        const x0 = (y + parity) & 1;
+        for (let x = x0; x < L; x += 2) {
+          const i = row + x;
+          const s = spins[i];
+          if (s === 0) continue;
+          const sl = x > 0 ? spins[row + x - 1] : 0;
+          const sr = x + 1 < L ? spins[row + x + 1] : 0;
+          const nb = sl + sr + spins[up + x] + spins[dn + x];
+          const dE = 2 * s * (J * nb + B);
+          if (dE <= 0 || Math.random() < Math.exp(-betas[x] * dE)) spins[i] = -s;
+        }
+      }
+    }
+  }
+}
+
+function wolffSingleCluster(T, J) {
+  const pAdd = 1 - Math.exp(-2 / Math.max(0.05, T));
+  let seed = -1;
+  for (let tries = 0; tries < 64; tries++) {
+    const idx = (Math.random() * N2) | 0;
+    if (spins[idx] !== 0) { seed = idx; break; }
+  }
+  if (seed < 0) return 0;
+
+  wolffStamp++;
+  if (wolffStamp >= 0x7fffffff) {
+    wolffVis.fill(0);
+    wolffStamp = 1;
+  }
+  const stamp = wolffStamp;
+  let head = 0, tail = 0;
+  wolffQueue[tail++] = seed;
+  wolffVis[seed] = stamp;
+
+  while (head < tail) {
+    const idx = wolffQueue[head++];
+    const oldS = spins[idx];
+    spins[idx] = -oldS;
+    const matchS = J > 0 ? oldS : -oldS;
+    const x = idx % L;
+    const y = (idx - x) / L;
+    const row = y * L;
+
+    const n0 = row + (x + 1 === L ? 0 : x + 1);
+    const n1 = row + (x === 0 ? L - 1 : x - 1);
+    const n2 = (y + 1 === L ? 0 : y + 1) * L + x;
+    const n3 = (y === 0 ? L - 1 : y - 1) * L + x;
+
+    if (wolffVis[n0] !== stamp && spins[n0] === matchS && Math.random() < pAdd) { wolffVis[n0] = stamp; wolffQueue[tail++] = n0; }
+    if (wolffVis[n1] !== stamp && spins[n1] === matchS && Math.random() < pAdd) { wolffVis[n1] = stamp; wolffQueue[tail++] = n1; }
+    if (wolffVis[n2] !== stamp && spins[n2] === matchS && Math.random() < pAdd) { wolffVis[n2] = stamp; wolffQueue[tail++] = n2; }
+    if (wolffVis[n3] !== stamp && spins[n3] === matchS && Math.random() < pAdd) { wolffVis[n3] = stamp; wolffQueue[tail++] = n3; }
+  }
+
+  lastClusterStamp = stamp;
+  lastClusterSize = tail;
+  lastClusterTTL = 1.0;
+  return tail;
+}
+
+function wolffAdvance(T, J, targetSweeps) {
+  const nAct = Math.max(1, lastObs.nActive);
+  const budgetSpins = Math.max(1, targetSweeps * nAct * 0.45);
+  const maxClusters = Math.max(2, Math.min(80, Math.round(targetSweeps * 14)));
+  let flipped = 0, clusters = 0;
+  while (flipped < budgetSpins && clusters < maxClusters) {
+    const sz = wolffSingleCluster(T, J);
+    if (sz <= 0) break;
+    flipped += sz;
+    clusters++;
+  }
+  return Math.max(1, Math.round(flipped / nAct));
+}
+
+// =====================================================================
+// Balayage critique progressif multi-tailles (onglet 2)
+// =====================================================================
+function startPhaseSweep(a, sizesQueue) {
+  const queue = sizesQueue && sizesQueue.length ? [...sizesQueue] : [a.p.gridSize];
+  if (!a.p.showGraph) {
+    a.p.showGraph = true;
+    syncGraphButton(a);
+  }
+  sweepJob = {
+    active: true,
+    queueL: queue,
+    L: queue.shift(),
+    tIdx: 0,
+    pts: [],
+    prevL: a.p.gridSize
+  };
+  a.p.gridSize = sweepJob.L;
+  allocateLattice(sweepJob.L);
+  ensureOffCanvas();
+  // Départ ordonné à basse température pour chauffer progressivement
+  const impProb = clamp((a.p.impRate || 0) / 100, 0, 0.35);
+  for (let i = 0; i < N2; i++) spins[i] = (impProb > 0 && Math.random() < impProb) ? 0 : 1;
+  a.p.T = SWEEP_TS[0];
+  if (a.refresh) a.refresh();
+  a.play(true);
+  a.toast(queue.length ? `Balayage multi-tailles lancé (L = ${sweepJob.L}…)` : `Balayage critique lancé (L = ${sweepJob.L})`);
+}
+
+function stepPhaseSweep(a) {
+  if (!sweepJob.active) return;
+  const T = SWEEP_TS[sweepJob.tIdx];
+  const J = a.p.couplage || 1;
+  a.p.T = T;
+
+  // Hybride Wolff + Metropolis : élimine le ralentissement critique à T_c et reste rapide à haute T
+  const scale = sweepJob.L <= 32 ? 1.0 : (sweepJob.L <= 64 ? 0.65 : 0.35);
+  const nWarm = Math.max(14, Math.round(36 * scale));
+  const nMeas = Math.max(26, Math.round(70 * scale));
+  for (let w = 0; w < nWarm; w++) {
+    wolffSingleCluster(T, J);
+    metropolisSweep(T, 0, J, 1, false);
+  }
+
+  let mAbsSum = 0, m2Sum = 0, eSum = 0, e2Sum = 0;
+  let mAbs2Sum = 0;
+  const nAct = Math.max(1, lastObs.nActive);
+
+  for (let m = 0; m < nMeas; m++) {
+    wolffSingleCluster(T, J);
+    metropolisSweep(T, 0, J, 1, false);
+    const o = computeObs(0, J, false);
+    const am = Math.abs(o.order);
+    const etot = o.energy * o.nActive;
+    mAbsSum += am;
+    mAbs2Sum += am * am;
+    m2Sum += o.order * o.order;
+    eSum += etot;
+    e2Sum += etot * etot;
+  }
+
+  const absM = mAbsSum / nMeas;
+  const mVar = Math.max(0, mAbs2Sum / nMeas - absM * absM);
+  const errM = Math.sqrt(mVar / nMeas);
+  const eMean = eSum / nMeas;
+  const eVar = Math.max(0, e2Sum / nMeas - eMean * eMean);
+  const cv = eVar / (nAct * T * T);
+  const chi = (nAct / T) * Math.max(0, m2Sum / nMeas - absM * absM);
+  const energy = eMean / nAct;
+
+  sweepJob.pts.push({ T, absM, errM, cv, chi, energy });
+  lastObs = computeObs(0, J, false);
+  sweeps += nWarm + nMeas;
+
+  // Mise à jour en direct de la courbe courante dans phaseRuns
+  const existingIdx = phaseRuns.findIndex(r => r.L === sweepJob.L);
+  const runObj = { L: sweepJob.L, pts: sweepJob.pts.slice() };
+  if (existingIdx >= 0) phaseRuns[existingIdx] = runObj;
+  else {
+    phaseRuns.push(runObj);
+    if (phaseRuns.length > 4) phaseRuns.shift();
+  }
+
+  sweepJob.tIdx++;
+  if (sweepJob.tIdx >= SWEEP_TS.length) {
+    if (sweepJob.queueL.length > 0) {
+      sweepJob.L = sweepJob.queueL.shift();
+      sweepJob.tIdx = 0;
+      sweepJob.pts = [];
+      a.p.gridSize = sweepJob.L;
+      allocateLattice(sweepJob.L);
+      ensureOffCanvas();
+      const impProb = clamp((a.p.impRate || 0) / 100, 0, 0.35);
+      for (let i = 0; i < N2; i++) spins[i] = (impProb > 0 && Math.random() < impProb) ? 0 : 1;
+      a.p.T = SWEEP_TS[0];
+    } else {
+      sweepJob.active = false;
+      a.p.T = +TC.toFixed(2);
+      a.toast('Balayage critique terminé');
+    }
+  }
+  if (a.refresh) a.refresh();
+}
+
+// =====================================================================
+// Hystérésis : extraction de M_r, B_c, Aire ∮ M dB & audio Barkhausen
+// =====================================================================
+function updateHystMetrics() {
+  if (hystPts.length < 16 || hystPhase < 2 * Math.PI) {
+    hystMetrics = { area: null, Mr: null, Bc: null };
+    return;
+  }
+  const minPhase = hystPhase - 2 * Math.PI;
+  const cycle = [];
+  for (let i = 0; i < hystPts.length; i++) {
+    if (hystPts[i].phase >= minPhase) cycle.push(hystPts[i]);
+  }
+  if (cycle.length < 10) return;
+
+  let area = 0;
+  let mrSum = 0, mrCnt = 0;
+  let bcSum = 0, bcCnt = 0;
+
+  for (let i = 1; i < cycle.length; i++) {
+    const p0 = cycle[i - 1], p1 = cycle[i];
+    area += 0.5 * (p0.M + p1.M) * (p1.B - p0.B);
+    // Passage par B = 0 → rémanence M_r
+    if ((p0.B <= 0 && p1.B > 0) || (p0.B >= 0 && p1.B < 0)) {
+      const f = Math.abs(p1.B - p0.B) > 1e-9 ? -p0.B / (p1.B - p0.B) : 0.5;
+      mrSum += Math.abs(p0.M + f * (p1.M - p0.M));
+      mrCnt++;
+    }
+    // Passage par M = 0 → champ coercitif B_c
+    if ((p0.M <= 0 && p1.M > 0) || (p0.M >= 0 && p1.M < 0)) {
+      const f = Math.abs(p1.M - p0.M) > 1e-9 ? -p0.M / (p1.M - p0.M) : 0.5;
+      bcSum += Math.abs(p0.B + f * (p1.B - p0.B));
+      bcCnt++;
+    }
+  }
+
+  hystMetrics = {
+    area: Math.abs(area),
+    Mr: mrCnt > 0 ? mrSum / mrCnt : 0,
+    Bc: bcCnt > 0 ? bcSum / bcCnt : 0
+  };
+}
+
+function triggerBarkhausen(dM) {
+  const amp = clamp((Math.abs(dM) - 0.008) * 2.4, 0, 0.22);
+  if (amp <= 0.004) return;
+  try {
+    const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
+    if (!AC) return;
+    if (!audioCtx) {
+      audioCtx = new AC();
+      const len = Math.floor(audioCtx.sampleRate * 0.018);
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        const env = Math.exp(-i / (len * 0.25));
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = 900 + Math.min(2800, Math.abs(dM) * 9000);
+    filt.Q.value = 2.2;
+    const gain = audioCtx.createGain();
+    gain.gain.value = amp;
+    src.connect(filt);
+    filt.connect(gain);
+    gain.connect(audioCtx.destination);
+    src.start();
+  } catch (_) {}
+}
+
+// =====================================================================
+// Avancement pas à pas
+// =====================================================================
+function sampleHist(arr, tmin, maxPts = 420) {
+  const src = tmin > 0 ? arr.filter(q => q.t >= tmin) : arr;
+  if (src.length <= maxPts) return src;
+  const out = [];
+  const step = (src.length - 1) / (maxPts - 1);
+  for (let i = 0; i < maxPts; i++) out.push(src[Math.round(i * step)]);
+  return out;
+}
+
+function advance(a, dt) {
+  if (a.tab === 1 && sweepJob.active) {
+    stepPhaseSweep(a);
+    return;
+  }
+
+  const safeDt = Math.min(dt, 0.25);
+  const T = a.p.T;
+  const J = a.p.couplage || 1;
+  const gradOn = a.tab === 0 && !!a.p.gradT;
+  const nSw = Math.max(1, Math.round(a.p.vitesseMC * safeDt * 14));
+  const prevMag = lastObs.mag;
+
+  if (a.tab === 2) {
+    const omega = a.p.vBalayage * 0.52;
+    hystPhase += omega * safeDt;
+    currentB = a.p.Bamp * Math.cos(hystPhase);
+    metropolisSweep(T, currentB, J, nSw, false);
+    sweeps += nSw;
+    lastObs = computeObs(currentB, J, false);
+    hystPts.push({ B: currentB, M: lastObs.mag, phase: hystPhase });
+    // Conserver 1.65 périodes complètes quelle que soit la vitesse de balayage
+    const minPhase = hystPhase - 3.3 * Math.PI;
+    while (hystPts.length > 10 && hystPts[0].phase < minPhase) hystPts.shift();
+    updateHystMetrics();
+    if (a.p.sonBarkhausen && a.running) triggerBarkhausen(lastObs.mag - prevMag);
+  } else {
+    currentB = a.tab === 1 ? 0 : a.p.Bext;
+    const canWolff = a.p.algo === 'wolff' && Math.abs(currentB) < 1e-4 && !gradOn;
+    if (canWolff) {
+      sweeps += wolffAdvance(T, J, nSw);
+    } else {
+      metropolisSweep(T, currentB, J, nSw, gradOn);
+      sweeps += nSw;
+      lastClusterTTL = Math.max(0, lastClusterTTL - 0.35);
+    }
+    lastObs = computeObs(currentB, J, gradOn);
+    if (a.tab === 0 && a.p.graphe1 === 'corr') computeCorrelation(J);
+  }
+
+  hist.push({
+    t: sweeps,
+    mag: lastObs.mag,
+    order: lastObs.order,
+    energy: lastObs.energy,
+    wallFrac: lastObs.wallFrac,
+    r2: lastObs.nMinus / Math.PI,
+    B: currentB
+  });
+  if (hist.length > 2200) hist = hist.filter((_, i) => i % 2 === 0 || i === hist.length - 1);
+  if (a.tab === 0 && a.p.graphe1 === 'r2') fitBubbleR2();
+}
+
+// =====================================================================
+// Pinceau interactif sur le réseau
+// =====================================================================
+function paintSpin(a, px, py) {
+  const gx = Math.floor((px - viewMap.ox) / viewMap.sc);
+  const gy = Math.floor((py - viewMap.oy) / viewMap.sc);
+  if (gx < 0 || gx >= L || gy < 0 || gy >= L) return;
+  const tool = a.p.outil;
+  const rad = Math.max(1, Math.round(a.p.rayonPinceau || 6));
+  const r2 = rad * rad;
+  for (let dy = -rad; dy <= rad; dy++) {
+    for (let dx = -rad; dx <= rad; dx++) {
+      if (dx * dx + dy * dy > r2) continue;
+      const xx = (gx + dx + L) % L;
+      const yy = (gy + dy + L) % L;
+      const idx = yy * L + xx;
+      if (tool === 'plus') spins[idx] = 1;
+      else if (tool === 'minus') spins[idx] = -1;
+      else if (tool === 'defect') spins[idx] = 0;
+      else if (tool === 'heat') {
+        if (spins[idx] !== 0) spins[idx] = Math.random() < 0.5 ? 1 : -1;
+      }
+    }
+  }
+  const J = a.p.couplage || 1;
+  const gradOn = a.tab === 0 && !!a.p.gradT;
+  lastObs = computeObs(currentB, J, gradOn);
+}
+
+const IC_GRAPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>';
+
+function syncGraphButton(a) {
+  if (!btnGraphToggle) return;
+  const open = !!a.p.showGraph;
+  btnGraphToggle.setAttribute('aria-pressed', String(open));
+  btnGraphToggle.classList.toggle('on', open);
+  btnGraphToggle.innerHTML = `${IC_GRAPH}<span>${open ? 'Courbes ▸' : '◂ Courbes'}</span>`;
+  btnGraphToggle.title = open ? 'Masquer les courbes pour agrandir la carte 2D (C)' : 'Afficher le panneau de courbes (C)';
+}
+
+// =====================================================================
+// Configuration AnimKit
+// =====================================================================
+const A = AnimKit.app({
+  code: '',
+  sommaire: 'divers',
+  partie: 'VioletImperial',
+  menuCommun: true,
+  chapitre: 'Physique statistique',
+  titre: 'Modèle d\'Ising 2D : transitions, Wolff & hystérésis',
+  sousTitre: 'Metropolis & Wolff · T<sub>c</sub> ≈ 2.269 · gradient T(x), Kadanoff, tailles finies & hystérésis M(B)',
+  onglets: ['Domaines & équilibre', 'Transition de phase (T<sub>c</sub>)', 'Cycle d\'hystérésis M(B)'],
+  temps: true,
+  pas: 0.12,
+  fichier: 'Ising',
+  panneaux: [
+    { id: 'scene', titre: 'Réseau 2D de spins (molette : zoom · glisser : vue/pinceau · C : courbes)', type: 'canvas', poids: 2.2, ratioTel: 1.0, zoom: true },
+    { id: 'graphe', titre: 'Courbes & observables', poids: 1, ratioTel: 0.82, si: a => a.p.showGraph }
+  ],
+  touches: {
+    c: a => { a.set('showGraph', !a.p.showGraph); a.toast(a.p.showGraph ? 'Courbes affichées' : 'Carte 2D agrandie'); },
+    w: a => {
+      const next = a.p.algo === 'wolff' ? 'metropolis' : 'wolff';
+      a.set('algo', next);
+      a.toast(next === 'wolff' ? 'Algorithme de Wolff (clusters)' : 'Algorithme de Metropolis');
+    },
+    g: a => {
+      if (a.tab !== 0) return;
+      a.set('gradT', !a.p.gradT);
+      a.toast(a.p.gradT ? 'Gradient thermique T(x) activé' : 'Température uniforme');
+    },
+    k: a => {
+      a.set('kadanoff', !a.p.kadanoff);
+      a.toast(a.p.kadanoff ? 'Renormalisation de Kadanoff affichée' : 'Vignettes Kadanoff masquées');
+    }
+  },
+  reglages: [
+    {
+      titre: 'Situations',
+      presets: [
+        { label: 'Ferromagnétique (T = 1.5)', valeurs: { T: 1.5, Bext: 0, initState: 'random', algo: 'metropolis', couplage: 1, gradT: false, vue: 'spins', graphe1: 'E', kadanoff: false, impRate: 0, vitesseMC: 1.5 }, onglets: [0], lecture: true },
+        { label: 'Point critique + Wolff', valeurs: { T: 2.27, Bext: 0, initState: 'random', algo: 'wolff', couplage: 1, gradT: false, vue: 'spins', graphe1: 'corr', kadanoff: true, impRate: 0, vitesseMC: 1.2 }, onglets: [0], lecture: true },
+        { label: 'Gradient T(x) (ferro → para)', valeurs: { T: 2.27, Bext: 0, initState: 'random', algo: 'metropolis', couplage: 1, gradT: true, vue: 'spins', graphe1: 'E', kadanoff: false, impRate: 0, vitesseMC: 2.0 }, onglets: [0], lecture: true },
+        { label: 'Bulle inversée (Allen-Cahn)', valeurs: { T: 1.55, Bext: 0, initState: 'bubble', algo: 'metropolis', couplage: 1, gradT: false, vue: 'walls', graphe1: 'r2', kadanoff: false, impRate: 0, vitesseMC: 1.5 }, onglets: [0], lecture: true },
+        { label: `Percolation à ${mv('T', 'c')}`, valeurs: { T: 2.27, Bext: 0, initState: 'random', algo: 'wolff', couplage: 1, gradT: false, vue: 'clusters', graphe1: 'corr', kadanoff: false, impRate: 0, vitesseMC: 1.0 }, onglets: [0], lecture: true },
+        { label: 'Antiferro (J = −1)', valeurs: { T: 1.6, Bext: 0, initState: 'random', algo: 'metropolis', couplage: -1, gradT: false, vue: 'walls', graphe1: 'E', kadanoff: false, impRate: 0, vitesseMC: 1.8 }, onglets: [0], lecture: true },
+        { label: `Point critique ${mv('T', 'c')}`, valeurs: { T: 2.27, algo: 'wolff', couplage: 1, impRate: 0, showGraph: true, graphe2: 'cv', vitesseMC: 1.5 }, onglets: [1], lecture: true },
+        { label: 'Tailles finies (16 → 64)', valeurs: { algo: 'wolff', couplage: 1, impRate: 0, showGraph: true, graphe2: 'cv', showTheo: true }, onglets: [1], action: a => { phaseRuns = []; startPhaseSweep(a, [16, 32, 64]); } },
+        { label: `Hystérésis (T = 1.6 < ${mv('T', 'c')})`, valeurs: { T: 1.6, Bamp: 1.2, vBalayage: 0.9, impRate: 0, couplage: 1, showGraph: true, vitesseMC: 1.5 }, onglets: [2], lecture: true },
+        { label: 'Ancrage par impuretés (10 %)', valeurs: { T: 1.5, Bamp: 1.4, vBalayage: 0.9, impRate: 10, couplage: 1, vue: 'walls', showGraph: true, vitesseMC: 1.5 }, onglets: [2], lecture: true },
+        { label: 'Sans hystérésis (T = 3.2)', valeurs: { T: 3.2, Bamp: 1.2, vBalayage: 1.0, impRate: 0, couplage: 1, showGraph: true, vitesseMC: 1.5 }, onglets: [2], lecture: true }
+      ],
+      items: [
+        { id: 'T', label: `Température réduite ${mv('T')}`, min: 0.5, max: 4.5, step: 0.01, value: 2.27, unit: 'J/k<sub>B</sub>', si: a => !(a.tab === 0 && a.p.gradT) },
+        { id: 'Bext', label: `Champ magnétique ${mv('B')}`, min: -1.5, max: 1.5, step: 0.05, value: 0.0, onglets: [0] },
+        {
+          id: 'act_quench', type: 'boutons', onglets: [0], si: a => !a.p.gradT, items: [
+            { label: 'Trempe (T → 1.2)', action: a => { a.set('T', 1.2); a.toast('Trempe ferromagnétique : T = 1.2'); } },
+            { label: 'Chauffer (T → 4.0)', action: a => { a.set('T', 4.0); a.toast('Fusion paramagnétique : T = 4.0'); } },
+            { label: 'Inverser B', action: a => { a.set('Bext', +(-a.p.Bext).toFixed(2)); } }
+          ]
+        },
+        {
+          id: 'act_phase', type: 'boutons', onglets: [1], items: [
+            { label: 'Balayer T (L actuel)', action: a => startPhaseSweep(a, [a.p.gridSize]) },
+            { label: 'Comparer L = 16, 32, 64', action: a => { phaseRuns = []; startPhaseSweep(a, [16, 32, 64]); } },
+            { label: 'Effacer courbes', action: a => { sweepJob.active = false; phaseRuns = []; a.toast('Courbes effacées'); } }
+          ]
+        },
+        { id: 'Bamp', label: `Amplitude du champ ${mv('B', 'max')}`, min: 0.4, max: 2.2, step: 0.1, value: 1.2, onglets: [2] },
+        { id: 'vBalayage', label: 'Vitesse de balayage de B', min: 0.3, max: 3.0, step: 0.1, value: 0.9, onglets: [2] },
+        {
+          id: 'act_hyst', type: 'boutons', onglets: [2], items: [
+            {
+              label: 'Figer en référence',
+              action: a => {
+                if (hystPts.length < 10) { a.toast('Laissez le cycle se tracer d\'abord'); return; }
+                hystRef = {
+                  pts: hystPts.map(q => ({ B: q.B, M: q.M })),
+                  label: `T=${FM.fix(a.p.T, 2)} · v=${FM.fix(a.p.vBalayage, 1)}`,
+                  area: hystMetrics.area,
+                  Mr: hystMetrics.Mr,
+                  Bc: hystMetrics.Bc
+                };
+                a.toast('Boucle figée en référence');
+              }
+            },
+            { label: 'Effacer boucle', action: () => { hystPts = []; hystMetrics = { area: null, Mr: null, Bc: null }; } },
+            { label: 'Retirer réf.', action: () => { hystRef = null; } }
+          ]
+        }
+      ]
+    },
+    {
+      titre: 'Affichage & courbes',
+      items: [
+        { id: 'showGraph', type: 'check', label: 'Afficher les courbes (touche C)', value: true },
+        { id: 'vue', type: 'seg', label: 'Rendu du réseau', options: [['spins', 'Spins'], ['walls', 'Parois'], ['energy', 'Énergie'], ['clusters', 'Amas']], value: 'spins' },
+        {
+          id: 'palette', type: 'select', label: 'Palette de couleurs',
+          options: [
+            ['abyss', 'Abysses & Or (contraste élevé)'],
+            ['kerr', 'Microscopie de Kerr (Encre & Ivoire)'],
+            ['icefire', 'Glace & Braise (bipolaire)'],
+            ['emerald', 'Nuit & Émeraude'],
+            ['inferno', 'Obsidienne & Magma']
+          ],
+          value: 'abyss',
+          si: a => a.p.vue === 'spins'
+        },
+        { id: 'relief', type: 'check', label: 'Relief des bords de domaines', value: true, si: a => a.p.vue === 'spins' },
+        { id: 'kadanoff', type: 'check', label: 'Renormalisation de Kadanoff (2×, 4×, 8×)', value: false },
+        { id: 'gradT', type: 'check', label: 'Gradient thermique T(x) sur le réseau', value: false, onglets: [0] },
+        { id: 'graphe1', type: 'seg', label: 'Graphe inférieur', options: [['E', 'Énergie E(t)'], ['corr', 'Corrélation g(r)'], ['r2', 'Bulle R<sup>2</sup>(t)']], value: 'E', onglets: [0], si: a => a.p.showGraph },
+        { id: 'graphe2', type: 'seg', label: 'Graphe inférieur', options: [['cv', 'C<sub>v</sub>(T)'], ['chi', 'χ(T)'], ['E', 'Énergie E(T)']], value: 'cv', onglets: [1], si: a => a.p.showGraph },
+        { id: 'showTheo', type: 'check', label: 'Courbes théoriques (Onsager & Weiss)', value: true, onglets: [1], si: a => a.p.showGraph },
+        { id: 'sonBarkhausen', type: 'check', label: 'Audio effet Barkhausen', value: false, onglets: [2] }
+      ]
+    },
+    {
+      titre: 'Algorithme, réseau & pinceau',
+      items: [
+        { id: 'algo', type: 'seg', label: 'Algorithme Monte Carlo', options: [['metropolis', 'Metropolis'], ['wolff', 'Wolff (clusters)']], value: 'metropolis', onglets: [0, 1] },
+        {
+          id: 'note_wolff', type: 'note', onglets: [0],
+          si: a => a.p.algo === 'wolff' && (Math.abs(a.p.Bext) >= 1e-4 || a.p.gradT),
+          html: 'Wolff requiert B = 0 et T uniforme : bascule automatique sur Metropolis.'
+        },
+        { id: 'gridSize', type: 'select', label: 'Taille du réseau L × L', options: [[16, '16 × 16 (256 spins)'], [32, '32 × 32 (1 024 spins)'], [64, '64 × 64 (4 096 spins)'], [128, '128 × 128 (16 384 spins)'], [192, '192 × 192 (36 864 spins)']], value: 128, reinit: true },
+        { id: 'couplage', type: 'seg', label: 'Couplage J', options: [[1, 'Ferro (+1)'], [-1, 'Antiferro (−1)']], value: 1, onglets: [0, 1] },
+        { id: 'initState', type: 'seg', label: 'État initial', options: [['random', 'Aléatoire'], ['plus', 'Tout +1'], ['bubble', 'Bulle']], value: 'random', onglets: [0], reinit: true },
+        { id: 'impRate', label: 'Impuretés / lacunes', min: 0, max: 20, step: 1, value: 0, unit: '%', reinit: true },
+        { id: 'vitesseMC', label: 'Vitesse Monte Carlo', min: 0.3, max: 4.0, step: 0.1, value: 1.5 },
+        { id: 'outil', type: 'seg', label: 'Outil souris sur la carte', options: [['pan', 'Vue'], ['plus', '+1'], ['minus', '−1'], ['defect', 'Défaut'], ['heat', 'Laser']], value: 'pan' },
+        { id: 'rayonPinceau', label: 'Rayon du pinceau', min: 2, max: 16, step: 1, value: 6, unit: 'px', si: a => a.p.outil !== 'pan' },
+        { id: 'keepHist', type: 'check', label: 'Conserver tout l\'historique', value: true, onglets: [0, 2] }
+      ]
+    }
+  ],
+  aide: {
+    voit: 'Un réseau 2D périodique de L × L spins s<sub>i</sub> ∈ {−1, +1} (avec d\'éventuelles lacunes non magnétiques s<sub>i</sub> = 0). Les spins +1 sont bleus, les spins −1 sont ambre. En mode Wolff, le dernier amas retourné brille brièvement en cyan. Les courbes sont rétractables (bouton « Courbes » ou touche C) pour afficher la carte en très grand format.',
+    faire: '<ul><li><b>Onglet 1</b> : comparer <b>Metropolis</b> (ralentissement critique à T<sub>c</sub>) et <b>Wolff</b> (retournement d\'amas fractals). Activer <b>Gradient T(x)</b> pour voir simultanément ferro, T<sub>c</sub> et para ; activer <b>Kadanoff</b> pour constater l\'invariance d\'échelle à T<sub>c</sub> ; tester <b>Bulle inversée</b> avec le graphe R²(t) (loi d\'Allen-Cahn).</li><li><b>Onglet 2</b> : lancer <b>Comparer L = 16, 32, 64</b> pour voir le balayage progressif en direct et les effets de taille finie sur |M|(T), C<sub>v</sub>(T) et χ(T), face à la solution exacte d\'Onsager et au champ moyen de Weiss (T<sub>c</sub><sup>MF</sup> = 4).</li><li><b>Onglet 3</b> : mesurer M<sub>r</sub>, B<sub>c</sub> et l\'aire ∮ M dB, figer une boucle de référence pour comparer deux fréquences ou ajouter des impuretés (ancrage de parois et effet Barkhausen sonore).</li></ul>',
+    modele: '<p>Hamiltonien : H = −J ∑<sub>&lt;i,j&gt;</sub> s<sub>i</sub>s<sub>j</sub> − B ∑<sub>i</sub> s<sub>i</sub> (|J| = k<sub>B</sub> = 1). Metropolis accepte s<sub>i</sub> → −s<sub>i</sub> avec probabilité min(1, e<sup>−ΔE/T</sup>). Wolff construit à B = 0 un amas connecté en activant chaque liaison satisfaite avec probabilité p = 1 − e<sup>−2/T</sup> puis le retourne en bloc (bilan détaillé exact, sans ralentissement critique).</p><p>Résultats exacts d\'Onsager (B = 0, L → ∞) : T<sub>c</sub> = 2/ln(1 + √2) ≈ 2.2692, |M|(T) = [1 − sinh<sup>−4</sup>(2/T)]<sup>1/8</sup>, énergie interne U(T) via intégrale elliptique K(κ) et divergence logarithmique de C<sub>v</sub>(T).</p>',
+    cours: 'Pistes TIPE : loi d\'échelle de taille finie C<sub>v,max</sub>(L) ~ ln L et χ<sub>max</sub>(L) ~ L<sup>7/4</sup>, exposant dynamique z (Metropolis vs Wolff), décroissance R²(t) d\'une bulle par tension de ligne, aire du cycle d\'hystérésis en fonction de la fréquence du champ.',
+    touches: '<kbd>C</kbd> courbes · <kbd>W</kbd> Metropolis / Wolff · <kbd>G</kbd> gradient T(x) · <kbd>K</kbd> Kadanoff'
+  },
+  change(a, id) {
+    if (id === 'showGraph') syncGraphButton(a);
+    if (id === 'couplage' || id === 'gradT' || id === 'Bext') {
+      const J = a.p.couplage || 1;
+      const gradOn = a.tab === 0 && !!a.p.gradT;
+      currentB = a.tab === 2 ? currentB : (a.tab === 1 ? 0 : a.p.Bext);
+      lastObs = computeObs(currentB, J, gradOn);
+    }
+    if (id === 'graphe1' && a.p.graphe1 === 'corr') computeCorrelation(a.p.couplage || 1);
+    if (id === 'graphe1' && a.p.graphe1 === 'r2') fitBubbleR2();
+  },
+  init(a) {
+    allocateLattice(a.p.gridSize);
+    ensureOffCanvas();
+
+    // Bouton rétractable des courbes directement dans la barre de lecture
+    if (a.extra && a.extra.appendChild && typeof document !== 'undefined' && document.createElement) {
+      btnGraphToggle = document.createElement('button');
+      btnGraphToggle.type = 'button';
+      btnGraphToggle.className = 'ib';
+      btnGraphToggle.onclick = () => {
+        a.set('showGraph', !a.p.showGraph);
+      };
+      a.extra.appendChild(btnGraphToggle);
+      syncGraphButton(a);
+    }
+
+    // Suivi du survol sur le canvas (sonde + aperçu pinceau)
+    const node = a.panels.scene && a.panels.scene.node;
+    if (node && node.addEventListener) {
+      node.addEventListener('pointermove', e => {
+        const r = node.getBoundingClientRect();
+        const px = e.clientX - r.left, py = e.clientY - r.top;
+        const gx = Math.floor((px - viewMap.ox) / viewMap.sc);
+        const gy = Math.floor((py - viewMap.oy) / viewMap.sc);
+        if (gx >= 0 && gx < L && gy >= 0 && gy < L) {
+          hoverCell = { x: gx, y: gy, px, py };
+        } else {
+          hoverCell = null;
+        }
+        if (!a.running) a.render();
+      });
+      node.addEventListener('pointerleave', () => {
+        hoverCell = null;
+        if (!a.running) a.render();
+      });
+    }
+
+    let panLast = null;
+    a.drag('scene', {
+      hit(x, y, e) {
+        if (e && e.type === 'dblclick') return false;
+        const wantPan = a.p.outil === 'pan' || (e && (e.shiftKey || e.button === 1));
+        if (wantPan) return !(e && e.type === 'pointermove');
+        return x >= viewMap.ox && x <= viewMap.ox + L * viewMap.sc &&
+          y >= viewMap.oy && y <= viewMap.oy + L * viewMap.sc;
+      },
+      start(x, y, e) {
+        if (a.p.outil === 'pan' || (e && (e.shiftKey || e.button === 1))) {
+          panLast = [x, y];
+          isPainting = false;
+        } else {
+          panLast = null;
+          isPainting = true;
+          paintSpin(a, x, y);
+        }
+      },
+      move(x, y) {
+        if (panLast) {
+          const P = a.panels.scene;
+          P.panX = (P.panX || 0) + (x - panLast[0]);
+          P.panY = (P.panY || 0) + (y - panLast[1]);
+          panLast = [x, y];
+        } else if (isPainting) {
+          paintSpin(a, x, y);
+        }
+      },
+      end() { isPainting = false; panLast = null; }
+    });
+  },
+  onglet(a) {
+    sweepJob.active = false;
+    a.reset();
+    syncGraphButton(a);
+  },
+  reset(a) {
+    sweepJob.active = false;
+    initLattice(a);
+    syncGraphButton(a);
+  },
+  step(a, dt) { advance(a, dt); },
+  draw(a) {
+    syncGraphButton(a);
+    drawScene(a);
+    if (a.p.showGraph) drawGraph(a);
+    drawMetrics(a);
+    const algoTag = (a.tab !== 2 && a.p.algo === 'wolff' && Math.abs(currentB) < 1e-4 && !(a.tab === 0 && a.p.gradT)) ? 'Wolff' : 'Metropolis';
+    a.clock(sweepJob.active ? `Balayage L=${sweepJob.L} (${sweepJob.tIdx}/${SWEEP_TS.length})` : `${sweeps} balayages · ${algoTag}`);
+
+    if (a.p.vue === 'energy') {
+      a.legend([
+        { c: '#0d0820', label: 'e = −4 J (cœur)' },
+        { c: '#a82c58', label: 'e = 0 (paroi)' },
+        { c: '#fcf7a4', label: 'e = +4 J (excité)' }
+      ]);
+    } else if (a.p.vue === 'clusters') {
+      a.legend([
+        { c: clusterStats.percolates ? '#2de8ba' : '#facc3a', label: clusterStats.percolates ? 'Amas percolant (traversant)' : 'Plus grand amas' },
+        { c: '#38bdf8', label: 'Grands amas +1' },
+        { c: '#f59e0b', label: 'Grands amas −1' }
+      ]);
+    } else if (a.p.vue === 'walls') {
+      a.legend([
+        { c: '#ec4870', label: 'Paroi lisse (1 liaison)' },
+        { c: '#fb923c', label: 'Courbure (2 liaisons)' },
+        { c: '#fef9c3', label: 'Pointe / isolé (3–4)' }
+      ]);
+    } else {
+      const pal = SPIN_PALETTES[a.p.palette] || SPIN_PALETTES.abyss;
+      const leg = [
+        { c: pal.swatchUp, label: 'Spin +1 (↑)' },
+        { c: pal.swatchDn, label: 'Spin −1 (↓)' }
+      ];
+      if (a.p.algo === 'wolff' && a.tab !== 2) leg.push({ c: pal.swatchWolff, label: 'Dernier cluster Wolff' });
+      if (a.p.impRate > 0 || a.p.outil === 'defect') leg.push({ c: '#475569', label: 'Lacune (s = 0)' });
+      a.legend(leg);
+    }
+  }
+});
+
+// =====================================================================
+// Palettes haute lisibilité & rendu du réseau 2D (4 modes + Kadanoff)
+// =====================================================================
+const SPIN_PALETTES = {
+  abyss: {
+    // [cœur (4 amis), bord (3 amis), lisière (≤2 amis)]
+    up: [[15, 29, 58], [26, 56, 108], [52, 114, 196]],
+    dn: [[232, 160, 40], [246, 192, 78], [254, 232, 156]],
+    wolffUp: [56, 224, 255],
+    wolffDn: [255, 248, 196],
+    swatchUp: '#1b3d78',
+    swatchDn: '#f0b238',
+    swatchWolff: '#38e0ff'
+  },
+  kerr: {
+    up: [[15, 19, 28], [30, 38, 54], [64, 78, 104]],
+    dn: [[224, 216, 202], [240, 234, 222], [253, 250, 244]],
+    wolffUp: [96, 165, 250],
+    wolffDn: [253, 224, 71],
+    swatchUp: '#1e2636',
+    swatchDn: '#ebe4d6',
+    swatchWolff: '#60a5fa'
+  },
+  icefire: {
+    up: [[12, 42, 78], [18, 104, 166], [76, 204, 242]],
+    dn: [[148, 22, 52], [224, 52, 82], [254, 158, 164]],
+    wolffUp: [132, 246, 255],
+    wolffDn: [255, 222, 134],
+    swatchUp: '#1472b4',
+    swatchDn: '#e03452',
+    swatchWolff: '#84f6ff'
+  },
+  emerald: {
+    up: [[24, 15, 52], [58, 32, 112], [116, 68, 196]],
+    dn: [[16, 160, 116], [48, 212, 156], [164, 248, 214]],
+    wolffUp: [196, 136, 252],
+    wolffDn: [224, 252, 162],
+    swatchUp: '#4c2892',
+    swatchDn: '#28c48d',
+    swatchWolff: '#c488fc'
+  },
+  inferno: {
+    up: [[16, 12, 28], [44, 22, 66], [94, 40, 112]],
+    dn: [[222, 84, 22], [248, 148, 38], [254, 238, 150]],
+    wolffUp: [232, 124, 248],
+    wolffDn: [255, 252, 208],
+    swatchUp: '#3d1f5c',
+    swatchDn: '#f07c20',
+    swatchWolff: '#e87cf8'
+  }
+};
+
+// Palette Inferno haute dynamique pour l'énergie locale (-4, -2, 0, +2, +4)
+const ENERGY_PAL = [
+  [13, 8, 32],    // -4 J (cœur ordonné)
+  [68, 20, 106],  // -2 J (bord calme)
+  [168, 44, 88],  //  0 J (paroi)
+  [237, 120, 37], // +2 J (courbure / défaut)
+  [252, 247, 164] // +4 J (spin isolé excité)
+];
+
+// Filaments lumineux selon le nombre de liaisons frustrées (1, 2, 3, 4)
+const WALL_GLOW = [
+  [236, 72, 112],  // 1 liaison frustrée (paroi droite)
+  [251, 146, 60],  // 2 liaisons (angle / courbure)
+  [253, 224, 71],  // 3 liaisons (pointe)
+  [255, 252, 232]  // 4 liaisons (spin isolé)
+];
+
+// Teintes harmonieuses pour les amas (modulées par log(taille))
+const CLUSTER_HUES_UP = [
+  [56, 189, 248], [96, 165, 250], [129, 140, 248], [45, 212, 191], [59, 130, 246]
+];
+const CLUSTER_HUES_DN = [
+  [251, 191, 36], [249, 115, 22], [244, 114, 182], [251, 113, 133], [234, 179, 8]
+];
+
+function renderSpinTexture(a) {
+  if (!offImg || !offCtx) return false;
+  const d = offImg.data;
+  const dark = a.C.dark;
+  const vue = a.p.vue || 'spins';
+  const J = a.p.couplage || 1;
+  const gradOn = a.tab === 0 && !!a.p.gradT;
+  const pal = SPIN_PALETTES[a.p.palette] || SPIN_PALETTES.abyss;
+  const relief = a.p.relief !== false;
+  const showWolff = a.p.algo === 'wolff' && lastClusterTTL > 0.05 && lastClusterStamp > 0 && a.tab !== 2 && vue === 'spins';
+
+  const vac = dark ? [7, 10, 16] : [148, 163, 184];
+  const wallBgUp = dark ? [13, 21, 38] : [224, 233, 248];
+  const wallBgDn = dark ? [30, 22, 16] : [248, 236, 218];
+  const percCol = clusterStats.percolates ? [45, 232, 186] : [250, 204, 58];
+  const clusterBg = dark ? [11, 15, 24] : [238, 242, 248];
+  const logNorm = 1 / Math.log(Math.max(8, L * 3.5));
+
+  if (vue === 'clusters') computeClusters();
+
+  for (let y = 0; y < L; y++) {
+    const row = y * L;
+    const upR = ((y - 1 + L) % L) * L;
+    const dnR = ((y + 1) % L) * L;
+    for (let x = 0; x < L; x++) {
+      const i = row + x;
+      const s = spins[i];
+      const p = i * 4;
+      if (s === 0) {
+        d[p] = vac[0]; d[p + 1] = vac[1]; d[p + 2] = vac[2]; d[p + 3] = 255;
+        continue;
+      }
+
+      if (vue === 'spins') {
+        let c;
+        if (showWolff && wolffVis[i] === lastClusterStamp) {
+          c = s > 0 ? pal.wolffUp : pal.wolffDn;
+        } else if (relief) {
+          const sl = (!gradOn || x > 0) ? spins[row + ((x - 1 + L) % L)] : 0;
+          const sr = (!gradOn || x + 1 < L) ? spins[row + ((x + 1) % L)] : 0;
+          const aligned = (J * s * sl > 0 ? 1 : 0) + (J * s * sr > 0 ? 1 : 0) +
+            (J * s * spins[upR + x] > 0 ? 1 : 0) + (J * s * spins[dnR + x] > 0 ? 1 : 0);
+          const shade = aligned >= 4 ? 0 : (aligned === 3 ? 1 : 2);
+          c = s > 0 ? pal.up[shade] : pal.dn[shade];
+        } else {
+          c = s > 0 ? pal.up[1] : pal.dn[1];
+        }
+        d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+      } else if (vue === 'walls') {
+        const sl = (!gradOn || x > 0) ? spins[row + ((x - 1 + L) % L)] : 0;
+        const sr = (!gradOn || x + 1 < L) ? spins[row + ((x + 1) % L)] : 0;
+        const su = spins[upR + x];
+        const sd = spins[dnR + x];
+        const f = (sl !== 0 && J * s * sl < 0 ? 1 : 0) + (sr !== 0 && J * s * sr < 0 ? 1 : 0) +
+          (su !== 0 && J * s * su < 0 ? 1 : 0) + (sd !== 0 && J * s * sd < 0 ? 1 : 0);
+        const c = f > 0 ? WALL_GLOW[f - 1] : (s > 0 ? wallBgUp : wallBgDn);
+        d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+      } else if (vue === 'energy') {
+        const sl = (!gradOn || x > 0) ? spins[row + ((x - 1 + L) % L)] : 0;
+        const sr = (!gradOn || x + 1 < L) ? spins[row + ((x + 1) % L)] : 0;
+        const nb = sl + sr + spins[upR + x] + spins[dnR + x];
+        const eLoc = -J * s * nb; // -4..+4
+        const idxE = clamp(Math.round((eLoc + 4) * 0.5), 0, 4);
+        const c = ENERGY_PAL[idxE];
+        d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+      } else {
+        // Mode amas & percolation : luminosité pondérée par log(taille)
+        const cid = clusterId[i];
+        if (cid === clusterStats.largestId) {
+          d[p] = percCol[0]; d[p + 1] = percCol[1]; d[p + 2] = percCol[2]; d[p + 3] = 255;
+        } else {
+          const hues = s > 0 ? CLUSTER_HUES_UP : CLUSTER_HUES_DN;
+          const base = hues[(cid * 3) % hues.length];
+          const w = 0.24 + 0.72 * clamp(Math.log(clusterSize[cid] + 1) * logNorm, 0, 1);
+          d[p] = Math.round(clusterBg[0] + (base[0] - clusterBg[0]) * w);
+          d[p + 1] = Math.round(clusterBg[1] + (base[1] - clusterBg[1]) * w);
+          d[p + 2] = Math.round(clusterBg[2] + (base[2] - clusterBg[2]) * w);
+          d[p + 3] = 255;
+        }
+      }
+    }
+  }
+  offCtx.putImageData(offImg, 0, 0);
+  return true;
+}
+
+function renderKadanoffBlock(src, srcL, level, palName) {
+  const dstL = srcL >> 1;
+  if (dstL < 4) return null;
+  const dst = new Int8Array(dstL * dstL);
+  for (let y = 0; y < dstL; y++) {
+    const r0 = (2 * y) * srcL;
+    const r1 = (2 * y + 1) * srcL;
+    for (let x = 0; x < dstL; x++) {
+      const a = src[r0 + 2 * x];
+      const b = src[r0 + 2 * x + 1];
+      const c = src[r1 + 2 * x];
+      const e = src[r1 + 2 * x + 1];
+      const sum = a + b + c + e;
+      dst[y * dstL + x] = sum > 0 ? 1 : (sum < 0 ? -1 : (a !== 0 ? a : (b !== 0 ? b : 1)));
+    }
+  }
+  const cv = ensureKadCanvas(level, dstL);
+  const img = kadImgs[level];
+  const ctx = kadCtxs[level];
+  const pal = SPIN_PALETTES[palName] || SPIN_PALETTES.abyss;
+  if (cv && img && ctx) {
+    const d = img.data;
+    const up = pal.up[1];
+    const dn = pal.dn[1];
+    for (let i = 0; i < dst.length; i++) {
+      const col = dst[i] > 0 ? up : dn;
+      const p = i * 4;
+      d[p] = col[0]; d[p + 1] = col[1]; d[p + 2] = col[2]; d[p + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  return { arr: dst, size: dstL, canvas: cv };
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+function drawScene(a) {
+  const P = a.panels.scene, ctx = P.ctx, C = a.C;
+  if (!ctx || P.w < 10 || P.h < 10) return;
+  ctx.clearRect(0, 0, P.w, P.h);
+
+  const gradOn = a.tab === 0 && !!a.p.gradT;
+  const showKad = !!a.p.kadanoff && L >= 32;
+  const padTop = gradOn ? 24 : 8;
+  const padBot = 22;
+  const padSide = 8;
+
+  // Réserver une bande latérale propre pour les 3 vignettes Kadanoff si actif
+  const kadW = showKad ? Math.min(116, Math.max(72, P.w * 0.17)) : 0;
+  const availW = Math.max(60, P.w - 2 * padSide - (showKad ? kadW + 10 : 0));
+  const availH = Math.max(60, P.h - padTop - padBot);
+
+  const z = P.zoom || 1;
+  const baseSide = Math.min(availW, availH);
+  const side = baseSide * z;
+  const centerX = padSide + availW * 0.5;
+  const centerY = padTop + availH * 0.5;
+  const ox = centerX + (P.panX || 0) - side * 0.5;
+  const oy = centerY + (P.panY || 0) - side * 0.5;
+  const sc = side / L;
+  viewMap = { ox, oy, sc };
+
+  if (renderSpinTexture(a)) {
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(offCanvas, ox, oy, side, side);
+  }
+  ctx.strokeStyle = C.rule;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(ox, oy, side, side);
+
+  // Barre & ligne critique en mode Gradient thermique T(x)
+  if (gradOn) {
+    const gx0 = clamp(ox, 8, P.w - 40);
+    const gx1 = clamp(ox + side, gx0 + 40, P.w - 8);
+    const gw = gx1 - gx0;
+    const barY = Math.max(4, oy - 16);
+    const grad = ctx.createLinearGradient(gx0, 0, gx1, 0);
+    grad.addColorStop(0, C.cold || C.B);
+    grad.addColorStop((TC - GRAD_TMIN) / (GRAD_TMAX - GRAD_TMIN), '#c084fc');
+    grad.addColorStop(1, C.hot || C.F);
+    ctx.fillStyle = grad;
+    drawRoundedRect(ctx, gx0, barY, gw, 7, 3.5);
+    ctx.fill();
+
+    // Ligne verticale exacte à T = Tc
+    const xTc = ox + ((TC - GRAD_TMIN) / (GRAD_TMAX - GRAD_TMIN)) * side;
+    if (xTc > ox + 4 && xTc < ox + side - 4) {
+      ctx.save();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(xTc, oy);
+      ctx.lineTo(xTc, oy + side);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      drawRoundedRect(ctx, xTc - 38, oy + 6, 76, 20, 6);
+      ctx.fillStyle = 'rgba(12,16,26,0.78)';
+      ctx.fill();
+      ctx.font = `600 ${Math.max(11, 10.5 * a.k)}px ${AnimKit.FONT}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Tc = 2.269', xTc, oy + 16);
+      ctx.restore();
+    }
+
+    ctx.save();
+    ctx.font = `600 ${Math.max(10.5, 10 * a.k)}px ${AnimKit.FONT}`;
+    ctx.fillStyle = C.ink2;
+    ctx.textBaseline = 'bottom';
+    ctx.textAlign = 'left';
+    ctx.fillText(`T = ${FM.fix(GRAD_TMIN, 1)} (ferro)`, gx0, barY - 2);
+    ctx.textAlign = 'right';
+    ctx.fillText(`T = ${FM.fix(GRAD_TMAX, 1)} (para)`, gx1, barY - 2);
+    ctx.restore();
+  }
+
+  // Vignettes de renormalisation par blocs de Kadanoff (2×, 4×, 8×)
+  if (showKad) {
+    const kx = P.w - padSide - kadW;
+    const labels = ['Bloc 2×2', 'Bloc 4×4', 'Bloc 8×8'];
+    const gap = 8;
+    const boxS = Math.min(kadW, Math.floor((availH - 2 * gap - 54) / 3));
+    if (boxS >= 28) {
+      let curArr = spins, curL = L;
+      const startY = padTop + Math.max(0, (availH - (3 * (boxS + 18) + 2 * gap)) * 0.5);
+      ctx.save();
+      ctx.font = `600 ${Math.max(10.5, 10 * a.k)}px ${AnimKit.FONT}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      for (let lv = 0; lv < 3; lv++) {
+        const res = renderKadanoffBlock(curArr, curL, lv, a.p.palette);
+        if (!res || !res.canvas) break;
+        const bx = kx + (kadW - boxS) * 0.5;
+        const by = startY + lv * (boxS + 18 + gap) + 15;
+        ctx.fillStyle = C.ink2;
+        ctx.fillText(`${labels[lv]} (${res.size}²)`, bx + boxS * 0.5, by - 2);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(res.canvas, bx, by, boxS, boxS);
+        ctx.strokeStyle = C.rule;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, boxS, boxS);
+        curArr = res.arr;
+        curL = res.size;
+      }
+      ctx.restore();
+    }
+  }
+
+  // Aperçu du cercle de pinceau au survol
+  if (hoverCell && a.p.outil !== 'pan') {
+    const rPx = (a.p.rayonPinceau || 6) * sc;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(hoverCell.px, hoverCell.py, rPx, 0, Math.PI * 2);
+    ctx.strokeStyle = a.p.outil === 'plus' ? C.B : (a.p.outil === 'minus' ? C.E : (a.p.outil === 'heat' ? '#ff5268' : '#cbd5e1'));
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Jauge vectorielle élégante du champ magnétique B (si B ≠ 0 ou onglet 3)
+  if (Math.abs(currentB) > 0.02 || a.tab === 2) {
+    const gx = 12, gy = gradOn ? 32 : 12, gw = 64, gh = 92;
+    const cx = gx + gw * 0.5, cy = gy + 44;
+    ctx.save();
+    drawRoundedRect(ctx, gx, gy, gw, gh, 10);
+    ctx.fillStyle = C.dark ? 'rgba(18,22,32,0.84)' : 'rgba(255,255,255,0.90)';
+    ctx.fill();
+    ctx.strokeStyle = C.rule;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    const col = currentB >= 0 ? C.B : C.E;
+    const len = clamp(currentB / Math.max(1.2, a.p.Bamp || 1.5), -1, 1) * 26;
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + 10);
+    ctx.lineTo(cx, cy + 10 - len);
+    ctx.stroke();
+
+    // Pointe de flèche
+    if (Math.abs(len) > 4) {
+      const dir = len > 0 ? -1 : 1;
+      const tipY = cy + 10 - len;
+      ctx.beginPath();
+      ctx.moveTo(cx, tipY + dir * 4);
+      ctx.lineTo(cx - 5.5, tipY - dir * 4);
+      ctx.lineTo(cx + 5.5, tipY - dir * 4);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.font = `600 ${Math.max(11, 10.5 * a.k)}px ${AnimKit.FONT}`;
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(`B=${FM.fix(currentB, 2)}`, cx, gy + gh - 6);
+    ctx.restore();
+  }
+
+  // Mini-HUD discret sur la carte quand les courbes sont rétractées
+  if (!a.p.showGraph) {
+    const hudTxt = a.tab === 2 && hystMetrics.area !== null
+      ? `M = ${FM.fix(lastObs.mag, 2)}  ·  Mr = ${FM.fix(hystMetrics.Mr, 2)}  ·  Bc = ${FM.fix(hystMetrics.Bc, 2)}  ·  Aire = ${FM.fix(hystMetrics.area, 2)}`
+      : `M = ${FM.fix(lastObs.order, 2)}  ·  E = ${FM.fix(lastObs.energy, 2)} J  ·  T/Tc = ${FM.fix(a.p.T / TC, 2)}  ·  Parois ${FM.fix(lastObs.wallFrac * 100, 0)} %`;
+    ctx.save();
+    ctx.font = `600 ${Math.max(11.5, 10.8 * a.k)}px ${AnimKit.FONT}`;
+    const tw = ctx.measureText(hudTxt).width + 20;
+    const hx = Math.max(10, P.w - tw - 12 - (showKad ? kadW + 8 : 0));
+    const hy = gradOn ? 32 : 12;
+    drawRoundedRect(ctx, hx, hy, tw, 26, 99);
+    ctx.fillStyle = C.dark ? 'rgba(18,22,32,0.82)' : 'rgba(255,255,255,0.90)';
+    ctx.fill();
+    ctx.strokeStyle = C.rule;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(hudTxt, hx + tw * 0.5, hy + 13);
+    ctx.restore();
+  }
+
+  // Barre d'information en bas du canvas (sonde au survol ou résumé rapide)
+  ctx.save();
+  ctx.font = `500 ${Math.max(11, 10.5 * a.k)}px ${AnimKit.FONT}`;
+  ctx.fillStyle = C.ink2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  let statusTxt;
+  if (hoverCell) {
+    const i = hoverCell.y * L + hoverCell.x;
+    const s = spins[i];
+    const J = a.p.couplage || 1;
+    const row = hoverCell.y * L;
+    const sl = (!gradOn || hoverCell.x > 0) ? spins[row + ((hoverCell.x - 1 + L) % L)] : 0;
+    const sr = (!gradOn || hoverCell.x + 1 < L) ? spins[row + ((hoverCell.x + 1) % L)] : 0;
+    const su = spins[((hoverCell.y - 1 + L) % L) * L + hoverCell.x];
+    const sd = spins[((hoverCell.y + 1) % L) * L + hoverCell.x];
+    const eLoc = s === 0 ? 0 : -J * s * (sl + sr + su + sd) - currentB * s;
+    const sStr = s === 0 ? 'lacune (0)' : (s > 0 ? '+1 (↑)' : '−1 (↓)');
+    const tStr = gradOn ? ` · T(x) = ${FM.fix(tempAtX(hoverCell.x, a.p.T, true), 2)}` : '';
+    statusTxt = `Site (${hoverCell.x}, ${hoverCell.y}) · spin ${sStr} · e = ${FM.fix(eLoc, 1)} J${tStr}`;
+  } else if (a.p.vue === 'clusters') {
+    statusTxt = `Réseau ${L}×${L} · ${clusterStats.count} amas · plus grand : ${FM.fix(clusterStats.largestFrac * 100, 1)} % · percolation : ${clusterStats.percolates ? 'OUI (traversant)' : 'non'}`;
+  } else if (gradOn) {
+    statusTxt = `Gradient T(x) de ${FM.fix(GRAD_TMIN, 2)} à ${FM.fix(GRAD_TMAX, 2)} · pointillés : Tc = 2.269 · touche C : courbes`;
+  } else {
+    statusTxt = `Réseau ${L}×${L} · ${a.p.couplage < 0 ? 'antiferromagnétique (J = −1)' : 'ferromagnétique (J = +1)'} · survoler pour sonder · touche C : courbes`;
+  }
+  ctx.fillText(statusTxt, P.w * 0.5, P.h - 4);
+  ctx.restore();
+}
+
+// =====================================================================
+// Rendu SVG des courbes (onglets 1, 2 et 3)
+// =====================================================================
+const RUN_COLORS = ['#70a7ff', '#46e09e', '#ffa84c', '#ff6974'];
+const RUN_COLORS_LIGHT = ['#1b54c8', '#117a54', '#d46600', '#cc2936'];
+
+function drawGraph(a) {
+  const P = a.panels.graphe, S = a.S, C = a.C;
+  if (!P || P.w < 40 || P.h < 40) return;
+  const w = P.w, h = P.h;
+  const obs = lastObs;
+  const J = a.p.couplage || 1;
+  let svg = '';
+
+  if (a.tab === 1) {
+    // Onglet 2 : |M|(T) en haut (Onsager + Weiss + multi-tailles), C_v / χ / E en bas
+    const h1 = Math.max(108, h * 0.52);
+    const G1 = S.graph({
+      x: 10, y: 12, w: w - 20, h: h1 - 14,
+      xmin: 1.0, xmax: 4.05, ymin: 0, ymax: 1.08,
+      xlab: 'Température T', ylab: J > 0 ? '|M|(T)' : '|M_stagg|(T)', ny: 4
+    });
+    svg += S.clip('cl_is1', G1) + G1.svg;
+
+    if (a.p.showTheo) {
+      svg += S.curve(ONS_M_CURVE, G1, { c: C.pred, dash: '5,4', w: 1.6 });
+      svg += S.curve(WEISS_M_CURVE, G1, { c: C.E, dash: '2,4', w: 1.3, op: 0.8 });
+      svg += S.text(G1.X(3.96), G1.Y(0.46), 'Weiss (MF)', { anchor: 'end', size: 12, c: C.E });
+    }
+    svg += S.line(G1.X(TC), G1.y0, G1.X(TC), G1.y0 + G1.h, { c: C.F, dash: '4,4', w: 1.3 });
+    svg += S.text(G1.X(TC) + 5, G1.y0 + 14, `${S.v('T', 'c')} = 2.269`, { size: 12, c: C.F, weight: 600 });
+
+    const pal = C.dark ? RUN_COLORS : RUN_COLORS_LIGHT;
+    for (let r = 0; r < phaseRuns.length; r++) {
+      const run = phaseRuns[r];
+      const col = pal[r % pal.length];
+      if (run.pts.length > 1) {
+        svg += `<g clip-path="url(#cl_is1)">` + S.curve(run.pts.map(q => [q.T, q.absM]), G1, { c: col, w: 2.1 }) + '</g>';
+      }
+      for (const q of run.pts) {
+        const cx = G1.X(q.T), cy = G1.Y(q.absM);
+        if (q.errM > 0.008) {
+          const y1 = G1.Y(clamp(q.absM + q.errM, 0, 1.06));
+          const y2 = G1.Y(clamp(q.absM - q.errM, 0, 1.06));
+          svg += S.line(cx, y1, cx, y2, { c: col, w: 1.1, op: 0.75 });
+        }
+        svg += S.circle(cx, cy, 3.2, { fill: col, c: C.card, w: 0.9 });
+      }
+      // Étiquette de taille L en haut à droite
+      svg += S.text(G1.x0 + G1.w - 4, G1.y0 + 14 + r * 15, `L = ${run.L}`, { anchor: 'end', size: 12, c: col, weight: 600 });
+    }
+    // Point courant en direct
+    svg += S.circle(G1.X(clamp(a.p.T, 1.0, 4.0)), G1.Y(Math.abs(obs.order)), 5.2, { fill: C.E, c: C.card, w: 1.4 });
+
+    // Graphe du bas : C_v(T), χ(T) ou E(T)
+    const g2Mode = a.p.graphe2 || 'cv';
+    const g2H = Math.max(84, h - h1 - 16);
+    if (g2Mode === 'E') {
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: g2H,
+        xmin: 1.0, xmax: 4.05, ymin: -2.08, ymax: -0.35,
+        xlab: 'Température T', ylab: 'Énergie E(T)', ny: 4
+      });
+      svg += S.clip('cl_is2', G2) + G2.svg;
+      if (a.p.showTheo) svg += S.curve(ONS_U_CURVE, G2, { c: C.pred, dash: '5,4', w: 1.6 });
+      svg += S.line(G2.X(TC), G2.y0, G2.X(TC), G2.y0 + G2.h, { c: C.F, dash: '4,4', w: 1.2 });
+      for (let r = 0; r < phaseRuns.length; r++) {
+        const run = phaseRuns[r], col = pal[r % pal.length];
+        if (run.pts.length > 1) svg += `<g clip-path="url(#cl_is2)">` + S.curve(run.pts.map(q => [q.T, q.energy]), G2, { c: col, w: 2.0 }) + '</g>';
+        for (const q of run.pts) svg += S.circle(G2.X(q.T), G2.Y(q.energy), 3.0, { fill: col, c: C.card, w: 0.9 });
+      }
+      svg += S.circle(G2.X(clamp(a.p.T, 1.0, 4.0)), G2.Y(clamp(obs.energy, -2.05, -0.38)), 5.0, { fill: C.E, c: C.card, w: 1.3 });
+    } else if (g2Mode === 'chi') {
+      let chiMax = 12;
+      for (const run of phaseRuns) for (const q of run.pts) if (q.chi > chiMax) chiMax = q.chi;
+      chiMax = Math.ceil(chiMax * 1.15 / 5) * 5;
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: g2H,
+        xmin: 1.0, xmax: 4.05, ymin: 0, ymax: chiMax,
+        xlab: 'Température T', ylab: 'Susceptibilité χ(T)', ny: 3
+      });
+      svg += S.clip('cl_is2', G2) + G2.svg;
+      svg += S.line(G2.X(TC), G2.y0, G2.X(TC), G2.y0 + G2.h, { c: C.F, dash: '4,4', w: 1.2 });
+      for (let r = 0; r < phaseRuns.length; r++) {
+        const run = phaseRuns[r], col = pal[r % pal.length];
+        if (run.pts.length > 1) svg += `<g clip-path="url(#cl_is2)">` + S.curve(run.pts.map(q => [q.T, q.chi]), G2, { c: col, w: 2.1 }) + '</g>';
+        for (const q of run.pts) svg += S.circle(G2.X(q.T), G2.Y(q.chi), 3.0, { fill: col, c: C.card, w: 0.9 });
+      }
+    } else {
+      let cvMax = 2.6;
+      for (const run of phaseRuns) for (const q of run.pts) if (q.cv > cvMax) cvMax = q.cv;
+      cvMax = Math.ceil(cvMax * 1.15 * 2) * 0.5;
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: g2H,
+        xmin: 1.0, xmax: 4.05, ymin: 0, ymax: cvMax,
+        xlab: 'Température T', ylab: `Capacité ${S.v('C', 'v')}(T)`, ny: 3
+      });
+      svg += S.clip('cl_is2', G2) + G2.svg;
+      if (a.p.showTheo) {
+        svg += `<g clip-path="url(#cl_is2)">` +
+          S.curve(ONS_CV_CURVE.left, G2, { c: C.pred, dash: '5,4', w: 1.5 }) +
+          S.curve(ONS_CV_CURVE.right, G2, { c: C.pred, dash: '5,4', w: 1.5 }) +
+          '</g>';
+      }
+      svg += S.line(G2.X(TC), G2.y0, G2.X(TC), G2.y0 + G2.h, { c: C.F, dash: '4,4', w: 1.2 });
+      for (let r = 0; r < phaseRuns.length; r++) {
+        const run = phaseRuns[r], col = pal[r % pal.length];
+        if (run.pts.length > 1) svg += `<g clip-path="url(#cl_is2)">` + S.curve(run.pts.map(q => [q.T, q.cv]), G2, { c: col, w: 2.1 }) + '</g>';
+        for (const q of run.pts) svg += S.circle(G2.X(q.T), G2.Y(q.cv), 3.0, { fill: col, c: C.card, w: 0.9 });
+      }
+    }
+  } else if (a.tab === 2) {
+    // Onglet 3 : Boucle d'hystérésis M(B) + référence figée + M(t) / B(t)
+    const h1 = Math.max(115, h * 0.60);
+    const bLim = Math.max(1.2, a.p.Bamp * 1.14);
+    const G1 = S.graph({
+      x: 10, y: 12, w: w - 20, h: h1 - 14,
+      xmin: -bLim, xmax: bLim, ymin: -1.08, ymax: 1.08,
+      xlab: 'Champ magnétique B', ylab: 'Aimantation M', ny: 4
+    });
+    svg += S.clip('cl_is3', G1) + G1.svg;
+
+    // Courbe paramagnétique sans interaction : tanh(B / T)
+    const para = [];
+    for (let b = -bLim; b <= bLim + 0.01; b += bLim / 32) para.push([b, Math.tanh(b / a.p.T)]);
+    svg += S.curve(para, G1, { c: C.pred, dash: '4,4', w: 1.3 });
+    svg += S.text(G1.x0 + G1.w - 4, G1.y0 + 14, 'tanh(B/T)', { anchor: 'end', size: 12, c: C.pred });
+
+    // Boucle de référence figée
+    if (hystRef && hystRef.pts.length > 1) {
+      svg += `<g clip-path="url(#cl_is3)">` + S.curve(hystRef.pts.map(q => [q.B, q.M]), G1, { c: C.v, dash: '5,3', w: 1.8, op: 0.85 }) + '</g>';
+      svg += S.text(G1.x0 + 6, G1.y0 + 14, `Réf : ${hystRef.label}`, { size: 12, c: C.v, weight: 600 });
+    }
+
+    if (hystPts.length > 1) {
+      svg += `<g clip-path="url(#cl_is3)">` + S.curve(hystPts.map(q => [q.B, q.M]), G1, { c: C.B, w: 2.3 }) + '</g>';
+    }
+    svg += S.circle(G1.X(currentB), G1.Y(obs.mag), 5.2, { fill: C.E, c: C.card, w: 1.4 });
+
+    const tmax = Math.max(50, Math.ceil(sweeps / 50) * 50);
+    const tmin = a.p.keepHist ? 0 : Math.max(0, tmax - 240);
+    const data = sampleHist(hist, tmin);
+    const G2 = S.graph({
+      x: 10, y: h1 + 8, w: w - 20, h: Math.max(80, h - h1 - 16),
+      xmin: tmin, xmax: tmax, ymin: -1.1, ymax: 1.1,
+      xlab: 'Balayages', ylab: `M(t) · B/${S.v('B', 'max')}`, ny: 3
+    });
+    svg += S.clip('cl_is4', G2) + G2.svg;
+    svg += S.curve(data.map(q => [q.t, q.B / Math.max(0.1, a.p.Bamp)]), G2, { c: C.pred, dash: '4,3', w: 1.4 });
+    svg += S.curve(data.map(q => [q.t, q.mag]), G2, { c: C.B, w: 2.2 });
+  } else {
+    // Onglet 1 : M(t) en haut ; E(t) OU Corrélation g(r) OU Bulle R²(t) en bas
+    const tmax = Math.max(50, Math.ceil(sweeps / 50) * 50);
+    const tmin = a.p.keepHist ? 0 : Math.max(0, tmax - 220);
+    const data = sampleHist(hist, tmin);
+    const h1 = Math.max(100, h * 0.50);
+    const G1 = S.graph({
+      x: 10, y: 12, w: w - 20, h: h1 - 14,
+      xmin: tmin, xmax: tmax, ymin: -1.08, ymax: 1.08,
+      xlab: 'Balayages', ylab: J > 0 ? 'Aimantation M' : 'Paramètre Néel', ny: 4
+    });
+    svg += S.clip('cl_is5', G1) + G1.svg;
+    const mOns = onsagerM(a.p.T);
+    if (!a.p.gradT && Math.abs(a.p.Bext) < 1e-3 && mOns > 0.01) {
+      svg += S.line(G1.x0, G1.Y(mOns), G1.x0 + G1.w, G1.Y(mOns), { c: C.pred, dash: '4,4', w: 1.1 });
+      svg += S.line(G1.x0, G1.Y(-mOns), G1.x0 + G1.w, G1.Y(-mOns), { c: C.pred, dash: '4,4', w: 1.1 });
+    }
+    svg += S.curve(data.map(q => [q.t, q.order]), G1, { c: C.B, w: 2.3 });
+
+    const g1Mode = a.p.graphe1 || 'E';
+    const g2H = Math.max(84, h - h1 - 16);
+    if (g1Mode === 'corr') {
+      if (!corrData.length) computeCorrelation(J);
+      const rMax = corrData.length > 1 ? corrData[corrData.length - 1].r : 20;
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: g2H,
+        xmin: 0, xmax: rMax, ymin: -0.15, ymax: 1.06,
+        xlab: 'Distance r (sites)', ylab: 'Corrélation g(r)', ny: 4
+      });
+      svg += S.clip('cl_is6', G2) + G2.svg;
+      // Courbe exponentielle de référence exp(-r/ξ)
+      if (xiEst > 0.3) {
+        const expPts = [];
+        for (let r = 0; r <= rMax; r += 0.5) expPts.push([r, Math.exp(-r / xiEst)]);
+        svg += `<g clip-path="url(#cl_is6)">` + S.curve(expPts, G2, { c: C.pred, dash: '4,4', w: 1.3 }) + '</g>';
+      }
+      svg += `<g clip-path="url(#cl_is6)">` + S.curve(corrData.map(q => [q.r, q.g]), G2, { c: C.v, w: 2.3 }) + '</g>';
+      svg += S.text(G2.x0 + G2.w - 4, G2.y0 + 14, `ξ ≈ ${FM.fix(xiEst, 1)} sites`, { anchor: 'end', size: 12, c: C.v, weight: 600 });
+    } else if (g1Mode === 'r2') {
+      let r2Max = Math.max(40, (L * 0.27) * (L * 0.27));
+      for (const q of data) if (q.r2 > r2Max) r2Max = q.r2;
+      r2Max = Math.ceil(r2Max * 1.1 / 20) * 20;
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: g2H,
+        xmin: tmin, xmax: tmax, ymin: 0, ymax: r2Max,
+        xlab: 'Balayages', ylab: 'R²(t) = N₋ / π', ny: 4
+      });
+      svg += S.clip('cl_is6', G2) + G2.svg;
+      if (r2Fit && r2Fit.b < -1e-4) {
+        const ta = Math.max(tmin, r2Fit.t1), tb = Math.min(tmax, r2Fit.t2);
+        if (tb > ta) {
+          svg += `<g clip-path="url(#cl_is6)">` +
+            S.line(G2.X(ta), G2.Y(r2Fit.a + r2Fit.b * ta), G2.X(tb), G2.Y(r2Fit.a + r2Fit.b * tb), { c: C.v, dash: '5,3', w: 1.8 }) +
+            '</g>';
+          svg += S.text(G2.x0 + G2.w - 4, G2.y0 + 14, `dR²/dt ≈ ${FM.fix(r2Fit.b, 2)}`, { anchor: 'end', size: 12, c: C.v, weight: 600 });
+        }
+      }
+      svg += `<g clip-path="url(#cl_is6)">` + S.curve(data.map(q => [q.t, q.r2]), G2, { c: C.E, w: 2.2 }) + '</g>';
+    } else {
+      const G2 = S.graph({
+        x: 10, y: h1 + 8, w: w - 20, h: g2H,
+        xmin: tmin, xmax: tmax, ymin: -2.2, ymax: 0.4,
+        xlab: 'Balayages', ylab: 'Énergie / spin E', ny: 4
+      });
+      svg += S.clip('cl_is6', G2) + G2.svg;
+      svg += S.curve(data.map(q => [q.t, q.energy]), G2, { c: C.E, w: 2.2 });
+    }
+  }
+  a.svg('graphe', svg);
+}
+
+// =====================================================================
+// Mesures affichées dans le volet droit
+// =====================================================================
+function drawMetrics(a) {
+  const obs = lastObs;
+  const J = a.p.couplage || 1;
+  const regime = (a.tab === 0 && a.p.gradT)
+    ? `gradient ${FM.fix(GRAD_TMIN, 1)} → ${FM.fix(GRAD_TMAX, 1)}`
+    : (a.p.T < TC - 0.12 ? `ordonné (T < ${mv('T', 'c')})` : (a.p.T > TC + 0.12 ? `désordonné (T > ${mv('T', 'c')})` : `zone critique (T ≈ ${mv('T', 'c')})`));
+
+  const list = [
+    { label: J > 0 ? 'Aimantation M' : 'Paramètre Néel', value: FM.fix(obs.order, 2), hint: `|M| = ${FM.fix(Math.abs(obs.order), 2)}` },
+    { label: 'Énergie / spin', value: FM.fix(obs.energy, 2), unit: 'J', hint: `parois : ${FM.fix(obs.wallFrac * 100, 1)} %` },
+    { label: `Température T / ${mv('T', 'c')}`, value: (a.tab === 0 && a.p.gradT) ? 'grad.' : FM.fix(a.p.T / TC, 2), hint: regime }
+  ];
+
+  if (a.tab === 2) {
+    list.push({
+      label: `Cycle : ${mv('M', 'r')} / ${mv('B', 'c')}`,
+      value: hystMetrics.Mr !== null ? `${FM.fix(hystMetrics.Mr, 2)} / ${FM.fix(hystMetrics.Bc, 2)}` : '—',
+      hint: hystMetrics.area !== null ? `aire ∮M dB = ${FM.fix(hystMetrics.area, 2)}` : '1 cycle requis'
+    });
+  } else if (a.p.vue === 'clusters') {
+    list.push({
+      label: 'Percolation',
+      value: clusterStats.percolates ? 'Oui' : 'Non',
+      hint: `max : ${FM.fix(clusterStats.largestFrac * 100, 1)} % (${clusterStats.count} amas)`
+    });
+  } else if (a.tab === 0 && a.p.graphe1 === 'corr') {
+    list.push({
+      label: 'Corrélation ξ',
+      value: FM.fix(xiEst, 1),
+      unit: 'sites',
+      hint: `réseau ${L}×${L}`
+    });
+  } else if (a.p.algo === 'wolff' && lastClusterSize > 0) {
+    list.push({
+      label: 'Cluster Wolff',
+      value: FM.fix(lastClusterSize / Math.max(1, obs.nActive) * 100, 1),
+      unit: '%',
+      hint: `${lastClusterSize} spins retournés`
+    });
+  }
+
+  a.metrics(list);
+}
+
+</script>
+</body>
+</html>

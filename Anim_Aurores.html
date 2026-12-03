@@ -1,0 +1,2835 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Particules chargées dans le champ dipolaire terrestre : gyration, miroir magnétique, dérive des ceintures de Van Allen, cône de perte, intégrateur de Lorentz 3D (Boris), ovales auroraux selon l’indice Kp et spectre d’émission atmosphérique.">
+<meta name="generator" content="AnimKit · E. Guillaume">
+<title>Aurores polaires et ceintures de Van Allen</title>
+<style>
+/* =====================================================================
+   AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
+   ===================================================================== */
+:root{
+  --RougeGrenat:139 36 50; --BleuMarine:37 75 112; --VioletImperial:103 44 139;
+  --TurquoiseLagon:62 139 137; --OrangeBrule:218 108 0; --VertEmeraude:0 128 96; --Anthracite:72 65 77;
+  --chap:var(--Anthracite);
+  --c:rgb(var(--chap));
+  --c-ink:color-mix(in srgb,var(--c) 84%,#000);
+  --c-soft:color-mix(in srgb,var(--c) 10%,var(--card));
+  --c-btn:var(--c);
+  --c-btn-ink:#ffffff;
+  --paper:#f1f3f7; --card:#ffffff; --card-bg:rgba(255,255,255,.94); --elev:#edf0f5;
+  --ink:#0f1318; --ink2:#4b5563;
+  --rule:rgba(15,23,42,.10); --rule-strong:rgba(15,23,42,.20); --grid:rgba(15,23,42,.08);
+  --shadow-card:0 1px 3px rgba(15,23,42,.06),0 0 0 1px rgba(15,23,42,.05);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.85);
+  --glass-blur:none;
+  --bg-glow:none;
+  /* boutons & sliders (clair : net et très contrasté pour vidéoproj) */
+  --btn-bg:linear-gradient(180deg,#ffffff 0%,#f5f7fa 100%);
+  --btn-bg-hover:linear-gradient(180deg,#ffffff 0%,#ebeff5 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.07);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in srgb,var(--c) 86%,#fff) 0%,var(--c) 100%);
+  --btn-active-border:color-mix(in srgb,var(--c) 85%,#000);
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 6px color-mix(in srgb,var(--c) 28%,transparent);
+  --thumb-bg:linear-gradient(180deg,color-mix(in srgb,var(--c) 16%,#ffffff) 0%,color-mix(in srgb,var(--c) 30%,#e6ebf3) 100%);
+  --thumb-border:color-mix(in srgb,var(--c) 76%,rgba(15,23,42,.3));
+  --thumb-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 5px color-mix(in srgb,var(--c) 24%,rgba(15,23,42,.2));
+  --switch-off:#94a3b8;
+  --q-v:#117a54; --q-F:#cc2936; --q-B:#1b54c8; --q-E:#d46600; --q-Ec:#1b54c8; --q-Ep:#d46600; --q-Em:#0f1318; --q-pred:#64748b;
+  --q-hot:#cc2936; --q-cold:#1b54c8;
+  --font:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --paper:#090b10; --card:#141822; --card-bg:rgba(21,25,35,.74); --elev:rgba(255,255,255,.075);
+  --ink:#f3f5f9; --ink2:#9aa5b8;
+  --rule:rgba(255,255,255,.10); --rule-strong:rgba(255,255,255,.22); --grid:rgba(255,255,255,.07);
+  --shadow-card:inset 0 1px 0 rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.38);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.16);
+  --glass-blur:blur(20px) saturate(145%);
+  --bg-glow:
+    radial-gradient(62% 52% at 14% 6%,color-mix(in srgb,var(--c) 24%,transparent),transparent 70%),
+    radial-gradient(50% 48% at 92% 94%,color-mix(in srgb,var(--c) 16%,transparent),transparent 72%),
+    radial-gradient(45% 40% at 78% 12%,rgba(120,165,255,.07),transparent 70%);
+  /* boutons & sliders Liquid Glass (sombre) */
+  --btn-bg:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.045) 100%);
+  --btn-bg-hover:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.075) 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.26);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in oklch,var(--c) 62%,rgba(255,255,255,.35)) 0%,color-mix(in oklch,var(--c) 82%,rgba(10,12,20,.35)) 100%);
+  --btn-active-border:color-mix(in oklch,var(--c) 45%,rgba(255,255,255,.5));
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.2),0 3px 12px color-mix(in srgb,var(--c) 42%,transparent);
+  --thumb-bg:linear-gradient(180deg,color-mix(in oklch,var(--c) 48%,rgba(255,255,255,.36)) 0%,color-mix(in oklch,var(--c) 82%,rgba(12,15,24,.65)) 100%);
+  --thumb-border:color-mix(in oklch,var(--c) 36%,rgba(255,255,255,.58));
+  --thumb-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -1px 1px rgba(0,0,0,.28),0 2px 8px rgba(0,0,0,.5);
+  --switch-off:#5e6a7d;
+  --c-ink:color-mix(in oklch,var(--c) 66%,#fff);
+  --c-soft:color-mix(in srgb,var(--c) 22%,rgba(255,255,255,.04));
+  --c-btn:color-mix(in oklch,var(--c) 76%,#fff);
+  --c-btn-ink:#090b10;
+  --q-v:#46e09e; --q-F:#ff6974; --q-B:#70a7ff; --q-E:#ffa84c; --q-Ec:#70a7ff; --q-Ep:#ffa84c; --q-Em:#f3f5f9; --q-pred:#93a0b3;
+  --q-hot:#ff6974; --q-cold:#70a7ff;
+  color-scheme:dark;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.4;text-rendering:optimizeLegibility}
+button,input,select{font:inherit;color:inherit}
+sub,sup{line-height:0}
+
+/* ---------- mathématiques en HTML ---------- */
+.m{font-family:var(--math);font-style:italic}
+.mr{font-family:var(--math);font-style:normal}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;line-height:1.1;margin:0 .1em}
+.frac>span:first-child{border-bottom:.08em solid currentColor;padding:0 .2em .05em}
+.frac>span:last-child{padding-top:.05em}
+.sqrt{display:inline-flex;align-items:stretch;vertical-align:middle}
+.sqrt>.sym{font-family:var(--math);font-size:1.25em;line-height:1}
+.sqrt>.rad{border-top:.08em solid currentColor;padding:.05em .1em 0 .05em}
+.vec{display:inline-block;position:relative;font-family:var(--math);font-style:italic;padding-top:.15em}
+.vec::after{content:"";position:absolute;left:.05em;right:-.05em;top:0;height:.4em;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 8'%3E%3Cpath d='M0 4H18M14 1l4 3-4 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E");}
+:root[data-theme="dark"] .vec::after{filter:invert(1)}
+
+/* ---------- coquille (police confortable : 16.5px) ---------- */
+.ak{--fs:16.5px;font-size:var(--fs);position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background-color:var(--paper);background-image:var(--bg-glow)}
+.ak.is-proj{--fs:22.5px}
+@media (max-width:640px){.ak{--fs:16px}}
+
+/* bandeau supérieur verre dépoli unifié avec les onglets */
+.ak-top{display:flex;align-items:center;gap:.65em;padding:.42em .88em;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--rule);flex:none}
+.ak-top:has(+ .ak-tabs){border-bottom:0;padding-bottom:.22em}
+.ak-badge{background:var(--c-soft);color:var(--c-ink);border:1px solid color-mix(in srgb,var(--c-btn) 34%,transparent);box-shadow:var(--inset-hi);font-weight:700;border-radius:8px;padding:.12em .52em;font-size:.84em;flex:none;letter-spacing:.04em}
+.ak-titles{min-width:0}
+.ak-title{font-weight:660;font-size:1.08em;letter-spacing:-.012em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-sub{color:var(--ink2);font-size:.84em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-tools{margin-left:auto;display:flex;align-items:center;gap:.18em;flex:none}
+
+/* boutons Liquid Glass */
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:.38em;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;padding:.28em .72em;font-size:.88em;font-weight:530;cursor:pointer;min-height:2.15em;white-space:nowrap;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,color .14s,transform .08s,box-shadow .14s}
+.ib:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.ib:active{transform:scale(.98)}
+.ib:focus-visible,.mini:focus-visible{outline:2px solid var(--c-ink);outline-offset:2px}
+.ib:disabled{opacity:.42;cursor:default;transform:none}
+.ib svg{width:1.08em;height:1.08em;flex:none}
+.ib.on,.ib[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* boutons d'outils discrets dans le bandeau */
+.ak-tools .ib{border-color:transparent;background:transparent;box-shadow:none;color:var(--ink2);padding:.28em .56em}
+.ak-tools .ib:hover{background:var(--btn-bg);color:var(--ink);border-color:var(--rule);box-shadow:var(--btn-shadow)}
+.ak-tools .ib.on,.ak-tools .ib[aria-pressed="true"]{background:var(--c-soft);color:var(--c-ink);border-color:color-mix(in srgb,var(--c-btn) 34%,transparent);box-shadow:var(--inset-hi);text-shadow:none}
+
+/* onglets en pilules verre */
+.ak-tabs{display:flex;align-items:center;gap:.25em;padding:.18em .85em .42em;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--rule);overflow-x:auto;flex:none;scrollbar-width:none}
+.ak-tab{position:relative;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:.91em;font-weight:500;padding:.34em .84em;border-radius:99px;cursor:pointer;white-space:nowrap;transition:color .14s,background .14s,border-color .14s,box-shadow .14s}
+.ak-tab:hover{color:var(--ink);background:var(--elev)}
+.ak-tab b{color:inherit;opacity:.45;font-weight:500;font-size:.82em;margin-right:.4em;font-variant-numeric:tabular-nums}
+.ak-tab[aria-selected="true"]{color:var(--ink);font-weight:630;background:linear-gradient(180deg,color-mix(in srgb,var(--c-btn) 22%,rgba(255,255,255,.12)) 0%,color-mix(in srgb,var(--c-btn) 14%,rgba(255,255,255,.04)) 100%);border-color:color-mix(in srgb,var(--c-btn) 42%,var(--rule));box-shadow:var(--inset-hi),0 2px 8px rgba(0,0,0,.22)}
+.ak-tab[aria-selected="true"] b{color:var(--c-ink);opacity:.95}
+:root:not([data-theme="dark"]) .ak-tab[aria-selected="true"]{background:var(--c-soft);color:var(--c-ink);border-color:color-mix(in srgb,var(--c-btn) 28%,transparent);box-shadow:var(--inset-hi)}
+
+/* corps */
+.ak-body{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 19.5em;gap:.7em;padding:.7em}
+.ak-main{display:flex;flex-direction:column;gap:.55em;min-width:0;min-height:0}
+.ak-card{background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-card)}
+.ak-scene{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+:root[data-theme="dark"] .ak-scene{background:rgba(18,21,30,.82)}
+:root:not([data-theme="dark"]) .ak-scene{background:#ffffff}
+.ak-panels{flex:1;min-height:0;display:flex}
+.ak-panel{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
+.ak-panel+.ak-panel{border-left:1px solid var(--rule)}
+.ak-panel[hidden]{display:none}
+.ak-phead{font-size:.82em;font-weight:580;letter-spacing:.01em;color:var(--ink2);padding:.44em .82em 0;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-panel>svg,.ak-panel>canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.ak-panel>svg text{font-variant-numeric:tabular-nums}
+
+/* ---------- outils de zoom : masqués au repos sur bureau, verre dépoli au survol ---------- */
+.ak-ptools{position:absolute;top:6px;right:6px;display:flex;gap:3px;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--card-bg) 88%,transparent);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border:1px solid var(--rule);box-shadow:var(--inset-hi),0 4px 14px rgba(0,0,0,.22);z-index:1}
+@media (hover:hover) and (pointer:fine){
+  .ak-ptools{opacity:0;transform:translateY(-2px);transition:opacity .16s,transform .16s}
+  .ak-panel:hover .ak-ptools,.ak-ptools:hover,.ak-ptools:has(button:focus-visible),.ak-ptools.is-zoomed{opacity:1;transform:none}
+}
+.ak-ptools .mini{border:0;background:transparent;border-radius:99px;padding:.08em .42em;min-height:1.6em;box-shadow:none}
+.ak-ptools .mini:hover{background:var(--elev)}
+.ak-ptools [data-z="0"]{display:grid;place-items:center;width:1.75em;padding:0}
+.ak-ptools [data-z="0"] svg{display:block;width:1.02em;height:1.02em}
+.ak-ptools.is-zoomed [data-z="0"]{background:var(--c-soft);color:var(--c-ink)}
+
+.mini{border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;font-size:.86em;font-weight:530;padding:.22em .72em;cursor:pointer;min-height:1.95em;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,transform .08s}
+.mini:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.mini:active{transform:scale(.98)}
+.mini[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* ---------- légende et barre de lecture ---------- */
+.ak-legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.2em 1.2em;padding:.3em .85em;font-size:.82em;line-height:1.35;color:var(--ink2);border-top:1px solid var(--rule);flex:none}
+.ak.is-proj .ak-legend{font-size:.84em}
+.ak-legend:empty{display:none}
+.ak-legend i{display:inline-block;width:1.4em;height:2.5px;vertical-align:middle;margin-right:.4em;border-radius:2px}
+.ak-legend i.dash{background:repeating-linear-gradient(90deg,var(--lc) 0 .32em,transparent .32em .52em)!important}
+.ak-legend i.dot{width:.58em;height:.58em;border-radius:50%}
+
+.ak-transport{display:flex;align-items:center;gap:.44em;padding:.46em .72em;border-top:1px solid var(--rule);flex-wrap:wrap;flex:none;background:color-mix(in srgb,var(--card-bg) 70%,transparent)}
+.ak-transport[hidden]{display:none}
+.ak-play{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:640;min-width:6.8em;border-radius:99px;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.24)}
+.ak-play:hover{background:var(--btn-active-bg);border-color:var(--btn-active-border);filter:brightness(1.08)}
+.ak-speed{
+  -webkit-appearance:none;appearance:none;font-size:.88em;font-weight:580;border:1px solid var(--rule);border-radius:99px;
+  background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right .55em center,0 0;background-size:1em 1em,100% 100%;
+  box-shadow:var(--btn-shadow);
+  padding:.24em 1.85em .24em .72em;min-height:2.15em;cursor:pointer;transition:border-color .14s,filter .14s;
+}
+.ak-speed:hover{border-color:var(--rule-strong);filter:brightness(1.06)}
+:root[data-theme="dark"] .ak-speed{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+.ak-extra{display:flex;gap:.35em;align-items:center;flex-wrap:wrap}
+.ak-extra:empty{display:none}
+.ak-scrub{flex:1 1 11em;min-width:7.5em;-webkit-appearance:none;appearance:none;height:1.55em;margin:0 .35em;background:transparent;cursor:pointer}
+.ak-scrub::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(to right,var(--c-btn) 0%,var(--c-btn) var(--pct,0%),color-mix(in srgb,var(--switch-off) 34%,transparent) var(--pct,0%),color-mix(in srgb,var(--switch-off) 34%,transparent) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.ak-scrub::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:16px;border-radius:99px;
+  background:var(--thumb-bg);border:1.5px solid var(--thumb-border);margin-top:-5.5px;
+  box-shadow:var(--thumb-shadow);transition:transform .12s,box-shadow .12s;
+}
+.ak-scrub:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ak-scrub::-moz-range-track{height:5px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 34%,transparent)}
+.ak-scrub::-moz-range-progress{height:5px;border-radius:99px;background:var(--c-btn)}
+.ak-scrub::-moz-range-thumb{width:26px;height:16px;border-radius:99px;background:var(--thumb-bg);border:1px solid var(--thumb-border);box-shadow:var(--thumb-shadow)}
+.ak-scrub[hidden]{display:none}
+.ak-clock{font-variant-numeric:tabular-nums;font-weight:600;font-size:.92em;color:var(--ink2);margin-left:auto;white-space:nowrap}
+
+/* ---------- mesures épinglées et repliables ---------- */
+.ak-right{display:flex;flex-direction:column;gap:.6em;min-height:0;min-width:0}
+.ak-metrics-wrap{flex:none;display:flex;flex-direction:column;overflow:hidden;max-height:42vh}
+.ak-metrics-wrap:not(.has-items){display:none}
+.ak-metrics-head{display:flex;align-items:center;justify-content:space-between;gap:.4em;width:100%;border:0;background:transparent;padding:.52em .8em;cursor:pointer;text-align:left;color:var(--ink2);font-size:.78em;letter-spacing:.06em;text-transform:uppercase;font-weight:680;transition:color .14s,background-color .14s}
+.ak-metrics-head:hover{color:var(--ink);background:var(--elev)}
+.ak-metrics-head .ak-m-meta{display:flex;align-items:center;gap:.45em}
+.ak-metrics-count{background:var(--elev);color:var(--ink2);border:1px solid var(--rule);border-radius:99px;padding:.05em .52em;font-size:.92em;font-weight:650;letter-spacing:0}
+.ak-metrics-chev{transition:transform .18s;display:inline-block;font-size:1.1em;line-height:1}
+.ak-metrics-wrap.is-collapsed .ak-metrics-chev{transform:rotate(-90deg)}
+.ak-metrics-wrap.is-collapsed .ak-metrics{display:none}
+.ak-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:.38em;padding:0 .65em .65em;overflow-y:auto;overscroll-behavior:contain}
+.ak-metrics:empty{display:none}
+.ak-metric{padding:.42em .62em;min-width:0;display:flex;flex-direction:column;gap:.08em;background:color-mix(in srgb,var(--elev) 65%,transparent);border:1px solid var(--rule);border-radius:10px;cursor:pointer;transition:border-color .14s}
+.ak-metric:hover{border-color:var(--rule-strong)}
+.ak-metric .k{font-size:.8em;color:var(--ink2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-metric .v{font-size:1.1em;font-weight:640;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
+.ak-metric .u{font-size:.74em;font-weight:500;color:var(--ink2);margin-left:.22em}
+.ak-metric .h{font-size:.76em;color:var(--ink2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-metric.is-expanded{grid-column:1/-1}
+.ak-metric.is-expanded .k,.ak-metric.is-expanded .h{white-space:normal;overflow:visible;text-overflow:clip}
+.ak-metric.warn{border-color:color-mix(in srgb,var(--q-F) 55%,transparent);background:color-mix(in srgb,var(--q-F) 10%,transparent)}
+
+/* ---------- colonne réglages (verre dépoli unifié) ---------- */
+.ak-side{flex:1;display:flex;flex-direction:column;gap:0;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule-strong) transparent;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-card)}
+.ak-grp{padding:.78em .88em;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.ak-grp+.ak-grp{border-top:1px solid var(--rule)}
+.ak-grp[hidden],.ak-item[hidden],.ak-preset[hidden]{display:none}
+.ak-grp h4{margin:0 0 .58em;font-size:.76em;font-weight:680;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);display:flex;align-items:center;gap:.4em;padding:0;border:0}
+.ak-grp h4 span{display:none}
+
+/* presets en grille 2 colonnes Liquid Glass */
+.ak-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em;margin-bottom:.2em}
+.ak-preset{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:9px;font-size:.84em;font-weight:530;padding:.34em .52em;cursor:pointer;line-height:1.25;box-shadow:var(--btn-shadow);transition:background .14s,border-color .14s,color .14s,transform .08s}
+.ak-preset.is-full{grid-column:1/-1}
+.ak-preset:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.ak-preset:active{transform:scale(.98)}
+.ak-preset.is-active,.ak-preset[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+.ak-btns{display:flex;flex-wrap:wrap;gap:.38em}
+
+.ak-item{margin:.65em 0}
+.ak-item:first-of-type{margin-top:0}
+.ak-item:last-of-type{margin-bottom:0}
+.ak-row{display:flex;align-items:center;gap:.35em;font-size:.92em}
+.ak-row label{flex:1;min-width:0;cursor:pointer;line-height:1.35;color:var(--ink)}
+
+/* stepper léger */
+.ak-stepper{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:8px;background:var(--elev);overflow:hidden;flex:none;transition:border-color .14s,background-color .14s}
+.ak-stepper:hover,.ak-stepper:focus-within{border-color:var(--rule-strong)}
+.ak-stepper:focus-within{outline:2px solid color-mix(in srgb,var(--c-btn) 45%,transparent);outline-offset:0;border-color:var(--c-btn)}
+.ak-step{border:0;background:transparent;color:var(--ink2);opacity:.55;width:1.45em;height:1.65em;display:grid;place-items:center;cursor:pointer;font-size:.94em;font-weight:600;line-height:1;padding:0;transition:opacity .12s,background-color .12s,color .12s}
+.ak-stepper:hover .ak-step,.ak-stepper:focus-within .ak-step{opacity:1}
+.ak-step:hover{background:color-mix(in srgb,var(--c-soft) 90%,transparent);color:var(--c-ink)}
+.ak-step:active{background:var(--c-btn);color:var(--c-btn-ink)}
+.ak-num{width:4.1em;font-size:.92em;font-weight:600;text-align:center;border:0;padding:.12em .18em;background:transparent;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.ak-num:focus{outline:none}
+.ak-num::-webkit-inner-spin-button,.ak-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ak-unit{color:var(--ink2);font-size:.84em;flex:0 0 3.2em;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.ak-sel{
+  -webkit-appearance:none;appearance:none;width:100%;font-size:.9em;font-weight:500;
+  border:1px solid var(--rule);border-radius:9px;
+  background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right .55em center,0 0;background-size:1em 1em,100% 100%;
+  box-shadow:var(--btn-shadow);
+  padding:.35em 2em .35em .68em;margin-top:.28em;cursor:pointer;transition:border-color .14s,filter .14s;
+}
+.ak-sel:hover{border-color:var(--rule-strong);filter:brightness(1.04)}
+.ak-sel:focus-visible{outline:2px solid color-mix(in srgb,var(--c-btn) 45%,transparent);border-color:var(--c-btn)}
+:root[data-theme="dark"] .ak-sel{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+
+/* contrôles segmentés Liquid Glass façon iOS 26 */
+.ak-seg{display:flex;gap:3px;padding:3px;border:1px solid var(--rule);border-radius:99px;background:color-mix(in srgb,var(--elev) 85%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.22);margin-top:.3em}
+.ak-seg button{flex:1;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--ink2);padding:.3em .45em;font-size:.87em;font-weight:530;cursor:pointer;transition:background .14s,color .14s,box-shadow .14s,border-color .14s}
+.ak-seg button:hover{color:var(--ink)}
+.ak-seg button+button{border-left:0}
+.ak-seg button[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* sliders : pilules ellipses Liquid Glass */
+.ak input[type=range].ak-range{
+  -webkit-appearance:none;appearance:none;width:100%;height:1.55em;margin:.2em 0 0;background:transparent;cursor:pointer;
+}
+.ak input[type=range].ak-range::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(to right,var(--c-btn) 0%,var(--c-btn) var(--pct,50%),color-mix(in srgb,var(--switch-off) 34%,transparent) var(--pct,50%),color-mix(in srgb,var(--switch-off) 34%,transparent) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.ak input[type=range].ak-range::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:16px;border-radius:99px;
+  background:var(--thumb-bg);border:1.5px solid var(--thumb-border);margin-top:-5.5px;
+  box-shadow:var(--thumb-shadow);
+  transition:transform .12s,box-shadow .12s;
+}
+.ak input[type=range].ak-range:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ak input[type=range].ak-range:focus-visible{outline:none}
+.ak input[type=range].ak-range:focus-visible::-webkit-slider-thumb{box-shadow:var(--thumb-shadow),0 0 0 3px color-mix(in srgb,var(--c-btn) 40%,transparent)}
+.ak input[type=range].ak-range::-moz-range-track{height:5px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 34%,transparent)}
+.ak input[type=range].ak-range::-moz-range-progress{height:5px;border-radius:99px;background:var(--c-btn)}
+.ak input[type=range].ak-range::-moz-range-thumb{
+  width:26px;height:16px;border-radius:99px;background:var(--thumb-bg);border:1px solid var(--thumb-border);
+  box-shadow:var(--thumb-shadow);
+}
+
+/* interrupteurs Liquid Glass façon iOS */
+.ak-chk{position:relative;display:flex;gap:.55em;align-items:center;min-height:30px;font-size:.92em;cursor:pointer}
+.ak-chk>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;clip-path:inset(50%)}
+.ak-switch-track{
+  position:relative;flex:0 0 40px;height:22px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 42%,var(--paper));
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.28),inset 0 0 0 1px var(--rule);transition:background .16s,box-shadow .16s
+}
+.ak-switch-track::after{
+  content:"";position:absolute;left:2.5px;top:2.5px;width:17px;height:17px;border-radius:50%;
+  background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%);border:1px solid rgba(255,255,255,.65);box-shadow:0 1px 4px rgb(0 0 0/.35);transition:transform .16s
+}
+.ak-chk>input:checked+.ak-switch-track{background:var(--btn-active-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px var(--btn-active-border)}
+.ak-chk>input:checked+.ak-switch-track::after{transform:translateX(18px)}
+.ak-chk>input:focus-visible+.ak-switch-track{outline:2px solid var(--c-ink);outline-offset:2px}
+.ak-chk:has(>input:disabled){opacity:.5;cursor:default}
+
+@media (prefers-reduced-motion:reduce){
+  .ak-ptools,.ak-metrics-chev,.ib,.ak-tab,.ak-preset,.ak-seg button{transition:none}
+  .ak-switch-track,.ak-switch-track::after{transition:none}
+}
+@media (forced-colors:active){
+  .ak-switch-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}
+  .ak-switch-track::after{background:CanvasText}
+  .ak-chk>input:checked+.ak-switch-track{background:Highlight}
+  .ak-chk>input:checked+.ak-switch-track::after{background:HighlightText}
+  .ak-chk>input:focus-visible+.ak-switch-track{outline:2px solid Highlight}
+}
+.ak-note{font-size:.86em;color:var(--ink2);margin:.32em 0 0;line-height:1.42}
+.ak-dlg-sub{color:var(--ink2);font-style:italic}
+.ak-drawer-head{display:none;justify-content:space-between;align-items:center;font-weight:600;padding:.55em .8em;border-bottom:1px solid var(--rule)}
+.ak-btn-settings{display:none}
+
+/* ---------- projection ---------- */
+.ak.is-proj .ak-body{grid-template-columns:minmax(0,1fr)}
+.ak.is-proj .ak-right{display:contents}
+.ak.is-proj .ak-metrics-wrap{display:none}
+.ak.is-proj .ak-transport .ak-lbl{display:none}
+.ak.is-proj .ak-play{min-width:6.6em}
+.ak.is-proj input[type=range].ak-range::-webkit-slider-thumb,.ak.is-proj .ak-scrub::-webkit-slider-thumb{width:30px;height:19px;margin-top:-7px}
+.ak.is-proj .ak-side{position:absolute;top:var(--ak-top,calc(2.95em + 1px));right:0;bottom:0;width:19.5em;max-width:92%;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:0;border-left:1px solid var(--rule);transform:translateX(105%);transition:transform .2s;box-shadow:-10px 0 32px rgb(0 0 0/.32);z-index:5;visibility:hidden}
+.ak.is-proj.drawer-open .ak-side{transform:none;visibility:visible}
+.ak.is-proj.drawer-open .ak-body{grid-template-columns:minmax(0,1fr) 19.5em}
+.ak.is-proj.drawer-open .ak-right{display:flex}
+.ak.is-proj.drawer-open .ak-metrics-wrap.has-items{display:flex}
+.ak.is-proj.drawer-open .ak-side{position:static;width:auto;max-width:none;border-radius:14px;border:1px solid var(--rule);box-shadow:var(--shadow-card);transition:none}
+.ak.is-proj .ak-drawer-head{display:flex}
+.ak.is-proj .ak-btn-settings{display:inline-flex}
+
+/* ---------- téléphone ---------- */
+@media (max-width:640px){.ak{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}}
+@media (max-width:640px){
+  .ak-chk{min-height:42px}
+  .ak-body{grid-template-columns:minmax(0,1fr);padding:.45em}
+  .ak-sub,.ak-lbl{display:none}
+  .ak-tools .ib{padding:.3em .45em}
+  .ak-title{font-size:1.05em}
+  .ak-ptools .mini{min-height:34px}
+  .ak-ptools [data-z="0"]{min-width:34px}
+  .ak-tools [data-act=image],.ak-tools [data-act=proj]{display:none}
+  .ak-btn-settings{display:inline-flex}
+  .ak-side{position:fixed;left:0;right:0;bottom:0;max-height:72%;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-top:1px solid var(--rule);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .2s;box-shadow:0 -8px 28px rgb(0 0 0/.35);z-index:5;visibility:hidden}
+  .ak.drawer-open .ak-side{transform:none;visibility:visible}
+  .ak-drawer-head{display:flex}
+  .ak-panels{flex-direction:column;flex:none}
+  .ak-panel{flex:none!important}
+  .ak-scene{flex:none;overflow:visible}
+  .ak-panel+.ak-panel{border-left:0;border-top:1px solid var(--rule)}
+  .ak-panel>svg,.ak-panel>canvas{flex:none}
+  .ak-right{display:contents}
+  .ak-metrics{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}
+  .ib,.ak-grp .mini,.ak-play,.ak-speed{min-height:42px}
+  .ak-transport{position:sticky;bottom:0;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);z-index:2}
+  .ak input[type=range].ak-range::-webkit-slider-thumb,.ak-scrub::-webkit-slider-thumb{width:30px;height:19px;margin-top:-7px}
+}
+
+/* ---------- disposition « atelier » ---------- */
+.ak-atelier .ak-body{grid-template-columns:minmax(19em,5fr) minmax(0,7fr)}
+.ak.ak-atelier .ak-right,.ak.ak-atelier.is-proj .ak-right{display:none}
+.ak.ak-atelier .ak-btn-settings,.ak.ak-atelier.is-proj .ak-btn-settings{display:none}
+.ak.ak-atelier.is-proj .ak-body{grid-template-columns:minmax(18em,4fr) minmax(0,8fr)}
+.ak-saisie{padding:.75em .88em;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:.45em;overscroll-behavior:contain}
+.ak-zone-h{font-size:.76em;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);font-weight:680}
+.ak-res{padding:.48em .82em;flex:none}
+.ak-detail{flex:none;padding:0 .82em}
+.ak-detail summary{cursor:pointer;padding:.48em 0;font-size:.92em;font-weight:600;color:var(--c-ink)}
+.ak-detail[open]{max-height:42%;overflow:auto}
+.ak-detail-body{padding:0 0 .6em}
+@media (max-width:640px){
+  .ak-atelier .ak-body{grid-template-columns:minmax(0,1fr)}
+  .ak-atelier .ak-saisie{overflow:visible}
+  .ak-atelier .ak-detail[open]{max-height:none;overflow:visible}
+}
+
+/* ---------- aide, messages ---------- */
+.ak-dialog{max-width:min(680px,92vw);max-height:85vh;border:1px solid var(--rule-strong);border-radius:16px;background:var(--card-bg);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);color:var(--ink);padding:0;font-family:var(--font);box-shadow:var(--inset-hi),0 24px 60px rgba(0,0,0,.45)}
+.ak-dialog::backdrop{background:rgb(0 0 0/.48);backdrop-filter:blur(4px)}
+.ak-dialog header{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:12px 16px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:color-mix(in srgb,var(--card) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ak-dialog h3{margin:0;font-size:17px;font-weight:650}
+.ak-dialog .db{padding:6px 18px 18px;font-size:15.5px}
+.ak-dialog h4{color:var(--c-ink);margin:14px 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.ak-dialog p,.ak-dialog li{margin:.32em 0}
+.ak-dialog kbd{font:12px var(--font);border:1px solid var(--rule-strong);border-bottom-width:2px;border-radius:5px;padding:1px 5px;background:var(--elev)}
+.ak-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:99px;font-size:14.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.ak-toast.show{opacity:1}
+@media print{.ak-tools,.ak-side,.ak-metrics-wrap,.ak-transport{display:none}}
+
+/* Bandeau commun & retour sommaire */
+.ak-menu-commun .ak-top{flex-wrap:wrap;gap:6px 12px}
+.ak-menu-commun .ak-tools{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:100%}
+.ak-menu-commun .ak-tools .ib{min-height:38px;padding:0 10px;font-size:15px}
+.ak-menu-commun .ak-tools [data-act="fs"]{width:38px;padding:0}
+.ak-menu-commun .ak-tools .ak-btn-settings{display:none}
+@media(max-width:820px){
+  .ak-menu-commun .ak-tools{margin-left:0;flex:1 0 100%;justify-content:flex-start}
+}
+@media(max-width:640px){
+  .ak-menu-commun .ak-tools{gap:4px}
+  .ak-menu-commun .ak-tools .ib{min-height:42px;padding:0 6px;font-size:13.5px}
+  .ak-menu-commun .ak-tools .ak-lbl{display:inline}
+  .ak-menu-commun .ak-tools .ib svg{display:none}
+  .ak-menu-commun .ak-tools [data-act="fs"]{width:42px;padding:0}
+  .ak-menu-commun .ak-tools [data-act="fs"] svg{display:block}
+  .ak-menu-commun .ak-tools [data-act="image"],
+  .ak-menu-commun .ak-tools [data-act="proj"],
+  .ak-menu-commun:not(.is-proj) .ak-tools .ak-btn-settings{display:inline-flex}
+}
+.ak-sommaire{text-decoration:none}
+.ak-sommaire:focus-visible{outline:2px solid var(--c-ink);outline-offset:2px}
+@media(max-width:960px){
+  .ak.is-proj:not(.ak-menu-commun) .ak-top{flex-wrap:wrap}
+  .ak.is-proj:not(.ak-menu-commun) .ak-titles{flex:1}
+  .ak.is-proj:not(.ak-menu-commun) .ak-tools{max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+}
+@media(max-width:640px){
+  .ak-tools .ak-sommaire .ak-lbl{display:none}
+  .ak-tools .ak-sommaire.ib svg{display:block}
+  .ak-menu-commun .ak-tools .ak-sommaire{width:42px;padding:0}
+}
+
+</style>
+</head>
+<body>
+<noscript>Cette animation nécessite JavaScript.</noscript>
+<script>
+/* =====================================================================
+   AnimKit · script commun des animations (version test UI)
+   ===================================================================== */
+(function(){
+'use strict';
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+const MATH='"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif';
+const MINUS='−';
+const THEME_KEY='cpge-anim-theme';
+const METRICS_KEY='cpge-anim-metrics-open';
+
+/* ---------------- nombres : point décimal, vrai signe moins ---------------- */
+const fmt={
+  sig(x,n=3){
+    if(x===null||x===undefined||!isFinite(x))return '—';
+    if(Math.abs(x)<1e-12)return '0';
+    const e=Math.floor(Math.log10(Math.abs(x)));
+    if(e<-3||e>=6){const m=x/10**e;return (+m.toFixed(n-1)).toFixed(n-1).replace('-',MINUS)+' × 10<sup>'+String(e).replace('-',MINUS)+'</sup>'}
+    const d=Math.max(0,n-1-e);
+    let s=(+x.toFixed(d)).toFixed(d);
+    if(/^-?0(\.0*)?$/.test(s))s=s.replace('-','');
+    return s.replace('-',MINUS);
+  },
+  fix(x,d=2){
+    if(x===null||x===undefined||!isFinite(x))return '—';
+    let s=(Math.abs(x)<0.5*10**-d?0:x).toFixed(d);
+    return s.replace('-',MINUS);
+  },
+  sci(x,n=2){
+    if(!isFinite(x))return '—';
+    if(x===0)return '0';
+    const e=Math.floor(Math.log10(Math.abs(x)));
+    if(e>=-2&&e<=3)return fmt.sig(x,n);
+    return fmt.sig(x/10**e,n)+' × 10<sup>'+String(e).replace('-',MINUS)+'</sup>';
+  },
+  deg(rad,d=0){return fmt.fix(rad*180/Math.PI,d)}
+};
+
+/* ---------------- graduations ---------------- */
+function niceStep(range,n){
+  const raw=range/Math.max(1,n), p=10**Math.floor(Math.log10(raw)), r=raw/p;
+  return (r<1.5?1:r<3?2:r<7?5:10)*p;
+}
+function ticks(a,b,n=5){
+  if(!(b>a))return[a];
+  const st=niceStep(b-a,n), out=[];
+  for(let v=Math.ceil(a/st-1e-9)*st;v<=b+st*1e-9;v+=st)out.push(Math.abs(v)<st*1e-9?0:+v.toPrecision(12));
+  return out;
+}
+function tickLabel(v,step){
+  const d=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
+  return fmt.fix(v,d);
+}
+function chartTicks(list, min, max, count, formatter, zoomed){
+  if(!list||zoomed&&list.length&&!formatter)return ticks(min,max,count);
+  if(!zoomed)return list;
+  const marge=(max-min)*1e-8;
+  return list.filter(v=>v>=min-marge&&v<=max+marge);
+}
+
+/* ---------------- icônes ---------------- */
+const IC={
+  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+  sommaire:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h0"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>',
+  image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
+  proj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/></svg>',
+  fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  cadrer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
+  step:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5l9 7-9 7zM16 5h2.5v14H16z"/></svg>',
+  reset:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2v13.6a1 1 0 0 0 1.54.84l10.6-6.8a1 1 0 0 0 0-1.68l-10.6-6.8A1 1 0 0 0 7 5.2z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>'
+};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+function el(tag,attrs={},html){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs))if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?'':v);if(html!==undefined)e.innerHTML=html;return e}
+function readStore(k,def){try{const v=localStorage.getItem(k);return v===null?def:v}catch{return def}}
+function writeStore(k,v){try{localStorage.setItem(k,v)}catch{}}
+
+function interrupteur(label,id){
+  const conteneur=el('label',{class:'ak-chk'});
+  conteneur.append(
+    el('input',{type:'checkbox',role:'switch',id}),
+    el('span',{class:'ak-switch-track','aria-hidden':'true'}),
+    el('span',{},label)
+  );
+  return conteneur;
+}
+
+/* ---------------- mathématiques en HTML ---------------- */
+const M={
+  v:(s,sub,sup)=>`<span class="m">${s}</span>${sub!==undefined?`<sub>${sub}</sub>`:''}${sup!==undefined?`<sup>${sup}</sup>`:''}`,
+  frac:(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`,
+  sqrt:x=>`<span class="sqrt"><span class="sym">√</span><span class="rad">${x}</span></span>`,
+  vec:s=>`<span class="vec">${s}</span>`
+};
+
+/* ---------------- dessin SVG (chaînes) ---------------- */
+function makeS(app){
+  const C=()=>app.C, k=()=>app.k;
+  const a=(o,name,val)=>val===undefined||val===null||val===false?'':` ${name}="${val}"`;
+  const n=v=>typeof v==='number'?+v.toFixed(2):v;
+  const S={
+    FONT,MATH,
+    v(sym,sub,sup){
+      let s=`<tspan font-family='${MATH}' font-style="italic">${sym}</tspan>`;
+      if(sub!==undefined)s+=`<tspan font-size="72%" dy="0.42em">${sub}</tspan><tspan dy="-0.3em">​</tspan>`;
+      if(sup!==undefined)s+=`<tspan font-size="72%" dy="-0.55em">${sup}</tspan><tspan dy="0.4em">​</tspan>`;
+      return s;
+    },
+    sup:x=>`<tspan font-size="72%" dy="-0.55em">${x}</tspan><tspan dy="0.4em">\u200b</tspan>`,
+    r:sym=>`<tspan font-family='${MATH}'>${sym}</tspan>`,
+    line(x1,y1,x2,y2,o={}){const sw=o.raw?(o.w??1.5):Math.max(1,(o.w??1.5)*k()*.94);return`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${o.c||C().ink}" stroke-width="${n(sw)}"${a(o,'stroke-dasharray',o.dash)}${a(o,'stroke-linecap',o.cap||'round')}${a(o,'opacity',o.op)}${o.crisp?' shape-rendering="crispEdges"':''}/>`},
+    path(d,o={}){const sw=o.raw?(o.w??1.5):Math.max(1,(o.w??1.5)*k()*.94);return`<path d="${d}" fill="${o.fill||'none'}" stroke="${o.c===undefined?C().ink:o.c}" stroke-width="${n(sw)}"${a(o,'stroke-dasharray',o.dash)} stroke-linejoin="round" stroke-linecap="round"${a(o,'opacity',o.op)}${a(o,'fill-opacity',o.fop)}/>`},
+    poly(pts,o={}){if(pts.length<2)return'';return S.path('M'+pts.map(p=>n(p[0])+','+n(p[1])).join('L')+(o.close?'Z':''),o)},
+    circle(x,y,r,o={}){const sw=Math.max(1,(o.w??1.5)*k()*.94),ring=!o.c&&o.fill&&o.fill!=='none'&&o.ring!==false&&!o.op&&r>=2.8&&r<=7.5;return`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${o.fill||'none'}"${o.c?` stroke="${o.c}" stroke-width="${n(sw)}"`:ring?` stroke="${C().card}" stroke-width="${n(1.5*k())}"`:''}${a(o,'opacity',o.op)}${a(o,'stroke-dasharray',o.dash)}${a(o,'data-hit',o.hit)}${a(o,'style',o.style)}/>`},
+    rect(x,y,w,h,o={}){const sw=Math.max(1,(o.w??1)*k()*.95);return`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${o.fill||'none'}"${o.c?` stroke="${o.c}" stroke-width="${n(sw)}"`:''}${a(o,'rx',o.rx)}${a(o,'opacity',o.op)}${a(o,'fill-opacity',o.fop)}${a(o,'stroke-dasharray',o.dash)}/>`},
+    arrow(x1,y1,x2,y2,o={}){
+      const w=Math.max(1.25,(o.w??2)*k()*.92), L=Math.hypot(x2-x1,y2-y1); if(L<1)return'';
+      const hl=Math.min(o.head?o.head*.95:(6+w*2.4),L*.56), an=Math.atan2(y2-y1,x2-x1), c=o.c||C().ink;
+      const bx=x2-hl*.72*Math.cos(an), by=y2-hl*.72*Math.sin(an);
+      const nx=x2-hl*.76*Math.cos(an), ny=y2-hl*.76*Math.sin(an);
+      return`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(bx)}" y2="${n(by)}" stroke="${c}" stroke-width="${n(w)}" stroke-linecap="round"${a(o,'stroke-dasharray',o.dash)}${a(o,'opacity',o.op)}/>`+
+        `<path d="M${n(x2)},${n(y2)}L${n(x2-hl*Math.cos(an-.35))},${n(y2-hl*Math.sin(an-.35))}L${n(nx)},${n(ny)}L${n(x2-hl*Math.cos(an+.35))},${n(y2-hl*Math.sin(an+.35))}Z" fill="${c}"${a(o,'opacity',o.op)}/>`;
+    },
+    text(x,y,content,o={}){
+      const size=(o.size??13.5)*k(), halo=o.halo===false?'':` style="paint-order:stroke;stroke:${o.bg||C().card};stroke-width:${n(2.4*k())}px;stroke-linejoin:round"`;
+      const anc=o.anchor||'start', dy=o.base==='top'?'0.8em':o.base==='bottom'?'0':'0.35em';
+      return`<text x="${n(x)}" y="${n(y)}" dy="${dy}" text-anchor="${anc}" font-size="${n(size)}" font-family='${o.math?MATH:FONT}' fill="${o.c||C().ink2}"${o.weight?` font-weight="${o.weight}"`:''}${o.italic?' font-style="italic"':''}${halo}${a(o,'transform',o.rot!==undefined?`rotate(${o.rot} ${n(x)} ${n(y)})`:undefined)}>${content}</text>`;
+    },
+    arc(cx,cy,r,a1,a2,o={}){
+      const p=t=>[cx+r*Math.cos(t),cy-r*Math.sin(t)], [x1,y1]=p(a1), [x2,y2]=p(a2), large=Math.abs(a2-a1)>Math.PI?1:0, sweep=a2>a1?0:1;
+      let s=`<path d="M${n(x1)},${n(y1)}A${n(r)},${n(r)} 0 ${large} ${sweep} ${n(x2)},${n(y2)}" fill="none" stroke="${o.c||C().ink}" stroke-width="${n((o.w??1.5)*k())}"/>`;
+      if(o.arrow&&Math.abs(a2-a1)>0.08){const t=a2, d=a2>a1?1:-1, tx=-Math.sin(t)*d, ty=-Math.cos(t)*d, hl=6*k();
+        s+=`<path d="M${n(x2)},${n(y2)}L${n(x2-hl*tx-hl*.45*Math.cos(t))},${n(y2-hl*ty+hl*.45*Math.sin(t))}L${n(x2-hl*tx+hl*.45*Math.cos(t))},${n(y2-hl*ty-hl*.45*Math.sin(t))}Z" fill="${o.c||C().ink}"/>`}
+      return s;
+    },
+    graph(o){
+      const C0=C(), K=k(), fs=12*K, padL=o.padL??(fs*3.2), padB=o.padB??(fs*2.3), padT=o.padT??(fs*1.4), padR=o.padR??(fs*.8);
+      const x0=o.x+padL, y0=o.y+padT, w=Math.max(10,o.w-padL-padR), h=Math.max(10,o.h-padT-padB);
+      const frame=app._graphFrame, id=frame?.graphs.length;
+      const view=frame?.views[id]||null;
+      frame?.graphs.push({id,x0,y0,w,h,view});
+      const dx=o.xmax-o.xmin, dy=o.ymax-o.ymin;
+      const xmin=view?o.xmin+dx*view.vx:o.xmin, xmax=view?xmin+dx/view.vz:o.xmax;
+      const ymax=view?o.ymax-dy*view.vy:o.ymax, ymin=view?ymax-dy/view.vz:o.ymin;
+      const X=v=>x0+(v-xmin)/(xmax-xmin)*w, Y=v=>y0+h-(v-ymin)/(ymax-ymin)*h;
+      let s='';
+      const xt=chartTicks(o.xticks,xmin,xmax,o.nx??Math.max(2,Math.round(w/(fs*5.5))),o.xfmt,view);
+      const yt=chartTicks(o.yticks,ymin,ymax,o.ny??Math.max(1,Math.round(h/(fs*3))),o.yfmt,view);
+      const xs=xt.length>1?xt[1]-xt[0]:1, ys=yt.length>1?yt[1]-yt[0]:1;
+      if(o.grid!==false){for(const v of xt)s+=`<line x1="${n(X(v))}" y1="${n(y0)}" x2="${n(X(v))}" y2="${n(y0+h)}" stroke="${C0.grid}" stroke-width="1" shape-rendering="crispEdges"/>`;
+        for(const v of yt)s+=`<line x1="${n(x0)}" y1="${n(Y(v))}" x2="${n(x0+w)}" y2="${n(Y(v))}" stroke="${C0.grid}" stroke-width="1" shape-rendering="crispEdges"/>`}
+      s+=S.line(x0,y0+h,x0+w,y0+h,{c:C0.ink2,w:1.25,raw:true,cap:'butt',crisp:true});
+      s+=S.line(x0,y0,x0,y0+h,{c:C0.ink2,w:1.25,raw:true,cap:'butt',crisp:true});
+      if(ymin<0&&ymax>0&&o.zeroAxis!==false)s+=S.line(x0,Y(0),x0+w,Y(0),{c:C0.ink2,w:1,raw:true,op:.55,cap:'butt',crisp:true});
+      for(const v of xt){const px=n(X(v));s+=`<line x1="${px}" y1="${n(y0+h)}" x2="${px}" y2="${n(y0+h+4)}" stroke="${C0.ink2}" stroke-width="1" shape-rendering="crispEdges"/>`;if(o.xlabels!==false)s+=S.text(X(v),y0+h+fs*1.05,(o.xfmt||tickLabel)(v,xs),{anchor:'middle',size:12.5,halo:false})}
+      for(const v of yt){const py=n(Y(v));s+=`<line x1="${n(x0-4)}" y1="${py}" x2="${n(x0)}" y2="${py}" stroke="${C0.ink2}" stroke-width="1" shape-rendering="crispEdges"/>`;if(o.ylabels!==false)s+=S.text(x0-fs*.5,Y(v),(o.yfmt||tickLabel)(v,ys),{anchor:'end',size:12.5,halo:false})}
+      if(o.xlab)s+=S.text(x0+w,y0+h+fs*2.0,o.xlab,{anchor:'end',size:13,halo:false,c:C0.ink2});
+      if(o.ylab)s+=S.text(x0+fs*.3,y0-fs*.75,o.ylab,{anchor:'start',size:13,halo:false,c:C0.ink2});
+      if(frame)s=`<g data-ak-graph="${id}">${s}</g>`;
+      return{svg:s,X,Y,x0,y0,w,h,xv:px=>xmin+(px-x0)/w*(xmax-xmin),yv:py=>ymax-(py-y0)/h*(ymax-ymin)};
+    },
+    curve(pts,G,o={}){
+      let d='',pen=false;
+      for(const[x,y]of pts){if(!isFinite(y)||!isFinite(x)){pen=false;continue}
+        const X=G.X(x), Y=Math.max(G.y0-2e3,Math.min(G.y0+G.h+2e3,G.Y(y)));d+=(pen?'L':'M')+n(X)+','+n(Y);pen=true}
+      return`<g clip-path="url(#${G.clip||''})">`+S.path(d,o)+'</g>';
+    },
+    clip(id,G){G.clip=id;return`<defs><clipPath id="${id}"><rect x="${n(G.x0)}" y="${n(G.y0-1)}" width="${n(G.w+1)}" height="${n(G.h+2)}"/></clipPath></defs>`}
+  };
+  return S;
+}
+
+/* ===================================================================== */
+function app(cfg){
+  const A={cfg,p:{},tab:0,t:0,running:false,speed:1,k:1,narrow:false,C:{},fmt,M,panels:{},_dirty:false};
+  A.S=makeS(A);
+  const root=document.documentElement;
+  const savedTheme=readStore(THEME_KEY,'dark');
+  root.dataset.theme=savedTheme==='light'?'light':'dark';
+  if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
+
+  /* ---------- structure ---------- */
+  const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
+  const top=el('header',{class:'ak-top'});
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  <nav class="ak-tools" aria-label="Outils">
+   <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
+   <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
+   <button class="ib" data-act="theme" title="Thème clair / sombre (T)">${IC.moon}<span class="ak-lbl">Thème</span></button>
+   <button class="ib" data-act="image" title="Enregistrer une image PNG (I)">${IC.image}<span class="ak-lbl">Image</span></button>
+   <button class="ib" data-act="proj" title="Mode projection (P)">${IC.proj}<span class="ak-lbl">Projection</span></button>
+   <button class="ib" data-act="fs" title="Plein écran (F)">${IC.fs}</button>
+  </nav>`;
+  const nav=$('.ak-tools',top);
+  const themeButton=$('[data-act=theme]',nav);
+  const projButton=$('[data-act=proj]',nav);
+  const fullButton=$('[data-act=fs]',nav);
+  if(cfg.menuCommun){
+    nav.insertBefore($('[data-act=settings]',nav),fullButton);
+  }
+  function syncMenu(){
+    const dark=root.dataset.theme==='dark', projected=ak.classList.contains('is-proj');
+    const full=Boolean(document.fullscreenElement);
+    themeButton.innerHTML=`${dark?IC.sun:IC.moon}<span class="ak-lbl">${dark?'Clair':'Sombre'}</span>`;
+    themeButton.title=dark?'Passer au thème clair (T)':'Passer au thème sombre (T)';
+    $('.ak-lbl',projButton).textContent=projected?'Réglages':'Projection';
+    projButton.title=projected?'Rétablir les réglages (P)':'Agrandir la scène et masquer les réglages (P)';
+    projButton.setAttribute('aria-pressed',String(projected));
+    const fullscreenLabel=full?'Quitter le plein écran':'Plein écran';
+    fullButton.setAttribute('aria-label',fullscreenLabel);
+    fullButton.title=fullscreenLabel+' (F)';
+  }
+  syncMenu();
+  document.addEventListener('fullscreenchange',syncMenu);
+
+  const sommaireHref=(()=>{
+    const ref=document.referrer||'';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
+    if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
+  })();
+  $('[data-act=help]',top).before(el('a',{
+    class:'ib ak-sommaire',href:sommaireHref,
+    'aria-label':'Sommaire des animations',title:'Retour au sommaire des animations'
+  },`${IC.sommaire}<span class="ak-lbl">Sommaire</span>`));
+  ak.append(top);
+
+  const tabs=cfg.onglets&&cfg.onglets.length>1?el('div',{class:'ak-tabs',role:'tablist'}):null;
+  if(tabs){cfg.onglets.forEach((t,i)=>{const b=el('button',{class:'ak-tab',role:'tab','aria-selected':String(i===0),'data-tab':i},`<b>${i+1}</b>${t}`);b.onclick=()=>A.setTab(i);tabs.append(b)});ak.append(tabs)}
+  const body=el('div',{class:'ak-body'}); ak.append(body);
+  const main=el('main',{class:'ak-main'}); body.append(main);
+  const scene=el('section',{class:'ak-card ak-scene'}); main.append(scene);
+
+  A.zones={};
+  if(cfg.atelier){
+    const at=typeof cfg.atelier==='object'?cfg.atelier:{};
+    ak.classList.add('ak-atelier');
+    const left=el('section',{class:'ak-card ak-saisie'},`<div class="ak-zone-h">${at.saisie||'Mes mesures'}</div>`);
+    A.zones.saisie=el('div',{class:'ak-saisie-body'}); left.append(A.zones.saisie);
+    A.zones.resultat=el('section',{class:'ak-card ak-res','aria-live':'polite'});
+    const det=el('details',{class:'ak-card ak-detail'},`<summary>${at.detail||'Voir le calcul'}</summary>`);
+    A.zones.detail=el('div',{class:'ak-detail-body'}); det.append(A.zones.detail);
+    body.insertBefore(left,main); main.insertBefore(A.zones.resultat,scene); main.append(det);
+  }
+  const pwrap=el('div',{class:'ak-panels'}); scene.append(pwrap);
+  for(const pc of (cfg.panneaux||[{id:'scene'}])){
+    const pe=el('div',{class:'ak-panel','data-id':pc.id}); pe.style.flex=`${pc.poids||1} 1 0`;
+    if(pc.titre)pe.append(el('div',{class:'ak-phead'},pc.titre));
+    const type=pc.type||'svg';
+    const node=type==='canvas'?el('canvas'):document.createElementNS('http://www.w3.org/2000/svg','svg');
+    if(type!=='canvas'){node.setAttribute('xmlns','http://www.w3.org/2000/svg');node.setAttribute('role','img');node.setAttribute('aria-label',pc.titre||cfg.titre)}
+    pe.append(node);
+    const P={id:pc.id,cfg:pc,el:pe,node,type,w:300,h:200,zoom:1,panX:0,panY:0,vz:1,vx:0,vy:0,_drags:[],head:pe.querySelector('.ak-phead')};
+    P.vue=type!=='canvas'?(pc.zoom===false?null:'svg'):(pc.zoom?'interne':null);
+    if(P.vue){const tl=el('div',{class:'ak-ptools'});tl.innerHTML=`
+      <button class="mini" data-z="-" title="Dézoomer (−)">−</button>
+      <button class="mini" data-z="0" aria-label="Cadrer" title="Cadrer : vue initiale (0)">${IC.cadrer}</button>
+      <button class="mini" data-z="+" title="Zoomer (+)">+</button>`;
+      tl.onclick=e=>{const z=e.target.closest('[data-z]');if(!z)return;const v=z.dataset.z;if(v==='0')A.cadrer(P);else A.zoomer(P,v==='+'?1.25:.8)};P.tools=tl;pe.append(tl)}
+    A.panels[pc.id]=P; pwrap.append(pe);
+  }
+
+  const legend=el('div',{class:'ak-legend'}); scene.append(legend);
+  const tr=el('div',{class:'ak-transport'});
+  tr.innerHTML=`<button class="ib ak-play" data-act="play" title="Lecture / pause (Espace)">${IC.play}<span>Lecture</span></button>
+   <button class="ib" data-act="step" title="Pas à pas (→)">${IC.step}<span class="ak-lbl">Pas</span></button>
+   <button class="ib" data-act="reset" title="Recommencer (R)">${IC.reset}<span class="ak-lbl">Recommencer</span></button>
+   <select class="ak-speed" title="Vitesse de lecture">${(cfg.vitesses||[.25,.5,1,2,4]).map(v=>`<option value="${v}"${v===(cfg.vitesse||1)?' selected':''}>× ${v}</option>`).join('')}</select>
+   <input type="range" class="ak-scrub" min="0" max="1" step="any" value="0" aria-label="Curseur temporel" hidden><span class="ak-extra"></span><span class="ak-clock"></span>`;
+  scene.append(tr);
+
+  /* colonne de droite : mesures épinglées en haut (repliées par défaut) + réglages qui défilent */
+  const right=el('div',{class:'ak-right'}); body.append(right);
+  const metricsWrap=el('section',{class:'ak-card ak-metrics-wrap','aria-label':'Mesures'});
+  const metricsOpen=readStore(METRICS_KEY,'0')==='1';
+  if(!metricsOpen)metricsWrap.classList.add('is-collapsed');
+  const metricsHead=el('button',{class:'ak-metrics-head',type:'button','aria-expanded':String(metricsOpen),title:'Afficher ou réduire les mesures'},
+    `<span>Mesures</span><span class="ak-m-meta"><span class="ak-metrics-count">0</span><span class="ak-metrics-chev" aria-hidden="true">▾</span></span>`);
+  const metrics=el('div',{class:'ak-metrics'});
+  const expandedMetrics=new Set();
+  metrics.addEventListener('click',e=>{
+    const card=e.target.closest('.ak-metric');
+    if(!card)return;
+    const idx=card.dataset.idx;
+    if(expandedMetrics.has(idx))expandedMetrics.delete(idx);
+    else expandedMetrics.add(idx);
+    card.classList.toggle('is-expanded',expandedMetrics.has(idx));
+  });
+  metricsWrap.append(metricsHead,metrics);
+  metricsHead.onclick=()=>{
+    const collapsed=metricsWrap.classList.toggle('is-collapsed');
+    metricsHead.setAttribute('aria-expanded',String(!collapsed));
+    writeStore(METRICS_KEY,collapsed?'0':'1');
+    A.render();
+  };
+  const side=el('aside',{class:'ak-side','aria-label':'Réglages'});
+  side.innerHTML='<div class="ak-drawer-head"><span>Réglages</span><button class="mini" data-act="settings">Fermer ✕</button></div>';
+  right.append(metricsWrap,side);
+
+  const dlg=el('dialog',{class:'ak-dialog'}); const toastEl=el('div',{class:'ak-toast'});
+  document.body.append(ak,dlg,toastEl);
+  A.root=ak; A.extra=$('.ak-extra',tr);
+  const scrub=$('.ak-scrub',tr);
+  const setScrubPct=v=>scrub.style.setProperty('--pct',(Math.max(0,Math.min(1,v))*100).toFixed(2)+'%');
+  if(cfg.curseur){scrub.hidden=false;scrub.oninput=()=>{A.play(false);setScrubPct(+scrub.value);cfg.curseur.set(A,+scrub.value*cfg.curseur.max(A));A.render()}}
+  const syncScrub=()=>{if(!cfg.curseur)return;const m=cfg.curseur.max(A)||1,v=Math.max(0,Math.min(1,cfg.curseur.get(A)/m));if(document.activeElement!==scrub)scrub.value=v;setScrubPct(v)};
+
+  /* ---------- couleurs ---------- */
+  function readColors(){
+    const cs=getComputedStyle(ak), g=v=>cs.getPropertyValue(v).trim();
+    const rgb=s=>{s=s.trim();if(s[0]==='#'){if(s.length===4)s='#'+[...s.slice(1)].map(x=>x+x).join('');return[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))}return s.match(/[\d.]+/g).slice(0,3).map(Number)};
+    const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v*t+b[i]*(1-t))).join(',')+')';
+    const dark=root.dataset.theme==='dark', base=rgb(getComputedStyle(root).getPropertyValue('--'+(cfg.partie||'Anthracite')));
+    const c=mix(base,base,1), cInk=dark?mix(base,[255,255,255],.58):mix(base,[0,0,0],.84), cSoft=dark?mix(base,rgb(g('--card')),.19):mix(base,rgb(g('--card')),.10);
+    A.C={paper:g('--paper'),card:g('--card'),ink:g('--ink'),ink2:g('--ink2'),rule:g('--rule'),grid:g('--grid'),c,cInk,cSoft,
+      v:g('--q-v'),F:g('--q-F'),B:g('--q-B'),E:g('--q-E'),Ec:g('--q-Ec'),Ep:g('--q-Ep'),Em:g('--q-Em'),pred:g('--q-pred'),hot:g('--q-hot'),cold:g('--q-cold'),
+      dark};
+  }
+
+  /* ---------- réglages ---------- */
+  const items={}; const groups=[]; const presetBtns=[];
+  function stepDec(st){const s=String(st);return s.includes('.')?s.split('.')[1].length:0}
+  function clearActivePresets(){presetBtns.forEach(b=>{b.classList.remove('is-active');b.setAttribute('aria-pressed','false')})}
+  function buildSettings(){
+    (cfg.reglages||[]).forEach(gc=>{
+      const g=el('div',{class:'ak-card ak-grp'}); const h=el('h4',{},`<span></span>${gc.titre}`); g.append(h);
+      groups.push({gc,el:g,h});
+      if(gc.presets){const pr=el('div',{class:'ak-presets'});gc.presets.forEach(ps=>{const b=el('button',{class:'ak-preset',type:'button','aria-pressed':'false',title:ps.titre||''},ps.label);b.onclick=()=>A.preset(ps);ps._btn=b;presetBtns.push(b);pr.append(b)});g.append(pr)}
+      for(const it of gc.items||[]){
+        const box=el('div',{class:'ak-item'}); const type=it.type||'range';
+        it._default=it.value;
+        if(type==='range'){
+          const dec=it.dec??stepDec(it.step??1);
+          const mn=it.log?Math.log10(it.min):it.min, mx=it.log?Math.log10(it.max):it.max;
+          const stp=it.step??1;
+          box.innerHTML=`<div class="ak-row"><label for="r_${it.id}" title="Double-clic : valeur par défaut">${it.label}</label><div class="ak-stepper"><button type="button" class="ak-step" data-d="-1" aria-label="Diminuer" title="Diminuer">−</button><input class="ak-num" id="n_${it.id}" type="number" step="${stp}" min="${it.min}" max="${it.max}" inputmode="decimal"><button type="button" class="ak-step" data-d="1" aria-label="Augmenter" title="Augmenter">+</button></div><span class="ak-unit">${it.unit||''}</span></div><input class="ak-range" type="range" id="r_${it.id}" min="${mn}" max="${mx}" step="${it.log?(it.stepLog??.002):stp}" title="Double-clic : valeur par défaut">`;
+          const R=$('input[type=range]',box), N=$('.ak-num',box), L=$('label',box);
+          const lg=!!it.log;
+          const setPct=rv=>{const pct=mx>mn?((rv-mn)/(mx-mn)*100):0;R.style.setProperty('--pct',Math.max(0,Math.min(100,pct)).toFixed(2)+'%')};
+          const show=v=>{const rv=lg?Math.log10(Math.max(v,it.min)):v;R.value=rv;N.value=(+v).toFixed(dec);setPct(rv)};
+          const resetParam=()=>{show(it._default);A._change(it,it._default);A.toast(`${L.textContent} réinitialisé`)};
+          $$('.ak-step',box).forEach(b=>b.onclick=()=>{
+            const dir=Number(b.dataset.d);
+            let v;
+            if(lg){const rv=Math.min(mx,Math.max(mn,Math.log10(Math.max(A.p[it.id],it.min))+dir*((mx-mn)/40)));v=10**rv;}
+            else{v=Math.min(it.max,Math.max(it.min,+(A.p[it.id]+dir*stp).toFixed(dec+2)));}
+            show(v);A._change(it,v);
+          });
+          R.oninput=()=>{const rv=+R.value, v=lg?Math.min(it.max,Math.max(it.min,10**rv)):rv;N.value=v.toFixed(dec);setPct(rv);A._change(it,v)};
+          N.onchange=()=>{let v=parseFloat(String(N.value).replace(',','.'));if(!isFinite(v))v=A.p[it.id];v=Math.min(it.max,Math.max(it.min,v));show(v);A._change(it,v)};
+          R.ondblclick=resetParam; L.ondblclick=resetParam;
+          items[it.id]={it,box,show};
+        }else if(type==='select'){
+          box.innerHTML=`<label class="ak-row" for="s_${it.id}">${it.label}</label><select class="ak-sel" id="s_${it.id}">${it.options.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
+          const S=$('select',box); S.onchange=()=>A._change(it,isNaN(+S.value)||S.value===''?S.value:+S.value);
+          items[it.id]={it,box,show:v=>{S.value=v}};
+        }else if(type==='seg'){
+          box.innerHTML=`${it.label?`<div class="ak-row">${it.label}</div>`:''}<div class="ak-seg">${it.options.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</div>`;
+          const bs=$$('button',box); bs.forEach(b=>b.onclick=()=>{const v=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;bs.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));A._change(it,v)});
+          items[it.id]={it,box,show:v=>bs.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v==String(v))))};
+        }else if(type==='check'){
+          box.append(interrupteur(it.label,'c_'+it.id));
+          const C=$('input',box); C.onchange=()=>A._change(it,C.checked);
+          items[it.id]={it,box,show:v=>{C.checked=!!v}};
+        }else if(type==='boutons'){
+          const bb=el('div',{class:'ak-btns'}); for(const b of it.items){const x=el('button',{class:'mini',type:'button',id:b.id?'b_'+b.id:undefined,title:b.titre||''},b.label);x.onclick=()=>{b.action(A);A.render()};bb.append(x)} box.append(bb);
+          if(it.id)items[it.id]={it,box,show:()=>{}};
+        }else if(type==='note'){
+          box.innerHTML=`<p class="ak-note">${typeof it.html==='function'?'':it.html}</p>`; if(it.id)items[it.id]={it,box,show:()=>{}};
+        }
+        if(it.id&&type!=='boutons'&&type!=='note')A.p[it.id]=it.value;
+        (it._box=box); g.append(box);
+      }
+      side.append(g);
+    });
+    for(const id in items)items[id].show(A.p[id]);
+  }
+  A._change=(it,v)=>{clearActivePresets();A.p[it.id]=v;if(items[it.id])items[it.id]._last=v;if(cfg.change)cfg.change(A,it.id,v);if(it.reinit)A.reset();refreshSettings();A.render()};
+  function vis(c){if(!c)return true;if(c.onglets&&!c.onglets.includes(A.tab))return false;if(c.si&&!c.si(A))return false;return true}
+
+  let sideTop=0,userAt=0;
+  for(const ev of['wheel','touchmove','keydown','pointerdown'])side.addEventListener(ev,()=>{userAt=performance.now()},{passive:true});
+  side.addEventListener('scroll',()=>{const now=performance.now();if(side.scrollTop===0&&sideTop>0&&now-userAt>400){side.scrollTop=sideTop;return}sideTop=side.scrollTop});
+  function guardScroll(){if(side.scrollTop===0&&sideTop>0&&performance.now()-userAt>400)side.scrollTop=sideTop}
+  const setH=(e,v)=>{if(e.hidden!==v)e.hidden=v};
+  const setHTML=(e,v)=>{if(e._h!==v){e.innerHTML=v;e._h=v}};
+  function refreshSettings(){
+    const st=side.scrollTop; let num=0;
+    for(const g of groups){const v=vis(g.gc);setH(g.el,!v);if(v){num++;const t=String(num).padStart(2,'0');if(g.h.firstChild.textContent!==t)g.h.firstChild.textContent=t}
+      const visPs=[];
+      for(const ps of g.gc.presets||[]){const pv=vis(ps);setH(ps._btn,!pv);ps._btn.classList.remove('is-full');if(pv)visPs.push(ps._btn)}
+      if(visPs.length%2===1)visPs[visPs.length-1].classList.add('is-full');
+      for(const it of g.gc.items||[])if(it._box){setH(it._box,!vis(it));if(it.type==='note'&&typeof it.html==='function')setHTML(it._box.firstChild,it.html(A))}}
+    for(const id in items){const I=items[id];if(I._last!==A.p[id]){I.show(A.p[id]);I._last=A.p[id]}}
+    for(const P of Object.values(A.panels))setH(P.el,!vis(P.cfg));
+    const showT=typeof cfg.temps==='function'?cfg.temps(A):!!cfg.temps; setH(tr,!showT); if(!showT&&A.running)A.play(false);
+    if(side.scrollTop!==st)side.scrollTop=st;
+    requestAnimationFrame(()=>{if(side.scrollTop===0&&st>0)side.scrollTop=st});
+  }
+  A.refresh=refreshSettings;
+  A.set=(id,v,{silent=false}={})=>{A.p[id]=v;if(items[id]){items[id].show(v);items[id]._last=v}if(!silent&&cfg.change)cfg.change(A,id,v);refreshSettings();A.render()};
+  A.preset=ps=>{
+    A.play(false);A.cadrerTout();
+    for(const[k,v]of Object.entries(ps.valeurs||{})){A.p[k]=v;if(cfg.change)cfg.change(A,k,v)}
+    clearActivePresets();
+    if(ps._btn){ps._btn.classList.add('is-active');ps._btn.setAttribute('aria-pressed','true')}
+    refreshSettings();A.reset();if(ps.action)ps.action(A);if(ps.lecture)A.play(true);A.render();
+  };
+  A.enable=(id,on)=>{const b=document.getElementById('b_'+id);if(b)b.disabled=!on};
+
+  /* ---------- affichages ---------- */
+  const metricsCount=$('.ak-metrics-count',metricsWrap);
+  A.metrics=arr=>{
+    const L=(arr||[]).filter(Boolean),hh=L.some(m=>m.hint);
+    metrics.classList.toggle('has-h',hh);
+    metricsWrap.classList.toggle('has-items',L.length>0);
+    ak.classList.toggle('ak-has-metrics',L.length>0);
+    if(metricsCount.textContent!==String(L.length))metricsCount.textContent=String(L.length);
+    const html=L.map((m,i)=>`<div class="ak-metric${m.warn?' warn':''}${expandedMetrics.has(String(i))?' is-expanded':''}" data-idx="${i}" title="Cliquer pour développer / réduire"><div class="k">${m.label}</div><div class="v">${m.value}${m.unit?(m.unit==='°'?'°':`<span class="u">${m.unit}</span>`):''}</div>${m.hint?`<div class="h">${m.hint}</div>`:''}</div>`).join('');
+    if(metrics._h!==html){metrics.innerHTML=html;metrics._h=html}
+  };
+  A.insight=()=>{};
+  A.legend=arr=>{const html=(arr||[]).filter(Boolean).map(l=>`<span><i class="${l.dash?'dash':l.dot?'dot':''}" style="background:${l.c};--lc:${l.c}"></i>${l.label}</span>`).join('');if(legend._h!==html){legend.innerHTML=html;legend._h=html}};
+  A.clock=html=>{const c=$('.ak-clock',tr);if(c._h!==html){c.innerHTML=html;c._h=html}};
+  A.toast=m=>{toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastEl._h);toastEl._h=setTimeout(()=>toastEl.classList.remove('show'),1800)};
+  A.panelVisible=id=>!A.panels[id].el.hidden;
+
+  /* ---------- tailles ---------- */
+  function viewBox(P){
+    const {w,h,vx,vy,vz}=P;
+    P.node.setAttribute('viewBox',P.vue==='svg'?`${vx.toFixed(2)} ${vy.toFixed(2)} ${(w/vz).toFixed(2)} ${(h/vz).toFixed(2)}`:`0 0 ${w.toFixed(1)} ${h.toFixed(1)}`);
+  }
+  function measure(){
+    A.narrow=ak.clientWidth<=640; ak.style.setProperty('--ak-top',(top.offsetHeight+(tabs?tabs.offsetHeight:0))+'px');
+    if(A.narrow){if(metricsWrap.parentNode!==right||right.lastElementChild!==metricsWrap)right.append(metricsWrap)}
+    else{if(metricsWrap.parentNode!==right||right.firstElementChild!==metricsWrap)right.insertBefore(metricsWrap,side)}
+    A.k=ak.classList.contains('is-proj')?1.5:A.narrow?1:1.05;
+    for(const P of Object.values(A.panels)){
+      if(P.el.hidden)continue;
+      if(A.narrow){const w=P.el.clientWidth||ak.clientWidth;P.node.style.height=Math.round(w*(P.cfg.ratioTel??.8))+'px'}else P.node.style.height='';
+      const r=P.node.getBoundingClientRect(); P.w=Math.max(50,r.width); P.h=Math.max(50,r.height);
+      if(P.type==='canvas'){const d=window.devicePixelRatio||1;if(P.node.width!==Math.round(P.w*d)||P.node.height!==Math.round(P.h*d)){P.node.width=Math.round(P.w*d);P.node.height=Math.round(P.h*d)}P.ctx=P.node.getContext('2d');P.ctx.setTransform(d,0,0,d,0,0)}
+      else viewBox(P);
+    }
+  }
+  /* ---------- rendu ---------- */
+  let graphPanels=[];
+  const activeChartView=P=>P?.vue==='graphe'&&zoomed(P)?P:null;
+  function drawFrame(){
+    const frame={graphs:[],views:graphPanels.map(activeChartView),outputs:new Map()};
+    A._graphFrame=frame;
+    try{cfg.draw?.(A)}finally{A._graphFrame=null}
+    graphPanels=[];
+    for(const [P,output] of frame.outputs){
+      const graphs=[...output.html.matchAll(/<g data-ak-graph="(\d+)">/g)].map(m=>frame.graphs[+m[1]]).filter(Boolean);
+      output.graphs=graphs;
+      if(P.vue==='svg'||P.vue==='graphe'){
+        const vue=graphs.length?'graphe':'svg';
+        if(vue!==P.vue){P.vue=vue;resetView(P);viewBox(P)}
+        P.graphs=graphs;
+      }
+      const view=activeChartView(P);
+      for(const graph of graphs){
+        graphPanels[graph.id]=P;
+        if(graph.view!==view)frame.changed=true;
+      }
+    }
+    return frame;
+  }
+  function clipCharts(node,graphs){
+    const svgElement=tag=>document.createElementNS(node.namespaceURI,tag);
+    for(const graph of graphs){
+      const axes=node.querySelector(`[data-ak-graph="${graph.id}"]`);
+      if(!axes)continue;
+      const id='ak-cadre-'+graph.id, defs=svgElement('defs'),clip=svgElement('clipPath'),rect=svgElement('rect');
+      clip.id=id;
+      for(const [k,v] of Object.entries({x:graph.x0,y:graph.y0,width:graph.w,height:graph.h}))rect.setAttribute(k,v);
+      clip.append(rect);defs.append(clip);axes.append(defs);
+      let layer=null;
+      for(let next=axes.nextElementSibling;next&&!next.hasAttribute('data-ak-graph');){
+        const child=next;next=child.nextElementSibling;
+        if(child.localName==='defs'||child.hasAttribute('data-ak-hors-graphe')){layer=null;continue}
+        if(!layer){
+          layer=svgElement('g');
+          layer.setAttribute('clip-path',`url(#${id})`);
+          child.before(layer);
+        }
+        layer.append(child);
+      }
+    }
+  }
+  function writeSvg(P,html,graphs=[]){
+    if(P.node._h===html)return;
+    P.node.innerHTML=html;
+    P.node._h=html;
+    if(activeChartView(P))clipCharts(P.node,graphs);
+  }
+  A.renderNow=()=>{
+    A._dirty=false;measure();
+    let frame=drawFrame();
+    if(frame.changed)frame=drawFrame();
+    for(const [P,output] of frame.outputs)writeSvg(P,output.html,output.graphs);
+    syncScrub();guardScroll();
+  };
+  A.render=()=>{if(A._dirty)return;A._dirty=true;requestAnimationFrame(()=>{if(A._dirty)A.renderNow()})};
+  A.svg=(id,html)=>{
+    const P=A.panels[id];if(!P)return;
+    if(A._graphFrame)A._graphFrame.outputs.set(P,{html});
+    else writeSvg(P,html);
+  };
+
+  /* ---------- temps ---------- */
+  let last=0,rafGen=0;
+  const playBtn=$('.ak-play',tr);
+  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;const was=A.running;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(!on){rafGen++;return}if(!was){const gen=++rafGen;last=performance.now();requestAnimationFrame(now=>loop(now,gen))}};
+  function loop(now,gen){if(!A.running||gen!==rafGen)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(t=>loop(t,gen))}
+  A.stepOnce=()=>{A.play(false);if(cfg.step)cfg.step(A,cfg.pas??1/24);A.render()};
+  A.reset=()=>{A.play(false);A.t=0;if(cfg.reset)cfg.reset(A);A.render()};
+  $('.ak-speed',tr).onchange=e=>{A.speed=+e.target.value};A.speed=cfg.vitesse||1;
+
+  /* ---------- onglets ---------- */
+  A.setTab=i=>{if(!tabs||i<0||i>=cfg.onglets.length)return;A.play(false);A.tab=i;A.cadrerTout();clearActivePresets();$$('.ak-tab',tabs).forEach((b,j)=>b.setAttribute('aria-selected',String(j===i)));if(cfg.onglet)cfg.onglet(A,i);refreshSettings();A.render()};
+
+  /* ---------- thème, projection, plein écran ---------- */
+  A.setTheme=t=>{root.dataset.theme=t;writeStore(THEME_KEY,t);readColors();syncMenu();A.renderNow()};
+  A.setProj=on=>{
+    ak.classList.toggle('is-proj',on);
+    ak.classList.remove('drawer-open');
+    projButton.classList.toggle('on',on);
+    syncMenu();
+    A.render();
+  };
+  const acts={
+    play:()=>A.play(),step:()=>A.stepOnce(),reset:()=>A.reset(),
+    help:()=>{dlg.showModal()},theme:()=>A.setTheme(root.dataset.theme==='dark'?'light':'dark'),
+    image:()=>A.exportImage(),proj:()=>{
+      const projected=ak.classList.contains('is-proj');
+      A.setProj(!projected);
+      if(cfg.menuCommun&&projected&&A.narrow)ak.classList.add('drawer-open');
+    },
+    fs:()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>A.toast('Plein écran refusé par le navigateur'))},
+    settings:()=>{ak.classList.toggle('drawer-open');A.render()}
+  };
+  ak.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&acts[b.dataset.act])acts[b.dataset.act]()});
+  addEventListener('keydown',e=>{
+    if(dlg.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.target.matches('input,select,textarea'))return;
+    const k=e.key.toLowerCase(), custom=cfg.touches&&cfg.touches[k];
+    if(custom){e.preventDefault();custom(A);A.render();return}
+    if(k===' '&&!tr.hidden){e.preventDefault();acts.play()}
+    else if(k==='arrowright'&&!tr.hidden){e.preventDefault();acts.step()}
+    else if(k==='r'&&!tr.hidden)acts.reset();
+    else if(k==='h'||k==='?')acts.help();else if(k==='p')acts.proj();else if(k==='f')acts.fs();else if(k==='t')acts.theme();else if(k==='i')acts.image();
+    else if(k==='+'||k==='='||k==='-'||k==='0'){const P=(A._hover&&!A._hover.el.hidden&&A._hover.vue)?A._hover:Object.values(A.panels).find(q=>q.vue&&!q.el.hidden);if(P){e.preventDefault();if(k==='0')A.cadrer(P);else A.zoomer(P,k==='-'?.8:1.25)}}
+    else if(k==='escape'){ak.classList.remove('drawer-open');A.render()}
+    else if(/^[1-9]$/.test(k))A.setTab(+k-1);
+  });
+
+  /* ---------- vue : zoom, cadrage, déplacement ---------- */
+  const deplacable=P=>P.vue==='svg'||P.vue==='graphe';
+  function zoomed(P){
+    if(P.vue==='interne')return Math.abs(P.zoom-1)>1e-6;
+    if(!deplacable(P))return false;
+    const seuil=P.vue==='graphe'?1e-6:.5;
+    return Math.abs(P.vz-1)>1e-6||Math.abs(P.vx)>seuil||Math.abs(P.vy)>seuil;
+  }
+  const markZoom=P=>{if(P.tools)P.tools.classList.toggle('is-zoomed',zoomed(P))};
+  const graphAt=(P,x,y)=>P.graphs.find(g=>x>=g.x0&&x<=g.x0+g.w&&y>=g.y0&&y<=g.y0+g.h);
+  function resetView(P){P.vz=1;P.vx=P.vy=0;P.zoom=1;P.panX=P.panY=0;markZoom(P)}
+  A.zoomer=(P,f,px,py)=>{if(typeof P==='string')P=A.panels[P];if(!P||!P.vue)return;
+    if(P.vue==='interne')P.zoom=Math.max(.4,Math.min(5,P.zoom*f));
+    else{
+      if(P.vue==='graphe'){
+        const graph=graphAt(P,px,py);
+        px=graph?(px-graph.x0)/graph.w:.5;
+        py=graph?(py-graph.y0)/graph.h:.5;
+      }else{px=px??P.w/2;py=py??P.h/2}
+      const z=Math.max(.5,Math.min(8,P.vz*f)), delta=1/P.vz-1/z;
+      P.vx+=px*delta;P.vy+=py*delta;P.vz=z;
+    }
+    markZoom(P);A.render()};
+  A.deplacer=(P,dx,dy,px,py)=>{
+    if(!deplacable(P))return;
+    if(P.vue==='graphe'){const g=graphAt(P,px,py)||P.graphs[0];dx/=g.w;dy/=g.h}
+    P.vx-=dx/P.vz;P.vy-=dy/P.vz;markZoom(P);A.render()
+  };
+  A.cadrer=P=>{if(typeof P==='string')P=A.panels[P];if(!P)return;resetView(P);A.render()};
+  A.cadrerTout=()=>{for(const P of Object.values(A.panels))A.cadrer(P)};
+
+  function wire(P){const N=P.node,pts=new Map();let mode=null,h=null,last=null,pin=null;
+    const scr=e=>{const r=N.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+    const toV=s=>P.vue==='svg'?[P.vx+s[0]/P.vz,P.vy+s[1]/P.vz]:s;
+    const two=()=>{const[a,b]=[...pts.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}};
+    N.addEventListener('pointerdown',e=>{
+      const s=scr(e);A._hover=P;pts.set(e.pointerId,s);
+      if(pts.size===2&&P.vue){if(mode==='drag'&&h&&h.end)h.end(e);mode='pinch';h=null;pin=two();N.setPointerCapture(e.pointerId);e.preventDefault();return}
+      if(pts.size>1)return;
+      const[x,y]=toV(s);
+      if(deplacable(P)&&(e.shiftKey||e.button===1))mode='pan';
+      else{h=P._drags.find(d=>!d.hit||d.hit(x,y,e))||null;
+        if(h){mode='drag';if(h.start)h.start(x,y,e)}
+        else if(deplacable(P)&&zoomed(P))mode='pan';
+        else{mode=null;return}}
+      last=s;N.setPointerCapture(e.pointerId);e.preventDefault();A.render()});
+    N.addEventListener('pointermove',e=>{const s=scr(e);
+      if(!pts.has(e.pointerId)){if(e.pointerType==='mouse'){const[x,y]=toV(s);N.style.cursor=P._drags.some(d=>d.hit&&d.hit(x,y,e))?'grab':(deplacable(P)&&(e.shiftKey||zoomed(P)))?'move':''}return}
+      pts.set(e.pointerId,s);
+      if(mode==='pinch'&&pts.size>=2){const q=two();A.zoomer(P,q.d/pin.d,q.c[0],q.c[1]);A.deplacer(P,q.c[0]-pin.c[0],q.c[1]-pin.c[1],q.c[0],q.c[1]);pin=q;return}
+      if(mode==='pan'){A.deplacer(P,s[0]-last[0],s[1]-last[1],last[0],last[1]);last=s;return}
+      if(mode==='drag'&&h){const[x,y]=toV(s);h.move(x,y,e);A.render()}});
+    const end=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+      if(mode==='drag'&&h&&h.end)h.end(e);
+      if(pts.size===0){mode=null;h=null}else if(mode==='pinch'){mode='pan';last=[...pts.values()][0]}
+      A.render()};
+    N.addEventListener('pointerup',end);N.addEventListener('pointercancel',end);
+    if(P.vue){
+      N.addEventListener('wheel',e=>{if(A.narrow&&!e.ctrlKey)return;e.preventDefault();const s=scr(e);A.zoomer(P,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),s[0],s[1])},{passive:false});
+      N.addEventListener('dblclick',e=>{const[x,y]=toV(scr(e));if(!P._drags.some(d=>d.hit&&d.hit(x,y,e))&&zoomed(P))A.cadrer(P)});
+      N.addEventListener('pointerenter',()=>{A._hover=P});
+    }
+  }
+  for(const P of Object.values(A.panels))wire(P);
+  A.drag=(id,h)=>{A.panels[id]._drags.push(h)};
+
+  /* ---------- export image (toujours en thème clair) ---------- */
+  A.exportImage=async()=>{
+    const was=root.dataset.theme; root.dataset.theme='light'; readColors(); A.renderNow();
+    const vis=Object.values(A.panels).filter(P=>!P.el.hidden), base=pwrap.getBoundingClientRect(), sc=2;
+    const cv=document.createElement('canvas'); cv.width=Math.round(base.width*sc); cv.height=Math.round(base.height*sc);
+    const ctx=cv.getContext('2d'); ctx.fillStyle=A.C.card; ctx.fillRect(0,0,cv.width,cv.height);
+    const jobs=vis.map(P=>new Promise(res=>{const r=P.node.getBoundingClientRect(), x=(r.left-base.left)*sc, y=(r.top-base.top)*sc;
+      if(P.type==='canvas'){ctx.drawImage(P.node,x,y,r.width*sc,r.height*sc);res();return}
+      const clone=P.node.cloneNode(true); clone.setAttribute('width',r.width); clone.setAttribute('height',r.height);
+      const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(clone));
+      const im=new Image(); im.onload=()=>{ctx.drawImage(im,x,y,r.width*sc,r.height*sc);res()}; im.onerror=()=>res(); im.src=src;}));
+    await Promise.all(jobs);
+    root.dataset.theme=was; readColors(); A.renderNow();
+    const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
+  };
+
+  /* ---------- aide ---------- */
+  function buildHelp(){
+    const h=cfg.aide||{}, sec=(t,c)=>c?`<h4>${t}</h4>${/^\s*</.test(c)?c:`<p>${c}</p>`}`:'';
+    dlg.innerHTML=`<header><h3>Aide · ${cfg.titre}</h3><button class="mini" data-close>Fermer ✕</button></header><div class="db">
+    ${cfg.sousTitre?`<p class="ak-dlg-sub">${cfg.sousTitre}</p>`:''}${sec('Ce qu\'on voit',h.voit)}${sec('Ce qu\'on peut faire',h.faire)}${sec('Modèle et hypothèses',h.modele)}${sec('Lien avec le cours',h.cours)}${sec('Pour aller plus loin',h.plus)}
+    <h4>Raccourcis</h4><p>${cfg.temps?'<kbd>Espace</kbd> lecture / pause · <kbd>→</kbd> pas à pas · <kbd>R</kbd> recommencer · ':''}${tabs?`<kbd>1</kbd>–<kbd>${cfg.onglets.length}</kbd> onglets · `:''}<kbd>P</kbd> projection · <kbd>F</kbd> plein écran · <kbd>T</kbd> thème · <kbd>I</kbd> image · <kbd>H</kbd> aide${h.touches?' · '+h.touches:''}</p>
+    <p>Vue : molette, pincement ou <kbd>+</kbd> <kbd>−</kbd> pour zoomer · <kbd>Maj</kbd> + glisser, deux doigts, ou glisser une vue zoomée pour la déplacer · « Cadrer », <kbd>0</kbd> ou double clic : vue initiale · Double-clic sur un curseur : valeur par défaut.</p>
+    ${h.credits?`<h4>Crédits</h4><p>${h.credits}</p>`:''}</div>`;
+    dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg)dlg.close()});
+  }
+
+  /* ---------- démarrage ---------- */
+  buildSettings(); buildHelp(); readColors();
+  if(cfg.init)cfg.init(A);
+  refreshSettings(); A.reset();
+  new ResizeObserver(()=>A.render()).observe(ak);
+  return A;
+}
+
+window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
+})();
+
+</script>
+<script>
+
+// @titre Aurores polaires et ceintures de Van Allen
+// @sortie ../Anim_Aurores.html
+// @description Particules chargées dans le champ dipolaire terrestre : gyration, miroir magnétique, dérive des ceintures de Van Allen, cône de perte, intégrateur de Lorentz 3D (Boris), ovales auroraux selon l’indice Kp et spectre d’émission atmosphérique.
+'use strict';
+/* =====================================================================
+   TIPE · Aurores polaires et ceintures de Van Allen
+   C. Störmer (1955) · H. Alfvén (1950) · J. Van Allen (1958)
+   - Onglet 1 : Magnétosphère 3D interactive (dipôle terrestre, continents
+                et terminateur jour/nuit, rideaux auroraux alignés sur B à
+                spectre d’altitude N₂⁺ / O 557.7 nm / O 630.0 nm). Modes
+                « Averse aurorale » (indice Kp) et « Particule piégée »
+                (centre-guide adiabatique ou intégrateur de Lorentz 3D Boris).
+                Graphes temps réel optionnels (distribution en latitude ou
+                conservation du premier invariant adiabatique μ(t)/μ₀).
+   - Onglet 2 : Puits de potentiel magnétique effectif B(λ)/B_eq et
+                diagramme interactif cliquable (L, α₀) du cône de perte
+                avec repères des ceintures de Van Allen.
+   - Onglet 3 : Loi de l’ovale auroral λ(L) = arccos√(r_atm/L) avec repères
+                géographiques (Caen, Écosse, Islande, Tromsø) et profil
+                vertical d’émission atmosphérique selon l’énergie.
+   ===================================================================== */
+const M = AnimKit.M, FM = AnimKit.fmt;
+const TAU = 2 * Math.PI;
+const DEG = Math.PI / 180;
+const RAD = 180 / Math.PI;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mv = (s, i, e) => M.v(s, i, e);
+
+const R_ATM = 1.02;         // Bord inférieur de l'émission aurorale (~127 km d'altitude)
+const KAPPA_BORIS = 900;    // Paramètre de Störmer sans dimension q B₀ R_T / (m v_réf)
+const HIST_MAX = 420;       // Points d'historique temporel
+
+// Champ d'étoiles déterministe (zéro scintillement aléatoire au redimensionnement)
+const STARS = (() => {
+  const arr = [];
+  let s = 20261201;
+  const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  for (let i = 0; i < 160; i++) {
+    arr.push([rnd(), rnd(), i % 11 === 0 ? 1.45 : (i % 4 === 0 ? 1.05 : 0.72), 0.16 + rnd() * 0.42, i % 7 === 0 ? '#bae6fd' : (i % 13 === 0 ? '#fde68a' : '#f8fafc')]);
+  }
+  return arr;
+})();
+
+// Contours géographiques simplifiés [latDeg, lonDeg] pour situer l'ovale auroral sur le globe
+const CONTINENTS = [
+  // Amérique du Nord (Alaska, Canada, Baie d'Hudson, USA, Mexique)
+  [[70,-162],[71,-156],[69,-135],[68,-115],[63,-92],[55,-82],[60,-78],[62,-65],[52,-56],[45,-62],[41,-71],[35,-76],[25,-81],[30,-88],[26,-97],[18,-95],[16,-105],[24,-110],[32,-117],[40,-124],[49,-125],[58,-136],[60,-150],[55,-162],[61,-166],[66,-168]],
+  // Groenland
+  [[60,-44],[66,-36],[73,-22],[81,-18],[83,-35],[79,-68],[72,-56],[65,-52]],
+  // Islande
+  [[64,-23],[66,-22],[66,-14],[64,-14],[63.5,-19]],
+  // Europe + Scandinavie + Îles britanniques (schématisées) + France
+  [[36,-9],[43,-9],[43,-2],[48,-5],[49.2,-0.4],[51,2],[54,8],[58,6],[62,5],[68,14],[71,26],[70,31],[66,24],[60,21],[60,29],[55,20],[54,13],[50,15],[45,14],[41,16],[38,15],[44,9],[43,3],[37,-1]],
+  // Grande-Bretagne
+  [[50,-5],[54,-4],[58,-5],[58,-2],[55,-1],[51,1]],
+  // Asie / Sibérie / Inde / Chine
+  [[70,31],[68,55],[72,72],[76,104],[72,135],[69,165],[66,180],[60,164],[53,140],[42,132],[35,127],[31,122],[22,114],[16,108],[10,105],[15,98],[22,90],[10,77],[22,68],[26,56],[30,48],[37,35],[42,29],[55,28],[60,30]],
+  // Afrique
+  [[36,-6],[37,10],[32,15],[31,32],[22,37],[12,44],[11,51],[2,45],[-10,40],[-26,33],[-34,20],[-30,15],[-17,12],[-5,12],[4,9],[5,-5],[12,-16],[22,-17],[31,-10]],
+  // Amérique du Sud
+  [[10,-75],[11,-62],[4,-52],[-5,-35],[-15,-39],[-23,-43],[-35,-57],[-46,-66],[-55,-68],[-50,-75],[-38,-73],[-18,-71],[-5,-81],[5,-77]],
+  // Australie
+  [[-12,131],[-12,136],[-16,145],[-26,153],[-37,150],[-38,141],[-32,132],[-34,115],[-22,114],[-15,124]],
+  // Antarctique
+  [[-70,-60],[-74,-30],[-70,0],[-69,40],[-67,80],[-67,130],[-72,165],[-77,-160],[-74,-110],[-72,-80]]
+].map(poly => poly.map(([la, lo]) => {
+  const a = la * DEG, b = lo * DEG;
+  return [Math.cos(a) * Math.cos(b), Math.cos(a) * Math.sin(b), Math.sin(a)];
+}));
+
+// Repères géographiques pour l'onglet 3 (latitude magnétique/géographique typique)
+const GEO_CITIES = [
+  { name: 'Caen (Normandie)', lat: 49.2, colKey: 'hot' },
+  { name: 'Écosse',           lat: 57.0, colKey: 'E' },
+  { name: 'Islande',          lat: 64.1, colKey: 'cInk' },
+  { name: 'Tromsø (Norvège)', lat: 69.6, colKey: 'v' },
+  { name: 'Svalbard',         lat: 78.2, colKey: 'B' }
+];
+
+// Repères des ceintures de Van Allen et zones aurorales pour l'onglet 2
+const BELT_LANDMARKS = [
+  { name: 'Ceinture interne (p⁺)', L: 2.0, alpha: 52, kind: 'belt' },
+  { name: 'Ceinture externe (e⁻)', L: 4.5, alpha: 45, kind: 'belt' },
+  { name: 'Tempête Kp=8',          L: 2.9, alpha: 5.5, kind: 'storm' },
+  { name: 'Ovale calme',           L: 6.2, alpha: 1.6, kind: 'oval' }
+];
+
+// État de la caméra 3D (orientée vers l'origine)
+const cam = { yaw: -0.78, pitch: 0.42, baseDist: 17.5 };
+const SUN_DIR = (() => {
+  const s = [0.76, -0.52, 0.39];
+  const n = Math.hypot(s[0], s[1], s[2]);
+  return [s[0] / n, s[1] / n, s[2] / n];
+})();
+
+// État physique de la simulation
+let parts = [];       // Particules actives
+let curtains = [];    // Draperies aurorales [{x,y,z,bx,by,bz,a,h,e,phase,hemi}]
+let simTime = 0;
+let hitTotal = 0;
+let impactLats = [];  // Latitudes |λ| (en degrés) des derniers impacts pour histogramme
+let hist = [];        // Historique temps réel (onglet 1)
+let diagG = null;     // Repère SVG cliquable de l'onglet 2 (diagramme L, α₀)
+let diagCacheKey = '', diagCacheSvg = '';
+let isDragging = false;
+let rng = 20261201;
+
+function rand() {
+  rng = (rng * 1664525 + 1013904223) >>> 0;
+  return rng / 4294967296;
+}
+
+/* ---------- Physique du champ dipolaire terrestre ---------- */
+// B(r) = (1/r⁵) (−3xz, −3yz, r² − 3z²)  (m = −ẑ, B pointe vers le Nord à l'équateur)
+function dipoleB(x, y, z) {
+  const r2 = x * x + y * y + z * z;
+  const r = Math.sqrt(r2);
+  if (r < 0.25) return [0, 0, 0, 0];
+  const invR5 = 1 / (r2 * r2 * r);
+  const bx = -3 * x * z * invR5;
+  const by = -3 * y * z * invR5;
+  const bz = (r2 - 3 * z * z) * invR5;
+  return [bx, by, bz, Math.hypot(bx, by, bz)];
+}
+
+function bModDipole(L, lam) {
+  const s = Math.sin(lam), c = Math.cos(lam);
+  const c2 = Math.max(1e-6, c * c);
+  return Math.sqrt(1 + 3 * s * s) / (L * L * L * c2 * c2 * c2);
+}
+
+// Latitude d'impact atmosphérique (rad) pour une coquille L : cos²(λ_atm) = r_atm / L
+function latAtmRad(L) {
+  if (L <= R_ATM) return 0;
+  return Math.acos(Math.sqrt(clamp(R_ATM / L, 0, 1)));
+}
+
+// Angle du cône de perte α_c (en degrés) à l'équateur pour une coquille L
+function lossConeDeg(L) {
+  if (L <= R_ATM) return 90;
+  const u = R_ATM / L;
+  const sin2 = (u * u * u) / Math.sqrt(Math.max(1e-9, 4 - 3 * u));
+  return Math.asin(Math.sqrt(clamp(sin2, 0, 1))) * RAD;
+}
+
+// Latitude miroir exacte λ_m (en radians) vérifiant cos⁶(λ_m) / √(1 + 3 sin²λ_m) = sin²α₀
+function mirrorLatRad(alphaDeg) {
+  const s = Math.sin(clamp(alphaDeg, 0.05, 89.95) * DEG);
+  const target = s * s;
+  let lo = 0, hi = 1; // c = cos²(λ_m) ∈ [0, 1]
+  for (let i = 0; i < 28; i++) {
+    const mid = 0.5 * (lo + hi);
+    const val = (mid * mid * mid) / Math.sqrt(Math.max(1e-9, 4 - 3 * mid));
+    if (val < target) lo = mid; else hi = mid;
+  }
+  const c2 = 0.5 * (lo + hi);
+  return Math.acos(Math.sqrt(clamp(c2, 0, 1)));
+}
+
+// Plage de coquilles L injectées par le feuillet de plasma selon l'indice géomagnétique Kp (0..9)
+function kpShellRange(kp) {
+  const Lmin = clamp(6.8 - 0.55 * kp, 2.0, 6.8);
+  const Lmax = Lmin + 1.65;
+  return [Lmin, Lmax];
+}
+
+function posGC(L, lam, lon) {
+  const c = Math.cos(lam), s = Math.sin(lam);
+  const r = L * c * c;
+  return [r * c * Math.cos(lon), r * c * Math.sin(lon), r * s, r];
+}
+
+// Vecteur unitaire tangent à la ligne de champ (+b, orienté du Sud vers le Nord)
+function tangentB(lam, lon) {
+  const s = Math.sin(lam), c = Math.cos(lam), n = Math.sqrt(1 + 3 * s * s);
+  const cl = Math.cos(lon), sl = Math.sin(lon);
+  const urx = c * cl, ury = c * sl, urz = s;
+  const ulx = -s * cl, uly = -s * sl, ulz = c;
+  return [
+    (-2 * s * urx + c * ulx) / n,
+    (-2 * s * ury + c * uly) / n,
+    (-2 * s * urz + c * ulz) / n
+  ];
+}
+
+/* ---------- Création des particules ---------- */
+function makeParticleGC(L, pitchDeg, lon, signe, v, isSingle) {
+  const a = clamp(pitchDeg, 0.2, 89.5) * DEG;
+  const B0 = bModDipole(L, 0);
+  const mu = (v * Math.sin(a)) ** 2 / B0;
+  const lamMax = mirrorLatRad(pitchDeg);
+  const p = {
+    kind: 'gc',
+    L, lon, lam: 0, v, pitchDeg, pitchRad: a,
+    sens: isSingle ? 1 : (rand() < 0.5 ? 1 : -1),
+    mu, mu0: mu, muRel: 1,
+    lamMax, signe,
+    phase: rand() * TAU,
+    trace: [],
+    x: L * Math.cos(lon), y: L * Math.sin(lon), z: 0,
+    vpar: v * Math.cos(a),
+    isSingle
+  };
+  updateDisplayPosGC(p);
+  return p;
+}
+
+function makeParticleBoris(L, pitchDeg, lon, signe, v) {
+  const a = clamp(pitchDeg, 0.2, 89.5) * DEG;
+  const cl = Math.cos(lon), sl = Math.sin(lon);
+  const x = L * cl, y = L * sl, z = 0;
+  // À l'équateur, B = +(1/L³) ẑ : v_∥ le long de +ẑ, v_⊥ radial (centre l'orbite de Larmor sur r = L)
+  const vpar = v * Math.cos(a);
+  const vperp = v * Math.sin(a);
+  const vx = vperp * cl;
+  const vy = vperp * sl;
+  const vz = vpar;
+  const B0 = 1 / (L * L * L);
+  const mu0 = (vperp * vperp) / B0;
+  return {
+    kind: 'boris',
+    L, lon, lam: 0, v, v0: v, pitchDeg, pitchRad: a,
+    signe,
+    x, y, z, vx, vy, vz,
+    mu: mu0, mu0, muRel: 1,
+    vpar,
+    lamMax: mirrorLatRad(pitchDeg),
+    trace: [[x, y, z]],
+    isSingle: true
+  };
+}
+
+function injectShowerParticle(A) {
+  const [Lmin, Lmax] = kpShellRange(A.p.kp);
+  const L = Lmin + (Lmax - Lmin) * rand();
+  const lon = rand() * TAU;
+  const ac = lossConeDeg(L);
+  // 72 % diffusées dans ou près du cône de perte (précipitation aurorale), 28 % piégées (ceintures)
+  const inCone = rand() < 0.72;
+  const pitch = inCone
+    ? Math.max(0.25, ac * (0.12 + 0.86 * rand()))
+    : ac + 6 + (74 - ac) * rand();
+  let signe = 1;
+  if (A.p.especes === 'deux') signe = rand() < 0.5 ? 1 : -1;
+  else if (A.p.especes === 'electrons') signe = -1;
+  const v = A.p.energie * (0.68 + 0.64 * rand());
+  return makeParticleGC(L, pitch, lon, signe, v, false);
+}
+
+function updateDisplayPosGC(p) {
+  const [gx, gy, gz] = posGC(p.L, p.lam, p.lon);
+  const B = bModDipole(p.L, p.lam);
+  const B0 = bModDipole(p.L, 0);
+  const vperp = Math.sqrt(Math.max(0, p.mu * B));
+  // Rayon de gyration ρ ∝ v_⊥ / B (exagéré pour être lisible à l'échelle planétaire)
+  const baseScale = p.isSingle ? 0.145 : 0.042;
+  const rho = Math.min(p.isSingle ? 0.28 : 0.09, baseScale * (vperp / Math.max(0.15, p.v)) * (p.L / 4) * Math.pow(B0 / B, 0.5));
+
+  const s = Math.sin(p.lam), c = Math.cos(p.lam), n = Math.sqrt(1 + 3 * s * s);
+  const cl = Math.cos(p.lon), sl = Math.sin(p.lon);
+  const e1x = -sl, e1y = cl, e1z = 0;
+  const urx = c * cl, ury = c * sl, urz = s;
+  const ulx = -s * cl, uly = -s * sl, ulz = c;
+  // e2 = b ∧ e1 = (2 sinλ u_λ + cosλ u_r) / √(1 + 3 sin²λ)
+  const e2x = (2 * s * ulx + c * urx) / n;
+  const e2y = (2 * s * uly + c * ury) / n;
+  const e2z = (2 * s * ulz + c * urz) / n;
+
+  const ang = p.phase * (-p.signe); // Sens physique de gyration (F = q v ∧ B)
+  const cp = Math.cos(ang), sp = Math.sin(ang);
+  p.x = gx + rho * (cp * e1x + sp * e2x);
+  p.y = gy + rho * (cp * e1y + sp * e2y);
+  p.z = gz + rho * (cp * e1z + sp * e2z);
+}
+
+/* ---------- Avancement temporel (Centre-guide & Boris 3D exact) ---------- */
+function stepParticleGC(p, duree) {
+  let rem = duree;
+  const lMax = p.lamMax;
+  const B0 = bModDipole(p.L, 0);
+  while (rem > 1e-6) {
+    const h = Math.min(rem, 0.022);
+    const B = bModDipole(p.L, p.lam);
+    const v2p = p.v * p.v - p.mu * B;
+    if (v2p <= 1e-8) {
+      p.sens = p.lam >= 0 ? -1 : 1;
+      p.lam += p.sens * 1.5e-4;
+      p.vpar = 0;
+    } else {
+      const vpar = Math.sqrt(v2p);
+      p.vpar = p.sens * vpar;
+      const s = Math.sin(p.lam), c = Math.cos(p.lam);
+      const dsdl = Math.max(1e-4, p.L * c * Math.sqrt(1 + 3 * s * s));
+      let nextLam = p.lam + (p.sens * vpar * h) / dsdl;
+      // Réflexion douce et symétrique au point miroir
+      if (Math.abs(nextLam) >= lMax) {
+        const sg = nextLam >= 0 ? 1 : -1;
+        nextLam = sg * Math.max(0, 2 * lMax - Math.abs(nextLam));
+        p.sens = -sg;
+      }
+      p.lam = clamp(nextLam, -1.55, 1.55);
+    }
+    // Dérive azimutale physique (gradient + courbure) : protons vers l'Ouest (−φ), électrons vers l'Est (+φ)
+    const driftFactor = 0.35 + 0.15 * Math.sin(p.pitchRad);
+    p.lon -= p.signe * 0.0085 * p.v * p.v * p.L * driftFactor * h;
+    // Phase de gyration
+    p.phase += 15.5 * Math.sqrt(B / B0) * h;
+    p.muRel = 1;
+    rem -= h;
+
+    updateDisplayPosGC(p);
+    p.trace.push([p.x, p.y, p.z]);
+
+    const c = Math.cos(p.lam);
+    if (p.L * c * c <= R_ATM) return 'atm';
+  }
+  return null;
+}
+
+function stepParticleBoris(p, duree) {
+  let rem = duree;
+  const kappa = p.signe * KAPPA_BORIS;
+  let guard = 0;
+  let sampleAcc = 0;
+  while (rem > 1e-6 && guard < 420) {
+    guard++;
+    const [, , , Bmag0] = dipoleB(p.x, p.y, p.z);
+    const wc = Math.abs(kappa) * Bmag0;
+    const h = Math.min(rem, 0.016, 0.095 / Math.max(1, wc));
+
+    // Position-Verlet + rotation magnétique de Boris (conserve |v|² à la précision machine)
+    const xm = p.x + 0.5 * h * p.vx;
+    const ym = p.y + 0.5 * h * p.vy;
+    const zm = p.z + 0.5 * h * p.vz;
+
+    const [bx, by, bz] = dipoleB(xm, ym, zm);
+    const tx = 0.5 * h * kappa * bx;
+    const ty = 0.5 * h * kappa * by;
+    const tz = 0.5 * h * kappa * bz;
+    const t2 = tx * tx + ty * ty + tz * tz;
+    const fac = 2 / (1 + t2);
+    const sx = tx * fac, sy = ty * fac, sz = tz * fac;
+
+    // v' = v + v ∧ t
+    const vpx = p.vx + (p.vy * tz - p.vz * ty);
+    const vpy = p.vy + (p.vz * tx - p.vx * tz);
+    const vpz = p.vz + (p.vx * ty - p.vy * tx);
+
+    // v+ = v + v' ∧ s
+    p.vx += vpy * sz - vpz * sy;
+    p.vy += vpz * sx - vpx * sz;
+    p.vz += vpx * sy - vpy * sx;
+
+    p.x = xm + 0.5 * h * p.vx;
+    p.y = ym + 0.5 * h * p.vy;
+    p.z = zm + 0.5 * h * p.vz;
+
+    rem -= h;
+    sampleAcc += h;
+
+    const r = Math.hypot(p.x, p.y, p.z);
+    p.lam = Math.asin(clamp(p.z / Math.max(1e-6, r), -1, 1));
+    p.lon = Math.atan2(p.y, p.x);
+
+    if (sampleAcc >= 0.008 || rem <= 1e-6) {
+      p.trace.push([p.x, p.y, p.z]);
+      sampleAcc = 0;
+    }
+
+    if (r <= R_ATM) return 'atm';
+    if (r > 18) return 'escape';
+  }
+
+  // Diagnostic instantané du moment magnétique μ(t) = v_⊥² / B
+  const [bx, by, bz, Bmag] = dipoleB(p.x, p.y, p.z);
+  if (Bmag > 1e-9) {
+    const vpar = (p.vx * bx + p.vy * by + p.vz * bz) / Bmag;
+    const v2 = p.vx * p.vx + p.vy * p.vy + p.vz * p.vz;
+    const vperp2 = Math.max(0, v2 - vpar * vpar);
+    p.vpar = vpar;
+    p.mu = vperp2 / Bmag;
+    p.muRel = p.mu0 > 1e-9 ? p.mu / p.mu0 : 1;
+  }
+  return null;
+}
+
+function spawnAurora(x, y, z, lam, lon, energy) {
+  const r = Math.hypot(x, y, z) || 1;
+  const ux = x / r, uy = y / r, uz = z / r;
+  // Direction montante alignée sur la ligne de champ magnétique (vers l'extérieur de la Terre)
+  const [tbx, tby, tbz] = tangentB(lam, lon);
+  const dot = tbx * ux + tby * uy + tbz * uz;
+  const sgn = dot >= 0 ? 1 : -1;
+  const bx = sgn * tbx, by = sgn * tby, bz = sgn * tbz;
+
+  const h = 0.095 + 0.095 * rand() + 0.03 * clamp(energy, 0.3, 2.5);
+  curtains.push({
+    x: ux, y: uy, z: uz,
+    bx, by, bz,
+    a: 1.0,
+    h,
+    e: energy,
+    phase: rand() * TAU,
+    hemi: uz >= 0 ? 1 : -1
+  });
+  hitTotal++;
+  impactLats.push(Math.abs(lam) * RAD);
+  if (impactLats.length > 900) impactLats.shift();
+}
+
+function recordHistory(A) {
+  if (A.p.mode === 'piegee' && parts.length > 0) {
+    const p = parts[0];
+    hist.push({
+      t: simTime,
+      lamDeg: p.lam * RAD,
+      vparRel: p.vpar / Math.max(1e-6, p.v),
+      muRel: p.muRel,
+      bRel: bModDipole(p.L, p.lam) / bModDipole(p.L, 0)
+    });
+  } else {
+    hist.push({
+      t: simTime,
+      nCurt: curtains.length,
+      meanLat: impactLats.length
+        ? impactLats.slice(-60).reduce((s, v) => s + v, 0) / Math.min(60, impactLats.length)
+        : latAtmRad(0.5 * (kpShellRange(A.p.kp)[0] + kpShellRange(A.p.kp)[1])) * RAD
+    });
+  }
+  if (hist.length > HIST_MAX) {
+    const next = [];
+    for (let i = 0; i < hist.length; i += 2) next.push(hist[i]);
+    if (next[next.length - 1] !== hist[hist.length - 1]) next.push(hist[hist.length - 1]);
+    hist = next;
+  }
+}
+
+function stepSim(A, dt, silentWarmup) {
+  const cdt = Math.min(dt, 0.045);
+  const duree = cdt * (A.p.mode === 'piegee' ? 3.2 : 3.8);
+  simTime += duree;
+
+  if (!silentWarmup && A.p.autoRot && !isDragging) {
+    cam.yaw += cdt * 0.14;
+  }
+
+  const maxTrace = A.p.mode === 'piegee' ? 1800 : 88;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    // En mode averse, synchronise doucement l'énergie si l'utilisateur bouge le curseur
+    if (A.p.mode === 'averse') {
+      const targetV = A.p.energie;
+      if (Math.abs(p.v - targetV) > targetV * 0.85) p.v = targetV * (0.75 + 0.5 * rand());
+    }
+    const res = p.kind === 'boris' ? stepParticleBoris(p, duree) : stepParticleGC(p, duree);
+    if (p.trace.length > maxTrace) {
+      p.trace.splice(0, p.trace.length - maxTrace);
+    }
+    if (res === 'atm') {
+      const [gx, gy, gz] = p.kind === 'boris' ? [p.x, p.y, p.z] : posGC(p.L, p.lam, p.lon);
+      spawnAurora(gx, gy, gz, p.lam, p.lon, p.v);
+      if (A.p.mode === 'piegee') {
+        const newLon = p.lon + 0.45;
+        parts[i] = p.kind === 'boris'
+          ? makeParticleBoris(A.p.L, A.p.pitch, newLon, p.signe, A.p.energie)
+          : makeParticleGC(A.p.L, A.p.pitch, newLon, p.signe, A.p.energie, true);
+      } else {
+        parts[i] = injectShowerParticle(A);
+      }
+    } else if (res === 'escape') {
+      parts[i] = makeParticleBoris(A.p.L, A.p.pitch, rand() * TAU, p.signe, A.p.energie);
+    }
+  }
+
+  // Décroissance douce des draperies aurorales
+  const decay = cdt * (A.p.mode === 'piegee' ? 0.045 : 0.13);
+  for (let i = curtains.length - 1; i >= 0; i--) {
+    curtains[i].a -= decay;
+    if (curtains[i].a <= 0.01) curtains.splice(i, 1);
+  }
+  if (curtains.length > 700) curtains.splice(0, curtains.length - 700);
+
+  if (!silentWarmup) recordHistory(A);
+}
+
+function applyCameraPreset(vue, mode) {
+  if (vue === 'polaire') {
+    cam.yaw = -0.35;
+    cam.pitch = 1.24;
+    cam.baseDist = mode === 'piegee' ? 16.5 : 13.5;
+  } else if (vue === 'meridien') {
+    cam.yaw = -Math.PI * 0.5;
+    cam.pitch = 0.06;
+    cam.baseDist = mode === 'piegee' ? 18.5 : 16.0;
+  } else {
+    cam.yaw = -0.78;
+    cam.pitch = 0.42;
+    cam.baseDist = mode === 'piegee' ? 18.5 : 15.5;
+  }
+}
+
+function resetSim(A) {
+  rng = 20261201;
+  parts = [];
+  curtains = [];
+  impactLats = [];
+  hist = [];
+  simTime = 0;
+  hitTotal = 0;
+
+  if (A.p.mode === 'piegee') {
+    const useBoris = A.p.modele === 'boris';
+    const mk = (lon, sgn) => useBoris
+      ? makeParticleBoris(A.p.L, A.p.pitch, lon, sgn, A.p.energie)
+      : makeParticleGC(A.p.L, A.p.pitch, lon, sgn, A.p.energie, true);
+    if (A.p.especes === 'deux') {
+      parts.push(mk(0.15, 1));
+      parts.push(mk(0.15 + Math.PI, -1));
+    } else if (A.p.especes === 'protons') {
+      parts.push(mk(0.15, 1));
+    } else {
+      parts.push(mk(0.15, -1));
+    }
+    // Pré-chauffage court pour rendre l'hélice et la trajectoire immédiatement lisibles à l'ouverture
+    for (let k = 0; k < 28; k++) stepSim(A, 0.025, true);
+    recordHistory(A);
+  } else {
+    for (let i = 0; i < A.p.nPart; i++) {
+      const p = injectShowerParticle(A);
+      p.lam = (rand() - 0.5) * 0.85 * Math.min(p.lamMax, latAtmRad(p.L));
+      updateDisplayPosGC(p);
+      parts.push(p);
+    }
+    // Pré-chauffage pour que les ovales auroraux brillent déjà dès l'ouverture
+    for (let k = 0; k < 55; k++) stepSim(A, 0.032, true);
+    simTime = 0;
+    recordHistory(A);
+  }
+}
+
+/* ---------- Projection 3D perspective & occlusion sphérique exacte ---------- */
+function makeCamera(w, h, zoom) {
+  const cl = Math.cos(cam.yaw), sl = Math.sin(cam.yaw);
+  const ct = Math.cos(cam.pitch), st = Math.sin(cam.pitch);
+  const dist = clamp(cam.baseDist / Math.max(0.35, zoom || 1), 4.2, 55);
+  const foc = Math.min(w, h) * 1.48;
+  const cx = cl * ct, cy = sl * ct, cz = st;         // Direction origine → caméra
+  const camX = cx * dist, camY = cy * dist, camZ = cz * dist;
+  const ux = -sl, uy = cl;                           // Axe horizontal écran
+  const wx = -cl * st, wy = -sl * st, wz = ct;       // Axe vertical écran
+
+  function proj(x, y, z) {
+    const X = x * ux + y * uy;
+    const Y = x * wx + y * wy + z * wz;
+    const Z = x * cx + y * cy + z * cz;
+    const d = Math.max(0.6, dist - Z);
+    const k = foc / d;
+    return [w * 0.5 + X * k, h * 0.5 - Y * k, Z, k];
+  }
+
+  // Occlusion exacte par la sphère terrestre (r = 0.992) en perspective
+  function occluded(x, y, z) {
+    const dx = x - camX, dy = y - camY, dz = z - camZ;
+    const d2 = dx * dx + dy * dy + dz * dz;
+    if (d2 < 1e-8) return false;
+    const u = -(camX * dx + camY * dy + camZ * dz) / d2;
+    if (u <= 0 || u >= 1) return false;
+    const px = camX + u * dx, py = camY + u * dy, pz = camZ + u * dz;
+    return (px * px + py * py + pz * pz) < 0.988;
+  }
+
+  return { proj, occluded, c: [cx, cy, cz], dist, foc };
+}
+
+/* ---------- Rendu Canvas gauche : Cosmos, Terre 3D, Dipôle, Aurores ---------- */
+function drawBg(ctx, w, h, darkBg, paperCol) {
+  if (!darkBg) {
+    ctx.fillStyle = paperCol;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  ctx.fillStyle = '#03060f';
+  ctx.fillRect(0, 0, w, h);
+  if (ctx.createRadialGradient) {
+    const g = ctx.createRadialGradient(w * 0.5, h * 0.5, 16, w * 0.5, h * 0.5, Math.max(w, h) * 0.72);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, '#0b1830');
+      g.addColorStop(0.45, '#060c1b');
+      g.addColorStop(1, '#02040a');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+  ctx.save();
+  for (const [fx, fy, rad, al, col] of STARS) {
+    ctx.globalAlpha = al;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(fx * w, fy * h, rad, 0, TAU);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawGlowDot(ctx, x, y, rad, rgbaCore, rgbaMid) {
+  if (ctx.createRadialGradient) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, rgbaCore);
+      g.addColorStop(0.42, rgbaMid);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, rad, 0, TAU);
+      ctx.fill();
+      return;
+    }
+  }
+  ctx.fillStyle = rgbaCore;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(1.5, rad * 0.4), 0, TAU);
+  ctx.fill();
+}
+
+function drawPill(ctx, x, y, text, col, darkBg, align = 'left') {
+  ctx.save();
+  ctx.font = '600 12.5px ' + AnimKit.FONT;
+  const tw = ctx.measureText(text).width;
+  const padX = 8, bh = 22;
+  const rx = align === 'right' ? x - tw - padX * 2 : align === 'center' ? x - tw * 0.5 - padX : x;
+  const ry = y - bh * 0.5;
+  ctx.fillStyle = darkBg ? 'rgba(9, 14, 26, 0.78)' : 'rgba(255, 255, 255, 0.90)';
+  ctx.strokeStyle = col;
+  ctx.globalAlpha = 0.94;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(rx, ry, tw + padX * 2, bh, 99);
+  else ctx.rect(rx, ry, tw + padX * 2, bh);
+  ctx.fill();
+  ctx.globalAlpha = 0.48;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = col;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, rx + padX, y + 0.5);
+  ctx.restore();
+}
+
+function drawFieldLines(ctx, cam3, shells, frontPass, activeL, darkBg) {
+  const [cx, cy, cz] = cam3.c;
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const L of shells) {
+    const isActive = activeL !== null && Math.abs(L - activeL) < 0.05;
+    const nMer = isActive ? 8 : 10;
+    const lMax = Math.acos(Math.sqrt(clamp(1 / L, 0, 1)));
+    ctx.strokeStyle = isActive
+      ? (darkBg ? 'rgba(56, 189, 248, 0.44)' : 'rgba(2, 132, 199, 0.48)')
+      : (darkBg ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 76, 129, 0.16)');
+    ctx.lineWidth = isActive ? 1.55 : 1.0;
+
+    ctx.beginPath();
+    for (let m = 0; m < nMer; m++) {
+      const lon = (m / nMer) * TAU + (isActive ? 0.15 : 0);
+      const cl = Math.cos(lon), sl = Math.sin(lon);
+      let pen = false;
+      for (let k = 0; k <= 54; k++) {
+        const lam = -lMax + (2 * lMax * k) / 54;
+        const c = Math.cos(lam), s = Math.sin(lam);
+        const r = L * c * c;
+        const x = r * c * cl, y = r * c * sl, z = r * s;
+        const inFront = x * cx + y * cy + z * cz >= 0;
+        const vis = frontPass ? (inFront && !cam3.occluded(x, y, z)) : (!inFront && !cam3.occluded(x, y, z));
+        if (!vis) { pen = false; continue; }
+        const p = cam3.proj(x, y, z);
+        if (!pen) { ctx.moveTo(p[0], p[1]); pen = true; }
+        else ctx.lineTo(p[0], p[1]);
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawEarth(ctx, cam3, A, darkBg) {
+  const O = cam3.proj(0, 0, 0);
+  // Rayon apparent exact de la sphère unité à distance d : r_app = foc / √(d² − 1)
+  const rT = cam3.foc / Math.sqrt(Math.max(0.25, cam3.dist * cam3.dist - 1));
+  const [cx, cy, cz] = cam3.c;
+
+  // Position apparente de la direction solaire sur le disque
+  const sunP = cam3.proj(SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]);
+  const sdx = sunP[0] - O[0], sdy = sunP[1] - O[1];
+  const sdLen = Math.hypot(sdx, sdy) || 1;
+  const lx = O[0] + (sdx / sdLen) * rT * 0.38;
+  const ly = O[1] + (sdy / sdLen) * rT * 0.38;
+
+  ctx.save();
+  // Halo atmosphérique externe
+  if (ctx.createRadialGradient) {
+    const ga = ctx.createRadialGradient(O[0], O[1], rT * 0.92, O[0], O[1], rT * 1.22);
+    if (ga && ga.addColorStop) {
+      if (darkBg) {
+        ga.addColorStop(0, 'rgba(56, 189, 248, 0.42)');
+        ga.addColorStop(0.55, 'rgba(37, 99, 235, 0.14)');
+        ga.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      } else {
+        ga.addColorStop(0, 'rgba(2, 132, 199, 0.24)');
+        ga.addColorStop(1, 'rgba(2, 132, 199, 0)');
+      }
+      ctx.fillStyle = ga;
+      ctx.beginPath();
+      ctx.arc(O[0], O[1], rT * 1.22, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // Océan sphérique avec éclairage jour/nuit
+  ctx.beginPath();
+  ctx.arc(O[0], O[1], rT, 0, TAU);
+  if (ctx.createRadialGradient) {
+    const g = ctx.createRadialGradient(lx, ly, rT * 0.08, O[0], O[1], rT * 1.08);
+    if (g && g.addColorStop) {
+      if (A.p.continents) {
+        g.addColorStop(0, darkBg ? '#2563eb' : '#3b82f6');
+        g.addColorStop(0.52, darkBg ? '#13377a' : '#1d4ed8');
+        g.addColorStop(0.84, darkBg ? '#091a42' : '#172554');
+        g.addColorStop(1, darkBg ? '#040a1d' : '#0f172a');
+      } else {
+        g.addColorStop(0, '#38bdf8');
+        g.addColorStop(0.58, '#1d4ed8');
+        g.addColorStop(1, '#09183c');
+      }
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = '#1d4ed8';
+  } else ctx.fillStyle = '#1d4ed8';
+  ctx.fill();
+
+  // Contenu découpé sur le disque terrestre
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(O[0], O[1], rT, 0, TAU);
+  ctx.clip();
+
+  // Continents 3D projetés avec ombrage jour/nuit
+  if (A.p.continents) {
+    for (const poly of CONTINENTS) {
+      let mx = 0, my = 0, mz = 0, visCount = 0;
+      for (const q of poly) {
+        mx += q[0]; my += q[1]; mz += q[2];
+        if (q[0] * cx + q[1] * cy + q[2] * cz > -0.08) visCount++;
+      }
+      if (visCount < 2) continue;
+      const mn = Math.hypot(mx, my, mz) || 1;
+      const sunDot = (mx * SUN_DIR[0] + my * SUN_DIR[1] + mz * SUN_DIR[2]) / mn;
+      const lit = clamp((sunDot + 0.35) / 1.15, 0, 1);
+
+      // Clip aux points de l'hémisphère visible (projection ramenée au limbe pour les sommets juste derrière)
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < poly.length; i++) {
+        let [px, py, pz] = poly[i];
+        const dotC = px * cx + py * cy + pz * cz;
+        if (dotC < 0) {
+          // Projection sur le grand cercle du limbe
+          px -= dotC * cx; py -= dotC * cy; pz -= dotC * cz;
+          const nn = Math.hypot(px, py, pz) || 1;
+          px /= nn; py /= nn; pz /= nn;
+        }
+        const sp = cam3.proj(px, py, pz);
+        if (!started) { ctx.moveTo(sp[0], sp[1]); started = true; }
+        else ctx.lineTo(sp[0], sp[1]);
+      }
+      ctx.closePath();
+      const rr = Math.round(16 + lit * 42);
+      const gg = Math.round(44 + lit * 78);
+      const bb = Math.round(52 + lit * 44);
+      ctx.fillStyle = `rgba(${rr},${gg},${bb},0.78)`;
+      ctx.strokeStyle = `rgba(${rr + 45},${gg + 55},${bb + 45},0.35)`;
+      ctx.lineWidth = 0.85;
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+
+  // Parallèles et méridiens discrets
+  ctx.strokeStyle = 'rgba(186, 230, 253, 0.16)';
+  ctx.lineWidth = 0.85;
+  for (const lat of [-60, -30, 0, 30, 60]) {
+    const la = lat * DEG, ca = Math.cos(la), sa = Math.sin(la);
+    ctx.beginPath();
+    let pen = false;
+    for (let k = 0; k <= 72; k++) {
+      const lo = (k / 72) * TAU;
+      const x = ca * Math.cos(lo), y = ca * Math.sin(lo), z = sa;
+      if (x * cx + y * cy + z * cz < 0) { pen = false; continue; }
+      const p = cam3.proj(x, y, z);
+      if (!pen) { ctx.moveTo(p[0], p[1]); pen = true; }
+      else ctx.lineTo(p[0], p[1]);
+    }
+    ctx.stroke();
+  }
+  for (let m = 0; m < 8; m++) {
+    const lo = (m / 8) * TAU, cl = Math.cos(lo), sl = Math.sin(lo);
+    ctx.beginPath();
+    let pen = false;
+    for (let k = -18; k <= 18; k++) {
+      const la = (k / 18) * (Math.PI * 0.5);
+      const x = Math.cos(la) * cl, y = Math.cos(la) * sl, z = Math.sin(la);
+      if (x * cx + y * cy + z * cz < 0) { pen = false; continue; }
+      const p = cam3.proj(x, y, z);
+      if (!pen) { ctx.moveTo(p[0], p[1]); pen = true; }
+      else ctx.lineTo(p[0], p[1]);
+    }
+    ctx.stroke();
+  }
+
+  // Cercle de l'ovale auroral théorique (tracé discret aux deux pôles)
+  if (A.p.miroirs) {
+    const Lref = A.p.mode === 'averse' ? kpShellRange(A.p.kp)[0] : A.p.L;
+    const lamOv = latAtmRad(Lref);
+    if (lamOv > 0.2) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = darkBg ? 'rgba(74, 222, 128, 0.45)' : 'rgba(5, 150, 105, 0.58)';
+      ctx.lineWidth = 1.25;
+      for (const sgn of [1, -1]) {
+        const ca = Math.cos(lamOv), sa = sgn * Math.sin(lamOv);
+        ctx.beginPath();
+        let pen = false;
+        for (let k = 0; k <= 64; k++) {
+          const lo = (k / 64) * TAU;
+          const x = ca * Math.cos(lo), y = ca * Math.sin(lo), z = sa;
+          if (x * cx + y * cy + z * cz < 0) { pen = false; continue; }
+          const p = cam3.proj(x, y, z);
+          if (!pen) { ctx.moveTo(p[0], p[1]); pen = true; }
+          else ctx.lineTo(p[0], p[1]);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Repère discret de Caen (49.2° N, 0.4° W) visible quand la face européenne est tournée vers la caméra
+  if (A.p.continents) {
+    const caLat = 49.2 * DEG, caLon = -0.4 * DEG;
+    const cax = Math.cos(caLat) * Math.cos(caLon), cay = Math.cos(caLat) * Math.sin(caLon), caz = Math.sin(caLat);
+    if (cax * cx + cay * cy + caz * cz > 0.15) {
+      const cp = cam3.proj(cax, cay, caz);
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath();
+      ctx.arc(cp[0], cp[1], 2.7, 0, TAU);
+      ctx.fill();
+      if (rT > 55) {
+        ctx.font = '600 11px ' + AnimKit.FONT;
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.92)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Caen', cp[0] + 5, cp[1]);
+      }
+    }
+  }
+
+  // Ombrage nuit (terminateur doux côté opposé au Soleil)
+  if (A.p.continents && ctx.createRadialGradient) {
+    const nx = O[0] - (sdx / sdLen) * rT * 0.55;
+    const ny = O[1] - (sdy / sdLen) * rT * 0.55;
+    const sh = ctx.createRadialGradient(lx, ly, rT * 0.25, nx, ny, rT * 1.35);
+    if (sh && sh.addColorStop) {
+      sh.addColorStop(0, 'rgba(0,0,0,0)');
+      sh.addColorStop(0.62, 'rgba(2,6,18,0.18)');
+      sh.addColorStop(1, 'rgba(2,6,18,0.62)');
+      ctx.fillStyle = sh;
+      ctx.fillRect(O[0] - rT, O[1] - rT, rT * 2, rT * 2);
+    }
+  }
+  ctx.restore();
+
+  // Fin liseré lumineux de la Terre
+  ctx.strokeStyle = darkBg ? 'rgba(125, 211, 252, 0.42)' : 'rgba(15, 23, 42, 0.35)';
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.arc(O[0], O[1], rT, 0, TAU);
+  ctx.stroke();
+
+  // Axe magnétique dipolaire (pôles N/S)
+  if (A.p.miroirs) {
+    const pN0 = cam3.proj(0, 0, 1.0), pN1 = cam3.proj(0, 0, 1.48);
+    const pS0 = cam3.proj(0, 0, -1.0), pS1 = cam3.proj(0, 0, -1.48);
+    ctx.strokeStyle = darkBg ? 'rgba(226, 232, 240, 0.45)' : 'rgba(30, 41, 59, 0.48)';
+    ctx.lineWidth = 1.25;
+    if (!cam3.occluded(0, 0, 1.48)) {
+      ctx.beginPath(); ctx.moveTo(pN0[0], pN0[1]); ctx.lineTo(pN1[0], pN1[1]); ctx.stroke();
+      ctx.font = '700 12px ' + AnimKit.FONT;
+      ctx.fillStyle = darkBg ? '#e2e8f0' : '#1e293b';
+      ctx.textAlign = 'center';
+      ctx.fillText('N', pN1[0], pN1[1] - 8);
+    }
+    if (!cam3.occluded(0, 0, -1.48)) {
+      ctx.beginPath(); ctx.moveTo(pS0[0], pS0[1]); ctx.lineTo(pS1[0], pS1[1]); ctx.stroke();
+      ctx.font = '700 12px ' + AnimKit.FONT;
+      ctx.fillStyle = darkBg ? '#94a3b8' : '#475569';
+      ctx.textAlign = 'center';
+      ctx.fillText('S', pS1[0], pS1[1] + 12);
+    }
+  }
+  ctx.restore();
+}
+
+function drawAuroras(ctx, cam3, darkBg) {
+  if (!curtains.length) return;
+  ctx.save();
+  if (darkBg) ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+
+  for (const r of curtains) {
+    const x0 = r.x * R_ATM, y0 = r.y * R_ATM, z0 = r.z * R_ATM;
+    const x1 = x0 + r.bx * r.h, y1 = y0 + r.by * r.h, z1 = z0 + r.bz * r.h;
+    const occ0 = cam3.occluded(x0, y0, z0);
+    const occ1 = cam3.occluded(x1, y1, z1);
+    if (occ0 && occ1) continue;
+
+    const a = cam3.proj(x0, y0, z0);
+    const b = cam3.proj(x1, y1, z1);
+    const shimmer = 0.78 + 0.22 * Math.sin(simTime * 3.8 + r.phase);
+    const al = clamp(r.a * shimmer, 0, 1);
+    const highE = clamp((r.e - 0.7) / 1.4, 0, 1);
+
+    if (ctx.createLinearGradient) {
+      const gr = ctx.createLinearGradient(a[0], a[1], b[0], b[1]);
+      if (gr && gr.addColorStop) {
+        if (darkBg) {
+          // Bas : bordure rose-violet N₂⁺ (427.8 nm) si haute énergie → cœur vert O (557.7 nm) → sommet rouge O (630 nm)
+          gr.addColorStop(0, highE > 0.35
+            ? `rgba(217, 70, 239, ${(0.55 * al * highE).toFixed(3)})`
+            : `rgba(52, 211, 153, ${(0.62 * al).toFixed(3)})`);
+          gr.addColorStop(0.22, `rgba(45, 255, 138, ${(0.68 * al).toFixed(3)})`);
+          gr.addColorStop(0.64, `rgba(16, 215, 130, ${(0.34 * al).toFixed(3)})`);
+          gr.addColorStop(1, `rgba(244, 63, 94, ${(0.42 * al * (1.15 - 0.35 * highE)).toFixed(3)})`);
+        } else {
+          gr.addColorStop(0, highE > 0.35
+            ? `rgba(162, 28, 175, ${(0.65 * al).toFixed(3)})`
+            : `rgba(5, 150, 105, ${(0.75 * al).toFixed(3)})`);
+          gr.addColorStop(0.35, `rgba(16, 185, 129, ${(0.78 * al).toFixed(3)})`);
+          gr.addColorStop(1, `rgba(225, 29, 72, ${(0.58 * al).toFixed(3)})`);
+        }
+        ctx.strokeStyle = gr;
+      } else ctx.strokeStyle = darkBg ? '#34d399' : '#059669';
+    } else ctx.strokeStyle = darkBg ? '#34d399' : '#059669';
+
+    ctx.lineWidth = clamp(a[3] * 0.032, 2.2, 6.0);
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+
+    if (!occ0 && darkBg) {
+      drawGlowDot(ctx, a[0], a[1], clamp(a[3] * 0.07, 5, 14),
+        `rgba(74, 255, 155, ${(0.32 * al).toFixed(3)})`,
+        `rgba(16, 185, 129, ${(0.12 * al).toFixed(3)})`);
+    }
+  }
+  ctx.restore();
+}
+
+function drawParticlesPass(ctx, cam3, frontPass, A, darkBg) {
+  const [cx, cy, cz] = cam3.c;
+  const colPos = darkBg ? [244, 114, 182] : [219, 39, 119]; // Protons (+) : magenta / rose
+  const colNeg = darkBg ? [34, 211, 238]  : [2, 132, 199];  // Électrons (−) : cyan / bleu
+  const isSingle = A.p.mode === 'piegee';
+
+  ctx.save();
+  if (darkBg) ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Rendu par lots sur 3 bandes d'opacité et 2 espèces → 6 appels stroke au total (60 FPS fluide)
+  const bands = [
+    { f0: 0.00, f1: 0.40, opDark: 0.16, opLight: 0.24, wMul: 0.85 },
+    { f0: 0.40, f1: 0.78, opDark: 0.45, opLight: 0.56, wMul: 1.05 },
+    { f0: 0.78, f1: 1.00, opDark: 0.90, opLight: 0.92, wMul: 1.30 }
+  ];
+  const baseW = isSingle ? 1.85 : 1.25;
+
+  for (const sgn of [1, -1]) {
+    const col = sgn > 0 ? colPos : colNeg;
+    for (const band of bands) {
+      ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${darkBg ? band.opDark : band.opLight})`;
+      ctx.lineWidth = baseW * band.wMul;
+      ctx.beginPath();
+      for (const p of parts) {
+        if (p.signe !== sgn) continue;
+        const tr = p.trace, n = tr.length;
+        if (n < 2) continue;
+        const i0 = Math.max(0, Math.floor(band.f0 * (n - 1)));
+        const i1 = Math.min(n - 1, Math.ceil(band.f1 * (n - 1)));
+        let pen = false;
+        for (let i = i0; i <= i1; i++) {
+          const q = tr[i];
+          const inFront = q[0] * cx + q[1] * cy + q[2] * cz >= 0;
+          const vis = frontPass ? (inFront && !cam3.occluded(q[0], q[1], q[2])) : (!inFront && !cam3.occluded(q[0], q[1], q[2]));
+          if (!vis) { pen = false; continue; }
+          const sp = cam3.proj(q[0], q[1], q[2]);
+          if (!pen) { ctx.moveTo(sp[0], sp[1]); pen = true; }
+          else ctx.lineTo(sp[0], sp[1]);
+        }
+      }
+      ctx.stroke();
+    }
+  }
+
+  // Têtes lumineuses des particules
+  for (const p of parts) {
+    const inFront = p.x * cx + p.y * cy + p.z * cz >= 0;
+    if (frontPass !== inFront) continue;
+    if (cam3.occluded(p.x, p.y, p.z)) continue;
+    const sp = cam3.proj(p.x, p.y, p.z);
+    const col = p.signe > 0 ? colPos : colNeg;
+    if (darkBg) {
+      drawGlowDot(ctx, sp[0], sp[1], isSingle ? 13 : 5.5,
+        'rgba(255,255,255,0.95)',
+        `rgba(${col[0]},${col[1]},${col[2]},0.78)`);
+    } else {
+      ctx.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+      ctx.beginPath();
+      ctx.arc(sp[0], sp[1], isSingle ? 4.8 : 2.3, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // Points miroirs M_N et M_S en mode particule piégée (si hors cône de perte)
+  if (frontPass && isSingle && A.p.miroirs && parts.length > 0) {
+    const p = parts[0];
+    const ac = lossConeDeg(A.p.L);
+    if (A.p.pitch >= ac) {
+      ctx.globalCompositeOperation = 'source-over';
+      const lM = mirrorLatRad(A.p.pitch);
+      for (const sgn of [1, -1]) {
+        const [mx, my, mz] = posGC(A.p.L, sgn * lM, p.lon);
+        if (cam3.occluded(mx, my, mz)) continue;
+        const mp = cam3.proj(mx, my, mz);
+        ctx.fillStyle = darkBg ? '#fbbf24' : '#b45309';
+        ctx.strokeStyle = darkBg ? '#090b10' : '#ffffff';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(mp[0], mp[1], 5, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '700 12px ' + AnimKit.FONT;
+        ctx.fillStyle = darkBg ? '#fde68a' : '#92400e';
+        ctx.textAlign = 'left';
+        ctx.fillText(sgn > 0 ? 'M_N' : 'M_S', mp[0] + 8, mp[1] + 4);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawScene(A) {
+  const P = A.panels.scene;
+  const ctx = P.ctx;
+  const w = P.w, h = P.h;
+  const darkBg = A.C.dark && !!A.p.darkSky;
+
+  ctx.clearRect(0, 0, w, h);
+  drawBg(ctx, w, h, darkBg, A.C.paper);
+
+  const cam3 = makeCamera(w, h, P.zoom || 1);
+  const shells = A.p.lignes
+    ? (A.p.mode === 'piegee' ? [2.2, 3.5, 5.2, 7.0, A.p.L] : [2.4, 3.8, 5.2, 6.8, 8.2])
+    : [];
+  const activeL = A.p.mode === 'piegee' ? A.p.L : null;
+
+  // 1. Arrière-plan (derrière le plan de la Terre)
+  if (shells.length) drawFieldLines(ctx, cam3, shells, false, activeL, darkBg);
+  drawParticlesPass(ctx, cam3, false, A, darkBg);
+
+  // 2. Globe terrestre & draperies aurorales
+  drawEarth(ctx, cam3, A, darkBg);
+  drawAuroras(ctx, cam3, darkBg);
+
+  // 3. Avant-plan
+  if (shells.length) drawFieldLines(ctx, cam3, shells, true, activeL, darkBg);
+  drawParticlesPass(ctx, cam3, true, A, darkBg);
+
+  // Pastille d'état en haut à gauche
+  if (A.p.mode === 'piegee') {
+    const ac = lossConeDeg(A.p.L);
+    const inCone = A.p.pitch < ac;
+    const modTag = A.p.modele === 'boris' ? ' · Lorentz 3D Boris' : ' · Centre guide';
+    const txt = inCone
+      ? `Cône de perte (α₀ < ${FM.fix(ac, 1)}°) → plongée aurorale${modTag}`
+      : `Particule piégée (L = ${FM.fix(A.p.L, 1)}, rebond à ±${FM.fix(mirrorLatRad(A.p.pitch) * RAD, 0)}°)${modTag}`;
+    const col = inCone ? (darkBg ? '#4ade80' : '#059669') : (darkBg ? '#38bdf8' : '#0284c7');
+    drawPill(ctx, 12, 22, txt, col, darkBg, 'left');
+  } else {
+    const [Lmin, Lmax] = kpShellRange(A.p.kp);
+    const l1 = latAtmRad(Lmin) * RAD, l2 = latAtmRad(Lmax) * RAD;
+    const storm = A.p.kp >= 7;
+    const txt = storm
+      ? `Tempête géomagnétique Kp = ${A.p.kp} · ovale élargi (${FM.fix(l1, 0)}°–${FM.fix(l2, 0)}°)`
+      : `Averse aurorale Kp = ${A.p.kp} · ovale attendu ${FM.fix(l1, 0)}°–${FM.fix(l2, 0)}°`;
+    const col = storm ? (darkBg ? '#fb7185' : '#e11d48') : (darkBg ? '#4ade80' : '#059669');
+    drawPill(ctx, 12, 22, txt, col, darkBg, 'left');
+  }
+
+  // Indicateur discret des sens de dérive (en bas à gauche)
+  if (A.p.especes === 'deux' && w > 360) {
+    drawPill(ctx, 12, h - 18, 'Dérive : p⁺ vers l’Ouest · e⁻ vers l’Est (courant annulaire)', darkBg ? '#94a3b8' : '#475569', darkBg, 'left');
+  }
+}
+
+/* ---------- Rendu SVG droit (3 onglets complémentaires) ---------- */
+function drawGraph(A) {
+  if (A.panelVisible && !A.panelVisible('graph')) return;
+  const S = A.S, C = A.C;
+  const P = A.panels.graph;
+  const W = P.w, H = P.h;
+  const colGreen = C.dark ? '#4ade80' : '#059669';
+  const colCyan  = C.dark ? '#38bdf8' : '#0284c7';
+  const colPink  = C.dark ? '#f472b6' : '#db2777';
+  const colGold  = C.dark ? '#fbbf24' : '#b45309';
+  const colRed   = C.dark ? '#fb7185' : '#e11d48';
+  const colViol  = C.dark ? '#c084fc' : '#7c3aed';
+  let svg = '';
+
+  if (A.tab === 0) {
+    // Onglet 1 (optionnel) : deux graphes empilés adaptés au mode
+    const hTop = Math.floor(H * 0.50);
+    const hBot = H - hTop;
+
+    if (A.p.mode === 'piegee') {
+      const tMax = Math.max(12, Math.ceil((hist.length ? hist[hist.length - 1].t : 0) * 1.08));
+      const G1 = S.graph({
+        x: 8, y: 18, w: W - 16, h: hTop - 22,
+        xmin: 0, xmax: tMax, ymin: -85, ymax: 85,
+        xlab: '', ylab: `Latitude  λ (°)`, ny: 4
+      });
+      svg += S.clip('cl_au_l', G1) + G1.svg;
+      svg += S.text(G1.x0 + G1.w * 0.5, 12, 'Oscillation de rebond entre les points miroirs ±λ_m', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+      const lamM = mirrorLatRad(A.p.pitch) * RAD;
+      const lamA = latAtmRad(A.p.L) * RAD;
+      let in1 = '';
+      in1 += S.line(G1.x0, G1.Y(lamA), G1.x0 + G1.w, G1.Y(lamA), { c: colGreen, w: 1.3, dash: '3,3', op: 0.75 });
+      in1 += S.line(G1.x0, G1.Y(-lamA), G1.x0 + G1.w, G1.Y(-lamA), { c: colGreen, w: 1.3, dash: '3,3', op: 0.75 });
+      in1 += S.text(G1.x0 + G1.w - 6, G1.Y(lamA) - 6, `atmosphère (${FM.fix(lamA, 0)}°)`, { anchor: 'end', size: 12, c: colGreen });
+      if (lamM < lamA) {
+        in1 += S.line(G1.x0, G1.Y(lamM), G1.x0 + G1.w, G1.Y(lamM), { c: colGold, w: 1.5, dash: '6,4' });
+        in1 += S.line(G1.x0, G1.Y(-lamM), G1.x0 + G1.w, G1.Y(-lamM), { c: colGold, w: 1.5, dash: '6,4' });
+        in1 += S.text(G1.x0 + 6, G1.Y(lamM) - 6, `+λ_m = ${FM.fix(lamM, 1)}°`, { anchor: 'start', size: 12, c: colGold, weight: 700 });
+      }
+      if (hist.length >= 2) {
+        in1 += S.curve(hist.map(q => [q.t, q.lamDeg]), G1, { c: colPink, w: 2.3 });
+        const lp = hist[hist.length - 1];
+        in1 += S.circle(G1.X(lp.t), G1.Y(lp.lamDeg), 4.5, { fill: colPink });
+      }
+      svg += `<g clip-path="url(#cl_au_l)">${in1}</g>`;
+
+      // Graphe inférieur : conservation du premier invariant adiabatique μ(t) / μ₀
+      let yLo = 0.6, yHi = 1.4;
+      for (const q of hist) {
+        if (q.muRel < yLo) yLo = Math.max(0, Math.floor(q.muRel * 10) / 10 - 0.1);
+        if (q.muRel > yHi) yHi = Math.min(3.0, Math.ceil(q.muRel * 10) / 10 + 0.1);
+      }
+      const G2 = S.graph({
+        x: 8, y: hTop + 14, w: W - 16, h: hBot - 22,
+        xmin: 0, xmax: tMax, ymin: yLo, ymax: yHi,
+        xlab: `Temps sans dimension  ${S.v('t')}`, ylab: `Invariant  μ / μ${S.v('', '0')}`, ny: 4
+      });
+      svg += S.clip('cl_au_mu', G2) + G2.svg;
+      const muTitle = A.p.modele === 'boris'
+        ? 'Premier invariant adiabatique μ(t) = v_⊥²/B (Lorentz 3D exact)'
+        : 'Premier invariant adiabatique μ(t) / μ₀ (imposé en centre guide)';
+      svg += S.text(G2.x0 + G2.w * 0.5, hTop + 8, muTitle, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+      let in2 = '';
+      in2 += S.line(G2.x0, G2.Y(1.0), G2.x0 + G2.w, G2.Y(1.0), { c: colGold, w: 1.5, dash: '5,4' });
+      if (hist.length >= 2) {
+        in2 += S.curve(hist.map(q => [q.t, clamp(q.muRel, yLo, yHi)]), G2, { c: colCyan, w: 2.3 });
+        const lp = hist[hist.length - 1];
+        in2 += S.circle(G2.X(lp.t), G2.Y(clamp(lp.muRel, yLo, yHi)), 4.5, { fill: colCyan });
+      }
+      svg += `<g clip-path="url(#cl_au_mu)">${in2}</g>`;
+    } else {
+      // Mode Averse : (haut) Histogramme des latitudes d'impact |λ| ; (bas) Activité aurorale N(t)
+      const nBins = 25;
+      const bins = new Int32Array(nBins);
+      const latMin = 35, latMax = 85;
+      for (const lv of impactLats) {
+        const b = Math.floor(((lv - latMin) / (latMax - latMin)) * nBins);
+        if (b >= 0 && b < nBins) bins[b]++;
+      }
+      let maxB = 8;
+      for (let b = 0; b < nBins; b++) if (bins[b] > maxB) maxB = bins[b];
+      const yMax = Math.max(12, Math.ceil((maxB * 1.2) / 5) * 5);
+
+      const G1 = S.graph({
+        x: 8, y: 18, w: W - 16, h: hTop - 22,
+        xmin: latMin, xmax: latMax, ymin: 0, ymax: yMax,
+        xlab: `Latitude magnétique  |λ| (°)`, ylab: 'Impacts', ny: 4
+      });
+      svg += S.clip('cl_au_h', G1) + G1.svg;
+      svg += S.text(G1.x0 + G1.w * 0.5, 12, 'Distribution en latitude des précipitations (ovale auroral)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+      const [Lmin, Lmax] = kpShellRange(A.p.kp);
+      const l1 = latAtmRad(Lmin) * RAD, l2 = latAtmRad(Lmax) * RAD;
+      let in1 = '';
+      in1 += S.rect(G1.X(l1), G1.y0, Math.max(2, G1.X(l2) - G1.X(l1)), G1.h, { fill: colGreen, fop: 0.16 });
+      const bw = (G1.w / nBins) * 0.84;
+      for (let b = 0; b < nBins; b++) {
+        if (!bins[b]) continue;
+        const lm = latMin + ((b + 0.5) / nBins) * (latMax - latMin);
+        const yPx = G1.Y(bins[b]);
+        in1 += S.rect(G1.X(lm) - bw * 0.5, yPx, bw, G1.Y(0) - yPx, { fill: colGreen, fop: 0.78, rx: 2 });
+      }
+      in1 += S.line(G1.X(l1), G1.Y(0), G1.X(l1), G1.Y(yMax), { c: colGold, w: 1.6, dash: '5,4' });
+      in1 += S.line(G1.X(l2), G1.Y(0), G1.X(l2), G1.Y(yMax), { c: colGold, w: 1.6, dash: '5,4' });
+      in1 += S.text(G1.X(0.5 * (l1 + l2)), G1.Y(yMax * 0.88), `cos²λ = r_atm/L`, { anchor: 'middle', size: 12, c: colGold, weight: 700 });
+      // Repère Caen
+      in1 += S.line(G1.X(49.2), G1.Y(0), G1.X(49.2), G1.Y(yMax), { c: colRed, w: 1.2, dash: '2,3', op: 0.8 });
+      in1 += S.text(G1.X(49.2) - 4, G1.Y(yMax * 0.72), 'Caen', { anchor: 'end', size: 12, c: colRed, weight: 600 });
+      svg += `<g clip-path="url(#cl_au_h)">${in1}</g>`;
+
+      // Graphe inférieur : nombre de rideaux auroraux actifs
+      const tMax = Math.max(12, Math.ceil((hist.length ? hist[hist.length - 1].t : 0) * 1.1));
+      let cMax = 60;
+      for (const q of hist) if (q.nCurt > cMax) cMax = Math.ceil((q.nCurt * 1.2) / 20) * 20;
+      const G2 = S.graph({
+        x: 8, y: hTop + 14, w: W - 16, h: hBot - 22,
+        xmin: 0, xmax: tMax, ymin: 0, ymax: cMax,
+        xlab: `Temps  ${S.v('t')}`, ylab: 'Rideaux actifs', ny: 4
+      });
+      svg += S.clip('cl_au_c', G2) + G2.svg;
+      svg += S.text(G2.x0 + G2.w * 0.5, hTop + 8, 'Intensité lumineuse de l’ovale auroral au cours du temps', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      let in2 = '';
+      if (hist.length >= 2) {
+        in2 += S.curve(hist.map(q => [q.t, q.nCurt]), G2, { c: colGreen, w: 2.4 });
+        const lp = hist[hist.length - 1];
+        in2 += S.circle(G2.X(lp.t), G2.Y(lp.nCurt), 4.5, { fill: colGreen });
+      }
+      svg += `<g clip-path="url(#cl_au_c)">${in2}</g>`;
+    }
+
+  } else if (A.tab === 1) {
+    // Onglet 2 : (haut) Puits magnétique effectif B(λ)/B_eq ; (bas) Diagramme cliquable (L, α₀) du cône de perte
+    const hTop = Math.floor(H * 0.46);
+    const hBot = H - hTop;
+    const Lcur = A.p.L;
+    const ac = lossConeDeg(Lcur);
+    const lamAtm = latAtmRad(Lcur) * RAD;
+    const bAtm = bModDipole(Lcur, lamAtm * DEG) / bModDipole(Lcur, 0);
+    const eLevel = 1 / Math.max(1e-4, Math.sin(A.p.pitch * DEG) ** 2);
+    const yMax = Math.min(240, Math.max(18, bAtm * 1.35));
+
+    const G1 = S.graph({
+      x: 8, y: 18, w: W - 16, h: hTop - 22,
+      xmin: -82, xmax: 82, ymin: 0, ymax: yMax,
+      xlab: `Latitude le long de la ligne  λ (°)`, ylab: `${S.v('B')}(λ) / ${S.v('B', 'éq')}`, ny: 4
+    });
+    svg += S.clip('cl_au_well', G1) + G1.svg;
+    svg += S.text(G1.x0 + G1.w * 0.5, 12, `Puits de miroir magnétique (L = ${FM.fix(Lcur, 1)}) : rebond quand μB = E_c`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+    const wellPts = [];
+    for (let i = -80; i <= 80; i++) {
+      const la = i * DEG;
+      const bRel = Math.sqrt(1 + 3 * Math.sin(la) ** 2) / Math.max(1e-5, Math.cos(la) ** 6);
+      wellPts.push([i, Math.min(yMax * 1.1, bRel)]);
+    }
+    let in1 = '';
+    // Zones atmosphériques au-delà de ±λ_atm
+    in1 += S.rect(G1.X(-82), G1.y0, Math.max(0, G1.X(-lamAtm) - G1.X(-82)), G1.h, { fill: colGreen, fop: 0.16 });
+    in1 += S.rect(G1.X(lamAtm), G1.y0, Math.max(0, G1.X(82) - G1.X(lamAtm)), G1.h, { fill: colGreen, fop: 0.16 });
+    in1 += S.line(G1.X(-lamAtm), G1.y0, G1.X(-lamAtm), G1.y0 + G1.h, { c: colGreen, w: 1.5, dash: '4,3' });
+    in1 += S.line(G1.X(lamAtm), G1.y0, G1.X(lamAtm), G1.y0 + G1.h, { c: colGreen, w: 1.5, dash: '4,3' });
+    in1 += S.curve(wellPts, G1, { c: colCyan, w: 2.5 });
+
+    // Niveau énergétique 1/sin²α₀
+    const eDisp = Math.min(yMax * 0.96, eLevel);
+    const inCone = A.p.pitch < ac;
+    const lvlCol = inCone ? colRed : colGold;
+    in1 += S.line(G1.x0, G1.Y(eDisp), G1.x0 + G1.w, G1.Y(eDisp), { c: lvlCol, w: 2.0, dash: '6,4' });
+    in1 += S.text(G1.x0 + G1.w - 6, G1.Y(eDisp) - 7, inCone ? '1/sin²α₀ > B_atm → Aurore !' : `1/sin²α₀ = ${FM.sig(eLevel, 3)} (piégée)`, { anchor: 'end', size: 12, c: lvlCol, weight: 700 });
+
+    // Point courant de la particule dans le puits
+    if (parts.length > 0) {
+      const p0 = parts[0];
+      const plam = clamp(p0.lam * RAD, -80, 80);
+      const pb = Math.min(yMax * 0.96, bModDipole(p0.L, p0.lam) / bModDipole(p0.L, 0));
+      in1 += S.circle(G1.X(plam), G1.Y(pb), 5.5, { fill: colPink, c: C.card, w: 1.6 });
+    }
+    svg += `<g clip-path="url(#cl_au_well)">${in1}</g>`;
+
+    // Graphe inférieur : Diagramme cliquable (L, α₀) du cône de perte
+    const G2 = S.graph({
+      x: 8, y: hTop + 16, w: W - 16, h: hBot - 24,
+      xmin: 1.6, xmax: 8.2, ymin: 0, ymax: 75,
+      xlab: `Coquille magnétique  ${S.v('L')} (${S.v('R', 'T')})`, ylab: `Angle d’attaque  α${S.v('', '0')} (°)`, ny: 4
+    });
+    diagG = G2;
+    svg += S.clip('cl_au_cone', G2) + G2.svg;
+    svg += S.text(G2.x0 + G2.w * 0.5, hTop + 9, 'Diagramme (L, α₀) : Van Allen vs Cône de perte (cliquer pour tester)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+    const cKey = `${G2.x0.toFixed(1)}_${G2.y0.toFixed(1)}_${G2.w.toFixed(1)}_${G2.h.toFixed(1)}_${C.dark ? 1 : 0}`;
+    if (diagCacheKey !== cKey) {
+      diagCacheKey = cKey;
+      const conePts = [];
+      for (let i = 0; i <= 70; i++) {
+        const L = 1.6 + (6.6 * i) / 70;
+        conePts.push([L, lossConeDeg(L)]);
+      }
+      let bg = '';
+      // Zone piégée (Van Allen) au-dessus de α_c(L)
+      const polyTrap = [[G2.X(1.6), G2.Y(75)], [G2.X(8.2), G2.Y(75)], ...conePts.slice().reverse().map(q => [G2.X(q[0]), G2.Y(q[1])])];
+      bg += S.poly(polyTrap, { fill: colCyan, fop: C.dark ? 0.13 : 0.10, c: 'none', close: true });
+      // Zone cône de perte (Aurores) sous α_c(L)
+      const polyLoss = [...conePts.map(q => [G2.X(q[0]), G2.Y(q[1])]), [G2.X(8.2), G2.Y(0)], [G2.X(1.6), G2.Y(0)]];
+      bg += S.poly(polyLoss, { fill: colGreen, fop: C.dark ? 0.22 : 0.18, c: 'none', close: true });
+
+      bg += S.curve(conePts, G2, { c: colGreen, w: 2.6 });
+      bg += S.text(G2.X(5.4), G2.Y(62), 'Particules piégées (ceintures de Van Allen)', { anchor: 'middle', size: 12.5, c: colCyan, weight: 700 });
+      bg += S.text(G2.X(2.45), G2.Y(6.5), 'Cône de perte', { anchor: 'start', size: 12, c: colGreen, weight: 700 });
+
+      for (const lm of BELT_LANDMARKS) {
+        const lx = G2.X(lm.L), ly = G2.Y(lm.alpha);
+        const col = lm.kind === 'belt' ? colCyan : (lm.kind === 'storm' ? colRed : colGreen);
+        bg += S.circle(lx, ly, 4.2, { fill: col, c: C.card, w: 1.4 });
+        bg += S.text(lx + 7, ly + (lm.kind === 'oval' ? -8 : 4), lm.name, { anchor: 'start', size: 12, c: C.ink, weight: 600 });
+      }
+      diagCacheSvg = bg;
+    }
+
+    let dyn = '';
+    if (A.p.mode === 'averse') {
+      // Nuage des particules de l'averse réparties de part et d'autre du cône de perte
+      for (let i = 0; i < parts.length; i += 2) {
+        const p = parts[i];
+        const col = p.pitchDeg < lossConeDeg(p.L) ? colGreen : (p.signe > 0 ? colPink : colCyan);
+        dyn += S.circle(G2.X(clamp(p.L, 1.6, 8.2)), G2.Y(clamp(p.pitchDeg, 0, 75)), 2.5, { fill: col, op: 0.72, ring: false });
+      }
+    } else {
+      const cx = G2.X(clamp(A.p.L, 1.6, 8.2)), cy = G2.Y(clamp(A.p.pitch, 0, 75));
+      dyn += S.circle(cx, cy, 6.8, { fill: inCone ? colGreen : colGold, c: '#ffffff', w: 2.2 });
+    }
+    svg += `<g clip-path="url(#cl_au_cone)">${diagCacheSvg}${dyn}</g>`;
+
+  } else {
+    // Onglet 3 : (haut) Loi de l'ovale auroral λ(L) + villes réelles ; (bas) Spectre d'émission en altitude
+    const hTop = Math.floor(H * 0.49);
+    const hBot = H - hTop;
+
+    const G1 = S.graph({
+      x: 8, y: 18, w: W - 16, h: hTop - 22,
+      xmin: 1.5, xmax: 9.0, ymin: 35, ymax: 82,
+      xlab: `Coquille magnétique  ${S.v('L')} (${S.v('R', 'T')})`, ylab: `Latitude ovale  λ (°)`, ny: 4
+    });
+    svg += S.clip('cl_au_ov', G1) + G1.svg;
+    svg += S.text(G1.x0 + G1.w * 0.5, 12, 'Latitude de l’ovale auroral : cos²λ = r_atm / L', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+    const ovPts = [];
+    for (let i = 0; i <= 75; i++) {
+      const L = 1.5 + (7.5 * i) / 75;
+      ovPts.push([L, latAtmRad(L) * RAD]);
+    }
+    let in1 = '';
+    // Bande active du Kp ou point L courant
+    if (A.p.mode === 'averse') {
+      const [Lmin, Lmax] = kpShellRange(A.p.kp);
+      in1 += S.rect(G1.X(Lmin), G1.y0, Math.max(2, G1.X(Lmax) - G1.X(Lmin)), G1.h, { fill: colGreen, fop: 0.16 });
+      in1 += S.text(G1.X(0.5 * (Lmin + Lmax)), G1.Y(39), `Kp = ${A.p.kp}`, { anchor: 'middle', size: 12, c: colGreen, weight: 700 });
+    }
+    // Repères géographiques horizontaux
+    for (const ct of GEO_CITIES) {
+      const col = C[ct.colKey] || C.ink2;
+      const y = G1.Y(ct.lat);
+      in1 += S.line(G1.x0, y, G1.x0 + G1.w, y, { c: col, w: 1.15, dash: '3,4', op: 0.62 });
+      in1 += S.text(G1.x0 + G1.w - 5, y - 5, `${ct.name} (${FM.fix(ct.lat, 0)}°)`, { anchor: 'end', size: 12, c: col, weight: 600 });
+    }
+    in1 += S.curve(ovPts, G1, { c: colGreen, w: 2.8 });
+    const Lmark = A.p.mode === 'piegee' ? A.p.L : 0.5 * (kpShellRange(A.p.kp)[0] + kpShellRange(A.p.kp)[1]);
+    in1 += S.circle(G1.X(clamp(Lmark, 1.5, 9.0)), G1.Y(latAtmRad(Lmark) * RAD), 6, { fill: colGold, c: '#ffffff', w: 2 });
+    svg += `<g clip-path="url(#cl_au_ov)">${in1}</g>`;
+
+    // Graphe inférieur : Profil vertical d'émission atmosphérique (altitude 80–340 km)
+    const eNorm = clamp(A.p.energie, 0.3, 2.5);
+    const barW = 26;
+    const G2 = S.graph({
+      x: 8, y: hTop + 16, w: W - 26 - barW, h: hBot - 24,
+      xmin: 0, xmax: 1.12, ymin: 80, ymax: 340,
+      xlab: 'Intensité lumineuse relative', ylab: `Altitude  ${S.v('h')} (km)`, ny: 4, nx: 3
+    });
+    svg += S.clip('cl_au_sp', G2) + G2.svg;
+    svg += S.text(G2.x0 + G2.w * 0.5, hTop + 9, 'Spectre vertical : O (630 & 557.7 nm) et N₂⁺ (427.8 nm)', { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+    // Profils gaussiens asymétriques décalés vers le bas lorsque l'énergie des électrons augmente
+    const shift = (eNorm - 1.0) * 18;
+    const ampN2 = clamp(0.18 + 0.52 * (eNorm - 0.3) / 2.2, 0.12, 0.88);
+    const ampG  = clamp(0.68 + 0.30 * (eNorm - 0.3) / 2.2, 0.55, 1.0);
+    const ampR  = clamp(0.88 - 0.36 * (eNorm - 0.3) / 2.2, 0.35, 0.95);
+    const ptsN2 = [], ptsG = [], ptsR = [];
+    for (let h = 80; h <= 340; h += 4) {
+      const zN = (h - (98 - shift * 0.35)) / 12;
+      const zG = (h - (128 - shift * 0.7)) / (h > 128 - shift * 0.7 ? 38 : 16);
+      const zR = (h - (235 - shift * 0.8)) / 52;
+      ptsN2.push([ampN2 * Math.exp(-0.5 * zN * zN), h]);
+      ptsG.push([ampG * Math.exp(-0.5 * zG * zG), h]);
+      ptsR.push([ampR * Math.exp(-0.5 * zR * zR), h]);
+    }
+    let in2 = '';
+    in2 += S.curve(ptsR, G2, { c: colRed, w: 2.5 });
+    in2 += S.curve(ptsG, G2, { c: colGreen, w: 2.7 });
+    in2 += S.curve(ptsN2, G2, { c: colViol, w: 2.4 });
+    in2 += S.text(G2.X(0.98), G2.Y(258), 'O · 630.0 nm (rouge, τ ≈ 110 s)', { anchor: 'end', size: 12, c: colRed, weight: 700 });
+    in2 += S.text(G2.X(1.06), G2.Y(146), 'O · 557.7 nm (vert, τ ≈ 0.7 s)', { anchor: 'end', size: 12, c: colGreen, weight: 700 });
+    in2 += S.text(G2.X(0.98), G2.Y(94),  'N₂⁺ · 427.8 nm (violet)', { anchor: 'end', size: 12, c: colViol, weight: 700 });
+    svg += `<g clip-path="url(#cl_au_sp)">${in2}</g>`;
+
+    // Colonne de synthèse colorée du rideau auroral (à droite du graphe)
+    const bx = G2.x0 + G2.w + 10;
+    svg += `<defs><linearGradient id="ak_au_grad" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#c026d3" stop-opacity="${(0.25 + 0.75 * ampN2).toFixed(2)}"/>
+      <stop offset="22%" stop-color="#22c55e" stop-opacity="${ampG.toFixed(2)}"/>
+      <stop offset="56%" stop-color="#10b981" stop-opacity="${(ampG * 0.7).toFixed(2)}"/>
+      <stop offset="100%" stop-color="#f43f5e" stop-opacity="${ampR.toFixed(2)}"/>
+    </linearGradient></defs>`;
+    svg += S.rect(bx, G2.y0, barW - 6, G2.h, { fill: 'url(#ak_au_grad)', c: C.rule, w: 1, rx: 5 });
+  }
+
+  A.svg('graph', svg);
+}
+
+/* ---------- Mesures, légende et horloge ---------- */
+function updateReadout(A) {
+  const C = A.C;
+  const colGreen = C.dark ? '#4ade80' : '#059669';
+  const colCyan  = C.dark ? '#38bdf8' : '#0284c7';
+  const colPink  = C.dark ? '#f472b6' : '#db2777';
+  const colGold  = C.dark ? '#fbbf24' : '#b45309';
+
+  if (A.p.mode === 'piegee') {
+    const ac = lossConeDeg(A.p.L);
+    const lamM = mirrorLatRad(A.p.pitch) * RAD;
+    const lamA = latAtmRad(A.p.L) * RAD;
+    const inCone = A.p.pitch < ac;
+    const p0 = parts[0];
+    const muRel = p0 ? p0.muRel : 1;
+    A.clock(`t = ${FM.fix(simTime, 1)} · L = ${FM.fix(A.p.L, 1)} R_T`);
+
+    A.metrics([
+      {
+        label: `Cône de perte ${mv('α', 'c')}(L)`,
+        value: FM.fix(ac, 1),
+        unit: '°',
+        hint: inCone ? `α₀ = ${FM.fix(A.p.pitch, 1)}° < α_c → impact à ${FM.fix(lamA, 1)}°` : `piégée · rebond à λ_m = ±${FM.fix(lamM, 1)}°`,
+        warn: inCone
+      },
+      {
+        label: A.p.modele === 'boris' ? `Invariant ${mv('μ')} / ${mv('μ', '0')} (Boris)` : `Latitude miroir ${mv('λ', 'm')}`,
+        value: A.p.modele === 'boris' ? FM.fix(muRel, 3) : `${FM.fix(Math.min(lamM, lamA), 1)}`,
+        unit: A.p.modele === 'boris' ? '' : '°',
+        hint: A.p.modele === 'boris'
+          ? (Math.abs(muRel - 1) > 0.12 ? 'rupture adiabatique (chaos de Störmer !)' : 'invariant adiabatique conservé')
+          : `bord atmosphérique : ${FM.fix(lamA, 1)}°`,
+        warn: A.p.modele === 'boris' && Math.abs(muRel - 1) > 0.12
+      }
+    ]);
+  } else {
+    const [Lmin, Lmax] = kpShellRange(A.p.kp);
+    const l1 = latAtmRad(Lmin) * RAD, l2 = latAtmRad(Lmax) * RAD;
+    const meanLat = impactLats.length
+      ? impactLats.slice(-80).reduce((s, v) => s + v, 0) / Math.min(80, impactLats.length)
+      : 0.5 * (l1 + l2);
+    A.clock(`t = ${FM.fix(simTime, 1)} · ${curtains.length} rideaux · ${hitTotal} impacts`);
+
+    A.metrics([
+      {
+        label: `Ovale attendu (K<sub>p</sub> = ${A.p.kp})`,
+        value: `${FM.fix(l1, 0)}–${FM.fix(l2, 0)}`,
+        unit: '°',
+        hint: `coquilles L = ${FM.fix(Lmin, 1)} à ${FM.fix(Lmax, 1)} R_T`,
+        warn: A.p.kp >= 7
+      },
+      {
+        label: 'Latitude mesurée |λ|',
+        value: FM.fix(meanLat, 1),
+        unit: '°',
+        hint: `rideaux actifs : ${curtains.length} · impacts : ${hitTotal}`
+      }
+    ]);
+  }
+
+  const leg = [
+    { c: colPink,  label: 'Protons (+) · dérive Ouest' },
+    { c: colCyan,  label: 'Électrons (−) · dérive Est' },
+    { c: colGreen, label: 'Aurores (O 557.7 / 630 nm, N₂⁺)' }
+  ];
+  if (A.p.mode === 'piegee' && A.p.miroirs) {
+    leg.push({ c: colGold, label: 'Points miroirs M_N, M_S', dot: true });
+  }
+  A.legend(leg);
+}
+
+/* ---------- Assemblage AnimKit ---------- */
+AnimKit.app({
+  code: 'Physique spatiale',
+  sommaire: 'divers',
+  chapitre: 'Aurores polaires',
+  titre: 'Aurores polaires et ceintures de Van Allen',
+  titreFenetre: 'Aurores polaires et ceintures de Van Allen · Physique spatiale · TIPE',
+  sousTitre: 'Dynamique de particules chargées dans le champ dipolaire terrestre : gyration, miroir magnétique, dérive azimutale, cône de perte, intégration exacte de Lorentz (Boris) et ovales auroraux',
+  partie: 'TurquoiseLagon',
+  menuCommun: true,
+  temps: true,
+  pas: 0.03,
+  vitesse: 1,
+  fichier: 'Aurores',
+  onglets: [
+    'Aurores & ceintures de Van Allen',
+    'Miroir magnétique & cône de perte',
+    'Ovale auroral & spectre d’émission'
+  ],
+  panneaux: [
+    { id: 'scene', type: 'canvas', titre: 'Magnétosphère terrestre 3D (glisser : tourner · molette : zoom)', poids: 1.48, ratioTel: 0.96, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Analyse physique & diagrammes', poids: 1.0, ratioTel: 0.88, si: A => A.tab !== 0 || !!A.p.showGraph }
+  ],
+  reglages: [
+    {
+      titre: 'Situations caractéristiques',
+      presets: [
+        {
+          label: 'Averse aurorale (Kp = 2 · calme)',
+          valeurs: { mode: 'averse', kp: 2, energie: 1.0, nPart: 180, especes: 'deux', vue: 'oblique', autoRot: true },
+          lecture: true
+        },
+        {
+          label: 'Tempête solaire (Kp = 8 · Caen !)',
+          valeurs: { mode: 'averse', kp: 8, energie: 1.75, nPart: 240, especes: 'deux', vue: 'polaire', autoRot: true },
+          lecture: true
+        },
+        {
+          label: 'Ceinture de Van Allen (piégée)',
+          valeurs: { mode: 'piegee', modele: 'gc', L: 4.0, pitch: 35, energie: 1.0, especes: 'deux', vue: 'oblique', autoRot: false },
+          lecture: true
+        },
+        {
+          label: 'Cône de perte (plongée polaire)',
+          valeurs: { mode: 'piegee', modele: 'gc', L: 5.5, pitch: 2.5, energie: 1.2, especes: 'deux', vue: 'meridien', autoRot: false },
+          lecture: true
+        },
+        {
+          label: 'Lorentz 3D Boris (rupture de μ)',
+          valeurs: { mode: 'piegee', modele: 'boris', L: 5.8, pitch: 40, energie: 2.35, especes: 'protons', vue: 'oblique', autoRot: false, showGraph: true },
+          lecture: true
+        }
+      ]
+    },
+    {
+      titre: 'Paramètres physiques',
+      items: [
+        {
+          id: 'mode', type: 'seg', label: 'Régime d’observation', value: 'averse', reinit: true,
+          options: [
+            ['averse', 'Averse aurorale'],
+            ['piegee', 'Particule piégée']
+          ]
+        },
+        {
+          id: 'modele', type: 'seg', label: 'Modèle dynamique', value: 'gc', reinit: true,
+          si: A => A.p.mode === 'piegee',
+          options: [
+            ['gc', 'Centre guide (adiab.)'],
+            ['boris', 'Lorentz 3D (Boris)']
+          ]
+        },
+        {
+          id: 'kp', label: `Activité géomagnétique ${mv('K', 'p')}`,
+          min: 0, max: 9, step: 1, value: 3, dec: 0, reinit: true,
+          si: A => A.p.mode === 'averse'
+        },
+        {
+          id: 'L', label: `Coquille magnétique ${mv('L')}`,
+          min: 1.8, max: 8.0, step: 0.1, value: 4.0, dec: 1, unit: mv('R', 'T'), reinit: true,
+          si: A => A.p.mode === 'piegee' || A.tab !== 0
+        },
+        {
+          id: 'pitch', label: `Angle d’attaque ${mv('α', '0')}`,
+          min: 0.5, max: 88, step: 0.5, value: 35, dec: 1, unit: '°', reinit: true,
+          si: A => A.p.mode === 'piegee' || A.tab === 1
+        },
+        {
+          id: 'energie', label: 'Vitesse / énergie relative',
+          min: 0.3, max: 2.5, step: 0.05, value: 1.0, dec: 2, unit: '×'
+        },
+        {
+          id: 'nPart', label: 'Nombre de particules',
+          min: 40, max: 300, step: 20, value: 180, dec: 0, reinit: true,
+          si: A => A.p.mode === 'averse'
+        },
+        {
+          id: 'especes', type: 'seg', label: 'Espèces chargées', value: 'deux', reinit: true,
+          options: [
+            ['deux', 'p⁺ & e⁻'],
+            ['protons', 'Protons (+)'],
+            ['electrons', 'Électrons (−)']
+          ]
+        }
+      ]
+    },
+    {
+      titre: 'Affichage et caméra 3D',
+      items: [
+        {
+          id: 'vue', type: 'seg', label: 'Point de vue 3D', value: 'oblique',
+          options: [
+            ['oblique', '3D oblique'],
+            ['polaire', 'Pôle Nord'],
+            ['meridien', 'Équateur']
+          ]
+        },
+        { id: 'showGraph',  type: 'check', label: 'Afficher les courbes', value: false, onglets: [0] },
+        { id: 'lignes',     type: 'check', label: 'Lignes de champ dipolaire', value: true },
+        { id: 'continents', type: 'check', label: 'Continents et jour / nuit', value: true },
+        { id: 'miroirs',    type: 'check', label: 'Points miroirs & ovale théorique', value: true },
+        { id: 'autoRot',    type: 'check', label: 'Rotation automatique', value: true },
+        { id: 'darkSky',    type: 'check', label: 'Fond stellaire sombre', value: true }
+      ]
+    }
+  ],
+  change(A, id, v) {
+    if (id === 'vue') {
+      applyCameraPreset(v, A.p.mode);
+    } else if (id === 'mode') {
+      applyCameraPreset(A.p.vue, v);
+    } else if (id === 'energie' && A.p.mode === 'piegee') {
+      resetSim(A);
+    }
+  },
+  aide: {
+    voit: `Une Terre en 3D plongée dans son champ magnétique dipolaire (lignes ${mv('r')} = ${mv('L')} cos²${mv('λ')}, en rayons terrestres ${mv('R', 'T')}). En mode « Averse aurorale », des protons (magenta) et électrons (cyan) issus du feuillet de plasma précipitent vers les deux pôles lorsque leur angle d’attaque équatorial ${mv('α', '0')} appartient au cône de perte, allumant les draperies vertes et rouges des ovales auroraux. En mode « Particule piégée », on isole les trois mouvements périodiques des ceintures de Van Allen : gyration hélicoïdale, rebond entre points miroirs et dérive azimutale opposée (protons vers l’Ouest, électrons vers l’Est).`,
+    faire: `<ul><li>Onglet 1 : comparer « Averse aurorale (Kp = 2) » (aurores vers la Scandinavie et l’Islande) avec « Tempête solaire (Kp = 8 · Caen !) » où l’ovale descend jusqu’à 49° de latitude. Faire tourner le globe à la souris ou basculer en vue « Pôle Nord ».</li><li>Passer en « Particule piégée » puis choisir le modèle « Lorentz 3D (Boris) » et afficher les courbes : observer l’émergence dynamique de l’invariant ${mv('μ')} = ${mv('v', '⊥', '2')}/${mv('B')}, puis sa rupture chaotique à forte énergie (préréglage « Rupture de μ »).</li><li>Onglet 2 : observer le rebond dans le puits magnétique ${mv('B')}(${mv('λ')}) et cliquer directement dans le diagramme (${mv('L')}, ${mv('α', '0')}) pour basculer entre ceinture de Van Allen et cône de perte.</li><li>Onglet 3 : relier la coquille ${mv('L')} à la latitude des villes (Caen, Écosse, Islande, Tromsø) et voir comment l’énergie des électrons modifie l’altitude et les couleurs (N₂⁺ violet, O vert 557.7 nm, O rouge 630.0 nm).</li></ul>`,
+    modele: `Dipôle magnétique pur centré (${mv('B')}(${mv('r')}) = ${mv('B', '0')}[3(${mv('m̂')}·${mv('r̂')})${mv('r̂')} − ${mv('m̂')}]/${mv('r', undefined, '3')}, avec ${mv('m̂')} = −${mv('ẑ')}). Deux modèles dynamiques sont proposés : (1) approximation du centre guide conservant le moment magnétique ${mv('μ')} = ${mv('m')}${mv('v', '⊥', '2')}/(2${mv('B')}) avec dérive gradient-courbure (rayon de gyration et dérive exagérés pour la lisibilité) ; (2) intégration exacte 3D de la force de Lorentz par l’algorithme de Boris, qui conserve rigoureusement l’énergie cinétique |${mv('v')}|² à chaque pas sans imposer la conservation de ${mv('μ')}. Le bord atmosphérique est fixé à ${mv('r', 'atm')} = 1.02 ${mv('R', 'T')} (≈ 127 km), donnant l’ovale cos²${mv('λ')} = ${mv('r', 'atm')}/${mv('L')} et le cône de perte sin²${mv('α', 'c')} = (${mv('r', 'atm')}/${mv('L')})³ / √(4 − 3 ${mv('r', 'atm')}/${mv('L')}).`,
+    cours: `Force de Lorentz ${M.vec('F')} = ${mv('q')}${M.vec('v')} ∧ ${M.vec('B')} (puissance nulle, conservation de l’énergie cinétique — MC4 / EM1), mouvement hélicoïdal dans un champ uniforme, effet de miroir magnétique dans un champ convergent (invariance adiabatique du flux embrassé par l’orbite de Larmor) et dérive de gradient de champ donnant naissance au courant annulaire magnétosphérique.`,
+    plus: `Pistes de TIPE : étude numérique du critère d’adiabaticité ε = 3 ρ_L / L (problème de Störmer et transition vers le chaos), comparaison entre intégrateur de Boris et RK4 sur la conservation de |v|² et de μ, déformation jour/nuit de la magnétosphère par le vent solaire (modèle de Tsyganenko), ou spectroscopie des raies interdites de l’oxygène atomique.`
+  },
+  init(A) {
+    applyCameraPreset(A.p.vue, A.p.mode);
+
+    // Rotation 3D fluide à la souris / tactile sur le globe
+    A.drag('scene', {
+      start(x, y, e) {
+        if (e && e.type === 'dblclick') return false;
+        isDragging = true;
+        this._lx = x;
+        this._ly = y;
+      },
+      move(x, y) {
+        const dx = x - this._lx, dy = y - this._ly;
+        cam.yaw -= dx * 0.0075;
+        cam.pitch = clamp(cam.pitch + dy * 0.0075, -1.48, 1.48);
+        this._lx = x;
+        this._ly = y;
+        A.render();
+      },
+      end() {
+        isDragging = false;
+      }
+    });
+
+    // Clic direct sur le diagramme (L, α₀) de l'onglet 2
+    A.drag('graph', {
+      hit(x, y) {
+        return A.tab === 1 && !!diagG && x >= diagG.x0 && x <= diagG.x0 + diagG.w && y >= diagG.y0 && y <= diagG.y0 + diagG.h;
+      },
+      start(x, y) {
+        if (A.tab !== 1 || !diagG) return false;
+        const L = clamp(Math.round(diagG.xv(x) * 10) / 10, 1.8, 8.0);
+        const alpha = clamp(Math.round(diagG.yv(y) * 2) / 2, 0.5, 88);
+        A.set('mode', 'piegee', { silent: true });
+        A.set('L', L, { silent: true });
+        A.set('pitch', alpha, { silent: true });
+        applyCameraPreset(A.p.vue, 'piegee');
+        A.reset();
+        A.play(true);
+      },
+      move() {},
+      end() {}
+    });
+  },
+  reset(A) {
+    resetSim(A);
+  },
+  step(A, dt) {
+    stepSim(A, dt, false);
+  },
+  draw(A) {
+    drawScene(A);
+    drawGraph(A);
+    updateReadout(A);
+  }
+});
+
+</script>
+</body>
+</html>

@@ -1,0 +1,3573 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Simulation 3 corps de l’assistance gravitationnelle (référentiel héliocentrique vs planétaire, hodographe des vitesses, sphère d’influence et coniques raccordées), 9 missions spatiales réelles (Voyager 2, Galileo, Cassini, Rosetta, New Horizons, Juno, JUICE, BepiColombo, Parker) et transfert de Hohmann.">
+<meta name="generator" content="AnimKit · E. Guillaume">
+<title>Catapulte gravitationnelle et transferts orbitaux</title>
+<style>
+/* =====================================================================
+   AnimKit · feuille de style commune des animations (Dark Glass / Clair net)
+   ===================================================================== */
+:root{
+  --RougeGrenat:139 36 50; --BleuMarine:37 75 112; --VioletImperial:103 44 139;
+  --TurquoiseLagon:62 139 137; --OrangeBrule:218 108 0; --VertEmeraude:0 128 96; --Anthracite:72 65 77;
+  --chap:var(--Anthracite);
+  --c:rgb(var(--chap));
+  --c-ink:color-mix(in srgb,var(--c) 84%,#000);
+  --c-soft:color-mix(in srgb,var(--c) 10%,var(--card));
+  --c-btn:var(--c);
+  --c-btn-ink:#ffffff;
+  --paper:#f1f3f7; --card:#ffffff; --card-bg:rgba(255,255,255,.94); --elev:#edf0f5;
+  --ink:#0f1318; --ink2:#4b5563;
+  --rule:rgba(15,23,42,.10); --rule-strong:rgba(15,23,42,.20); --grid:rgba(15,23,42,.08);
+  --shadow-card:0 1px 3px rgba(15,23,42,.06),0 0 0 1px rgba(15,23,42,.05);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.85);
+  --glass-blur:none;
+  --bg-glow:none;
+  /* boutons & sliders (clair : net et très contrasté pour vidéoproj) */
+  --btn-bg:linear-gradient(180deg,#ffffff 0%,#f5f7fa 100%);
+  --btn-bg-hover:linear-gradient(180deg,#ffffff 0%,#ebeff5 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.07);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in srgb,var(--c) 86%,#fff) 0%,var(--c) 100%);
+  --btn-active-border:color-mix(in srgb,var(--c) 85%,#000);
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 6px color-mix(in srgb,var(--c) 28%,transparent);
+  --thumb-bg:linear-gradient(180deg,color-mix(in srgb,var(--c) 16%,#ffffff) 0%,color-mix(in srgb,var(--c) 30%,#e6ebf3) 100%);
+  --thumb-border:color-mix(in srgb,var(--c) 76%,rgba(15,23,42,.3));
+  --thumb-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 2px 5px color-mix(in srgb,var(--c) 24%,rgba(15,23,42,.2));
+  --switch-off:#94a3b8;
+  --q-v:#117a54; --q-F:#cc2936; --q-B:#1b54c8; --q-E:#d46600; --q-Ec:#1b54c8; --q-Ep:#d46600; --q-Em:#0f1318; --q-pred:#64748b;
+  --q-hot:#cc2936; --q-cold:#1b54c8;
+  --font:system-ui,-apple-system,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --math:"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif;
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --paper:#090b10; --card:#141822; --card-bg:rgba(21,25,35,.74); --elev:rgba(255,255,255,.075);
+  --ink:#f3f5f9; --ink2:#9aa5b8;
+  --rule:rgba(255,255,255,.10); --rule-strong:rgba(255,255,255,.22); --grid:rgba(255,255,255,.07);
+  --shadow-card:inset 0 1px 0 rgba(255,255,255,.10),0 10px 30px rgba(0,0,0,.38);
+  --inset-hi:inset 0 1px 0 rgba(255,255,255,.16);
+  --glass-blur:blur(20px) saturate(145%);
+  --bg-glow:
+    radial-gradient(62% 52% at 14% 6%,color-mix(in srgb,var(--c) 24%,transparent),transparent 70%),
+    radial-gradient(50% 48% at 92% 94%,color-mix(in srgb,var(--c) 16%,transparent),transparent 72%),
+    radial-gradient(45% 40% at 78% 12%,rgba(120,165,255,.07),transparent 70%);
+  /* boutons & sliders Liquid Glass (sombre) */
+  --btn-bg:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.045) 100%);
+  --btn-bg-hover:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.075) 100%);
+  --btn-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.26);
+  --btn-active-bg:linear-gradient(180deg,color-mix(in oklch,var(--c) 62%,rgba(255,255,255,.35)) 0%,color-mix(in oklch,var(--c) 82%,rgba(10,12,20,.35)) 100%);
+  --btn-active-border:color-mix(in oklch,var(--c) 45%,rgba(255,255,255,.5));
+  --btn-active-ink:#ffffff;
+  --btn-active-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(0,0,0,.2),0 3px 12px color-mix(in srgb,var(--c) 42%,transparent);
+  --thumb-bg:linear-gradient(180deg,color-mix(in oklch,var(--c) 48%,rgba(255,255,255,.36)) 0%,color-mix(in oklch,var(--c) 82%,rgba(12,15,24,.65)) 100%);
+  --thumb-border:color-mix(in oklch,var(--c) 36%,rgba(255,255,255,.58));
+  --thumb-shadow:inset 0 1px 0 rgba(255,255,255,.52),inset 0 -1px 1px rgba(0,0,0,.28),0 2px 8px rgba(0,0,0,.5);
+  --switch-off:#5e6a7d;
+  --c-ink:color-mix(in oklch,var(--c) 66%,#fff);
+  --c-soft:color-mix(in srgb,var(--c) 22%,rgba(255,255,255,.04));
+  --c-btn:color-mix(in oklch,var(--c) 76%,#fff);
+  --c-btn-ink:#090b10;
+  --q-v:#46e09e; --q-F:#ff6974; --q-B:#70a7ff; --q-E:#ffa84c; --q-Ec:#70a7ff; --q-Ep:#ffa84c; --q-Em:#f3f5f9; --q-pred:#93a0b3;
+  --q-hot:#ff6974; --q-cold:#70a7ff;
+  color-scheme:dark;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.4;text-rendering:optimizeLegibility}
+button,input,select{font:inherit;color:inherit}
+sub,sup{line-height:0}
+
+/* ---------- mathématiques en HTML ---------- */
+.m{font-family:var(--math);font-style:italic}
+.mr{font-family:var(--math);font-style:normal}
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.9em;line-height:1.1;margin:0 .1em}
+.frac>span:first-child{border-bottom:.08em solid currentColor;padding:0 .2em .05em}
+.frac>span:last-child{padding-top:.05em}
+.sqrt{display:inline-flex;align-items:stretch;vertical-align:middle}
+.sqrt>.sym{font-family:var(--math);font-size:1.25em;line-height:1}
+.sqrt>.rad{border-top:.08em solid currentColor;padding:.05em .1em 0 .05em}
+.vec{display:inline-block;position:relative;font-family:var(--math);font-style:italic;padding-top:.15em}
+.vec::after{content:"";position:absolute;left:.05em;right:-.05em;top:0;height:.4em;background:no-repeat center/100% 100% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 8'%3E%3Cpath d='M0 4H18M14 1l4 3-4 3' fill='none' stroke='black' stroke-width='1.3'/%3E%3C/svg%3E");}
+:root[data-theme="dark"] .vec::after{filter:invert(1)}
+
+/* ---------- coquille (police confortable : 16.5px) ---------- */
+.ak{--fs:16.5px;font-size:var(--fs);position:relative;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden;background-color:var(--paper);background-image:var(--bg-glow)}
+.ak.is-proj{--fs:22.5px}
+@media (max-width:640px){.ak{--fs:16px}}
+
+/* bandeau supérieur verre dépoli unifié avec les onglets */
+.ak-top{display:flex;align-items:center;gap:.65em;padding:.42em .88em;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--rule);flex:none}
+.ak-top:has(+ .ak-tabs){border-bottom:0;padding-bottom:.22em}
+.ak-badge{background:var(--c-soft);color:var(--c-ink);border:1px solid color-mix(in srgb,var(--c-btn) 34%,transparent);box-shadow:var(--inset-hi);font-weight:700;border-radius:8px;padding:.12em .52em;font-size:.84em;flex:none;letter-spacing:.04em}
+.ak-titles{min-width:0}
+.ak-title{font-weight:660;font-size:1.08em;letter-spacing:-.012em;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-sub{color:var(--ink2);font-size:.84em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-tools{margin-left:auto;display:flex;align-items:center;gap:.18em;flex:none}
+
+/* boutons Liquid Glass */
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:.38em;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;padding:.28em .72em;font-size:.88em;font-weight:530;cursor:pointer;min-height:2.15em;white-space:nowrap;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,color .14s,transform .08s,box-shadow .14s}
+.ib:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.ib:active{transform:scale(.98)}
+.ib:focus-visible,.mini:focus-visible{outline:2px solid var(--c-ink);outline-offset:2px}
+.ib:disabled{opacity:.42;cursor:default;transform:none}
+.ib svg{width:1.08em;height:1.08em;flex:none}
+.ib.on,.ib[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* boutons d'outils discrets dans le bandeau */
+.ak-tools .ib{border-color:transparent;background:transparent;box-shadow:none;color:var(--ink2);padding:.28em .56em}
+.ak-tools .ib:hover{background:var(--btn-bg);color:var(--ink);border-color:var(--rule);box-shadow:var(--btn-shadow)}
+.ak-tools .ib.on,.ak-tools .ib[aria-pressed="true"]{background:var(--c-soft);color:var(--c-ink);border-color:color-mix(in srgb,var(--c-btn) 34%,transparent);box-shadow:var(--inset-hi);text-shadow:none}
+
+/* onglets en pilules verre */
+.ak-tabs{display:flex;align-items:center;gap:.25em;padding:.18em .85em .42em;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-bottom:1px solid var(--rule);overflow-x:auto;flex:none;scrollbar-width:none}
+.ak-tab{position:relative;border:1px solid transparent;background:transparent;color:var(--ink2);font-size:.91em;font-weight:500;padding:.34em .84em;border-radius:99px;cursor:pointer;white-space:nowrap;transition:color .14s,background .14s,border-color .14s,box-shadow .14s}
+.ak-tab:hover{color:var(--ink);background:var(--elev)}
+.ak-tab b{color:inherit;opacity:.45;font-weight:500;font-size:.82em;margin-right:.4em;font-variant-numeric:tabular-nums}
+.ak-tab[aria-selected="true"]{color:var(--ink);font-weight:630;background:linear-gradient(180deg,color-mix(in srgb,var(--c-btn) 22%,rgba(255,255,255,.12)) 0%,color-mix(in srgb,var(--c-btn) 14%,rgba(255,255,255,.04)) 100%);border-color:color-mix(in srgb,var(--c-btn) 42%,var(--rule));box-shadow:var(--inset-hi),0 2px 8px rgba(0,0,0,.22)}
+.ak-tab[aria-selected="true"] b{color:var(--c-ink);opacity:.95}
+:root:not([data-theme="dark"]) .ak-tab[aria-selected="true"]{background:var(--c-soft);color:var(--c-ink);border-color:color-mix(in srgb,var(--c-btn) 28%,transparent);box-shadow:var(--inset-hi)}
+
+/* corps */
+.ak-body{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) 19.5em;gap:.7em;padding:.7em}
+.ak-main{display:flex;flex-direction:column;gap:.55em;min-width:0;min-height:0}
+.ak-card{background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-card)}
+.ak-scene{flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
+:root[data-theme="dark"] .ak-scene{background:rgba(18,21,30,.82)}
+:root:not([data-theme="dark"]) .ak-scene{background:#ffffff}
+.ak-panels{flex:1;min-height:0;display:flex}
+.ak-panel{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column}
+.ak-panel+.ak-panel{border-left:1px solid var(--rule)}
+.ak-panel[hidden]{display:none}
+.ak-phead{font-size:.82em;font-weight:580;letter-spacing:.01em;color:var(--ink2);padding:.44em .82em 0;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-panel>svg,.ak-panel>canvas{flex:1;min-height:0;width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.ak-panel>svg text{font-variant-numeric:tabular-nums}
+
+/* ---------- outils de zoom : masqués au repos sur bureau, verre dépoli au survol ---------- */
+.ak-ptools{position:absolute;top:6px;right:6px;display:flex;gap:3px;padding:3px;border-radius:99px;background:color-mix(in srgb,var(--card-bg) 88%,transparent);backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);border:1px solid var(--rule);box-shadow:var(--inset-hi),0 4px 14px rgba(0,0,0,.22);z-index:1}
+@media (hover:hover) and (pointer:fine){
+  .ak-ptools{opacity:0;transform:translateY(-2px);transition:opacity .16s,transform .16s}
+  .ak-panel:hover .ak-ptools,.ak-ptools:hover,.ak-ptools:has(button:focus-visible),.ak-ptools.is-zoomed{opacity:1;transform:none}
+}
+.ak-ptools .mini{border:0;background:transparent;border-radius:99px;padding:.08em .42em;min-height:1.6em;box-shadow:none}
+.ak-ptools .mini:hover{background:var(--elev)}
+.ak-ptools [data-z="0"]{display:grid;place-items:center;width:1.75em;padding:0}
+.ak-ptools [data-z="0"] svg{display:block;width:1.02em;height:1.02em}
+.ak-ptools.is-zoomed [data-z="0"]{background:var(--c-soft);color:var(--c-ink)}
+
+.mini{border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:99px;font-size:.86em;font-weight:530;padding:.22em .72em;cursor:pointer;min-height:1.95em;box-shadow:var(--btn-shadow);transition:border-color .14s,background .14s,transform .08s}
+.mini:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.mini:active{transform:scale(.98)}
+.mini[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* ---------- légende et barre de lecture ---------- */
+.ak-legend{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.2em 1.2em;padding:.3em .85em;font-size:.82em;line-height:1.35;color:var(--ink2);border-top:1px solid var(--rule);flex:none}
+.ak.is-proj .ak-legend{font-size:.84em}
+.ak-legend:empty{display:none}
+.ak-legend i{display:inline-block;width:1.4em;height:2.5px;vertical-align:middle;margin-right:.4em;border-radius:2px}
+.ak-legend i.dash{background:repeating-linear-gradient(90deg,var(--lc) 0 .32em,transparent .32em .52em)!important}
+.ak-legend i.dot{width:.58em;height:.58em;border-radius:50%}
+
+.ak-transport{display:flex;align-items:center;gap:.44em;padding:.46em .72em;border-top:1px solid var(--rule);flex-wrap:wrap;flex:none;background:color-mix(in srgb,var(--card-bg) 70%,transparent)}
+.ak-transport[hidden]{display:none}
+.ak-play{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:640;min-width:6.8em;border-radius:99px;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.24)}
+.ak-play:hover{background:var(--btn-active-bg);border-color:var(--btn-active-border);filter:brightness(1.08)}
+.ak-speed{
+  -webkit-appearance:none;appearance:none;font-size:.88em;font-weight:580;border:1px solid var(--rule);border-radius:99px;
+  background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right .55em center,0 0;background-size:1em 1em,100% 100%;
+  box-shadow:var(--btn-shadow);
+  padding:.24em 1.85em .24em .72em;min-height:2.15em;cursor:pointer;transition:border-color .14s,filter .14s;
+}
+.ak-speed:hover{border-color:var(--rule-strong);filter:brightness(1.06)}
+:root[data-theme="dark"] .ak-speed{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+.ak-extra{display:flex;gap:.35em;align-items:center;flex-wrap:wrap}
+.ak-extra:empty{display:none}
+.ak-scrub{flex:1 1 11em;min-width:7.5em;-webkit-appearance:none;appearance:none;height:1.55em;margin:0 .35em;background:transparent;cursor:pointer}
+.ak-scrub::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(to right,var(--c-btn) 0%,var(--c-btn) var(--pct,0%),color-mix(in srgb,var(--switch-off) 34%,transparent) var(--pct,0%),color-mix(in srgb,var(--switch-off) 34%,transparent) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.ak-scrub::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:16px;border-radius:99px;
+  background:var(--thumb-bg);border:1.5px solid var(--thumb-border);margin-top:-5.5px;
+  box-shadow:var(--thumb-shadow);transition:transform .12s,box-shadow .12s;
+}
+.ak-scrub:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ak-scrub::-moz-range-track{height:5px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 34%,transparent)}
+.ak-scrub::-moz-range-progress{height:5px;border-radius:99px;background:var(--c-btn)}
+.ak-scrub::-moz-range-thumb{width:26px;height:16px;border-radius:99px;background:var(--thumb-bg);border:1px solid var(--thumb-border);box-shadow:var(--thumb-shadow)}
+.ak-scrub[hidden]{display:none}
+.ak-clock{font-variant-numeric:tabular-nums;font-weight:600;font-size:.92em;color:var(--ink2);margin-left:auto;white-space:nowrap}
+
+/* ---------- mesures épinglées et repliables ---------- */
+.ak-right{display:flex;flex-direction:column;gap:.6em;min-height:0;min-width:0}
+.ak-metrics-wrap{flex:none;display:flex;flex-direction:column;overflow:hidden;max-height:42vh}
+.ak-metrics-wrap:not(.has-items){display:none}
+.ak-metrics-head{display:flex;align-items:center;justify-content:space-between;gap:.4em;width:100%;border:0;background:transparent;padding:.52em .8em;cursor:pointer;text-align:left;color:var(--ink2);font-size:.78em;letter-spacing:.06em;text-transform:uppercase;font-weight:680;transition:color .14s,background-color .14s}
+.ak-metrics-head:hover{color:var(--ink);background:var(--elev)}
+.ak-metrics-head .ak-m-meta{display:flex;align-items:center;gap:.45em}
+.ak-metrics-count{background:var(--elev);color:var(--ink2);border:1px solid var(--rule);border-radius:99px;padding:.05em .52em;font-size:.92em;font-weight:650;letter-spacing:0}
+.ak-metrics-chev{transition:transform .18s;display:inline-block;font-size:1.1em;line-height:1}
+.ak-metrics-wrap.is-collapsed .ak-metrics-chev{transform:rotate(-90deg)}
+.ak-metrics-wrap.is-collapsed .ak-metrics{display:none}
+.ak-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(8em,1fr));gap:.38em;padding:0 .65em .65em;overflow-y:auto;overscroll-behavior:contain}
+.ak-metrics:empty{display:none}
+.ak-metric{padding:.42em .62em;min-width:0;display:flex;flex-direction:column;gap:.08em;background:color-mix(in srgb,var(--elev) 65%,transparent);border:1px solid var(--rule);border-radius:10px;cursor:pointer;transition:border-color .14s}
+.ak-metric:hover{border-color:var(--rule-strong)}
+.ak-metric .k{font-size:.8em;color:var(--ink2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-metric .v{font-size:1.1em;font-weight:640;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
+.ak-metric .u{font-size:.74em;font-weight:500;color:var(--ink2);margin-left:.22em}
+.ak-metric .h{font-size:.76em;color:var(--ink2);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ak-metric.is-expanded{grid-column:1/-1}
+.ak-metric.is-expanded .k,.ak-metric.is-expanded .h{white-space:normal;overflow:visible;text-overflow:clip}
+.ak-metric.warn{border-color:color-mix(in srgb,var(--q-F) 55%,transparent);background:color-mix(in srgb,var(--q-F) 10%,transparent)}
+
+/* ---------- colonne réglages (verre dépoli unifié) ---------- */
+.ak-side{flex:1;display:flex;flex-direction:column;gap:0;overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--rule-strong) transparent;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--rule);border-radius:14px;box-shadow:var(--shadow-card)}
+.ak-grp{padding:.78em .88em;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.ak-grp+.ak-grp{border-top:1px solid var(--rule)}
+.ak-grp[hidden],.ak-item[hidden],.ak-preset[hidden]{display:none}
+.ak-grp h4{margin:0 0 .58em;font-size:.76em;font-weight:680;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);display:flex;align-items:center;gap:.4em;padding:0;border:0}
+.ak-grp h4 span{display:none}
+
+/* presets en grille 2 colonnes Liquid Glass */
+.ak-presets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.38em;margin-bottom:.2em}
+.ak-preset{display:flex;align-items:center;justify-content:center;text-align:center;border:1px solid var(--rule);background:var(--btn-bg);color:var(--ink);border-radius:9px;font-size:.84em;font-weight:530;padding:.34em .52em;cursor:pointer;line-height:1.25;box-shadow:var(--btn-shadow);transition:background .14s,border-color .14s,color .14s,transform .08s}
+.ak-preset.is-full{grid-column:1/-1}
+.ak-preset:hover{border-color:var(--rule-strong);background:var(--btn-bg-hover)}
+.ak-preset:active{transform:scale(.98)}
+.ak-preset.is-active,.ak-preset[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+.ak-btns{display:flex;flex-wrap:wrap;gap:.38em}
+
+.ak-item{margin:.65em 0}
+.ak-item:first-of-type{margin-top:0}
+.ak-item:last-of-type{margin-bottom:0}
+.ak-row{display:flex;align-items:center;gap:.35em;font-size:.92em}
+.ak-row label{flex:1;min-width:0;cursor:pointer;line-height:1.35;color:var(--ink)}
+
+/* stepper léger */
+.ak-stepper{display:inline-flex;align-items:center;border:1px solid transparent;border-radius:8px;background:var(--elev);overflow:hidden;flex:none;transition:border-color .14s,background-color .14s}
+.ak-stepper:hover,.ak-stepper:focus-within{border-color:var(--rule-strong)}
+.ak-stepper:focus-within{outline:2px solid color-mix(in srgb,var(--c-btn) 45%,transparent);outline-offset:0;border-color:var(--c-btn)}
+.ak-step{border:0;background:transparent;color:var(--ink2);opacity:.55;width:1.45em;height:1.65em;display:grid;place-items:center;cursor:pointer;font-size:.94em;font-weight:600;line-height:1;padding:0;transition:opacity .12s,background-color .12s,color .12s}
+.ak-stepper:hover .ak-step,.ak-stepper:focus-within .ak-step{opacity:1}
+.ak-step:hover{background:color-mix(in srgb,var(--c-soft) 90%,transparent);color:var(--c-ink)}
+.ak-step:active{background:var(--c-btn);color:var(--c-btn-ink)}
+.ak-num{width:4.1em;font-size:.92em;font-weight:600;text-align:center;border:0;padding:.12em .18em;background:transparent;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.ak-num:focus{outline:none}
+.ak-num::-webkit-inner-spin-button,.ak-num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ak-unit{color:var(--ink2);font-size:.84em;flex:0 0 3.2em;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.ak-sel{
+  -webkit-appearance:none;appearance:none;width:100%;font-size:.9em;font-weight:500;
+  border:1px solid var(--rule);border-radius:9px;
+  background-color:var(--card);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%234b5563' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg);
+  background-repeat:no-repeat,no-repeat;background-position:right .55em center,0 0;background-size:1em 1em,100% 100%;
+  box-shadow:var(--btn-shadow);
+  padding:.35em 2em .35em .68em;margin-top:.28em;cursor:pointer;transition:border-color .14s,filter .14s;
+}
+.ak-sel:hover{border-color:var(--rule-strong);filter:brightness(1.04)}
+.ak-sel:focus-visible{outline:2px solid color-mix(in srgb,var(--c-btn) 45%,transparent);border-color:var(--c-btn)}
+:root[data-theme="dark"] .ak-sel{background-color:transparent;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%239aa5b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E"),var(--btn-bg)}
+
+/* contrôles segmentés Liquid Glass façon iOS 26 */
+.ak-seg{display:flex;gap:3px;padding:3px;border:1px solid var(--rule);border-radius:99px;background:color-mix(in srgb,var(--elev) 85%,transparent);box-shadow:inset 0 1px 2px rgba(0,0,0,.22);margin-top:.3em}
+.ak-seg button{flex:1;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--ink2);padding:.3em .45em;font-size:.87em;font-weight:530;cursor:pointer;transition:background .14s,color .14s,box-shadow .14s,border-color .14s}
+.ak-seg button:hover{color:var(--ink)}
+.ak-seg button+button{border-left:0}
+.ak-seg button[aria-pressed="true"]{background:var(--btn-active-bg);border-color:var(--btn-active-border);color:var(--btn-active-ink);font-weight:620;box-shadow:var(--btn-active-shadow);text-shadow:0 1px 1px rgba(0,0,0,.22)}
+
+/* sliders : pilules ellipses Liquid Glass */
+.ak input[type=range].ak-range{
+  -webkit-appearance:none;appearance:none;width:100%;height:1.55em;margin:.2em 0 0;background:transparent;cursor:pointer;
+}
+.ak input[type=range].ak-range::-webkit-slider-runnable-track{
+  height:5px;border-radius:99px;
+  background:linear-gradient(to right,var(--c-btn) 0%,var(--c-btn) var(--pct,50%),color-mix(in srgb,var(--switch-off) 34%,transparent) var(--pct,50%),color-mix(in srgb,var(--switch-off) 34%,transparent) 100%);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.25);
+}
+.ak input[type=range].ak-range::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:26px;height:16px;border-radius:99px;
+  background:var(--thumb-bg);border:1.5px solid var(--thumb-border);margin-top:-5.5px;
+  box-shadow:var(--thumb-shadow);
+  transition:transform .12s,box-shadow .12s;
+}
+.ak input[type=range].ak-range:hover::-webkit-slider-thumb{transform:scale(1.08)}
+.ak input[type=range].ak-range:focus-visible{outline:none}
+.ak input[type=range].ak-range:focus-visible::-webkit-slider-thumb{box-shadow:var(--thumb-shadow),0 0 0 3px color-mix(in srgb,var(--c-btn) 40%,transparent)}
+.ak input[type=range].ak-range::-moz-range-track{height:5px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 34%,transparent)}
+.ak input[type=range].ak-range::-moz-range-progress{height:5px;border-radius:99px;background:var(--c-btn)}
+.ak input[type=range].ak-range::-moz-range-thumb{
+  width:26px;height:16px;border-radius:99px;background:var(--thumb-bg);border:1px solid var(--thumb-border);
+  box-shadow:var(--thumb-shadow);
+}
+
+/* interrupteurs Liquid Glass façon iOS */
+.ak-chk{position:relative;display:flex;gap:.55em;align-items:center;min-height:30px;font-size:.92em;cursor:pointer}
+.ak-chk>input{position:absolute;width:1px;height:1px;margin:0;opacity:0;clip-path:inset(50%)}
+.ak-switch-track{
+  position:relative;flex:0 0 40px;height:22px;border-radius:99px;background:color-mix(in srgb,var(--switch-off) 42%,var(--paper));
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.28),inset 0 0 0 1px var(--rule);transition:background .16s,box-shadow .16s
+}
+.ak-switch-track::after{
+  content:"";position:absolute;left:2.5px;top:2.5px;width:17px;height:17px;border-radius:50%;
+  background:linear-gradient(180deg,#ffffff 0%,#e2e8f0 100%);border:1px solid rgba(255,255,255,.65);box-shadow:0 1px 4px rgb(0 0 0/.35);transition:transform .16s
+}
+.ak-chk>input:checked+.ak-switch-track{background:var(--btn-active-bg);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 0 0 1px var(--btn-active-border)}
+.ak-chk>input:checked+.ak-switch-track::after{transform:translateX(18px)}
+.ak-chk>input:focus-visible+.ak-switch-track{outline:2px solid var(--c-ink);outline-offset:2px}
+.ak-chk:has(>input:disabled){opacity:.5;cursor:default}
+
+@media (prefers-reduced-motion:reduce){
+  .ak-ptools,.ak-metrics-chev,.ib,.ak-tab,.ak-preset,.ak-seg button{transition:none}
+  .ak-switch-track,.ak-switch-track::after{transition:none}
+}
+@media (forced-colors:active){
+  .ak-switch-track{forced-color-adjust:none;background:Canvas;outline:1px solid CanvasText}
+  .ak-switch-track::after{background:CanvasText}
+  .ak-chk>input:checked+.ak-switch-track{background:Highlight}
+  .ak-chk>input:checked+.ak-switch-track::after{background:HighlightText}
+  .ak-chk>input:focus-visible+.ak-switch-track{outline:2px solid Highlight}
+}
+.ak-note{font-size:.86em;color:var(--ink2);margin:.32em 0 0;line-height:1.42}
+.ak-dlg-sub{color:var(--ink2);font-style:italic}
+.ak-drawer-head{display:none;justify-content:space-between;align-items:center;font-weight:600;padding:.55em .8em;border-bottom:1px solid var(--rule)}
+.ak-btn-settings{display:none}
+
+/* ---------- projection ---------- */
+.ak.is-proj .ak-body{grid-template-columns:minmax(0,1fr)}
+.ak.is-proj .ak-right{display:contents}
+.ak.is-proj .ak-metrics-wrap{display:none}
+.ak.is-proj .ak-transport .ak-lbl{display:none}
+.ak.is-proj .ak-play{min-width:6.6em}
+.ak.is-proj input[type=range].ak-range::-webkit-slider-thumb,.ak.is-proj .ak-scrub::-webkit-slider-thumb{width:30px;height:19px;margin-top:-7px}
+.ak.is-proj .ak-side{position:absolute;top:var(--ak-top,calc(2.95em + 1px));right:0;bottom:0;width:19.5em;max-width:92%;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-radius:0;border-left:1px solid var(--rule);transform:translateX(105%);transition:transform .2s;box-shadow:-10px 0 32px rgb(0 0 0/.32);z-index:5;visibility:hidden}
+.ak.is-proj.drawer-open .ak-side{transform:none;visibility:visible}
+.ak.is-proj.drawer-open .ak-body{grid-template-columns:minmax(0,1fr) 19.5em}
+.ak.is-proj.drawer-open .ak-right{display:flex}
+.ak.is-proj.drawer-open .ak-metrics-wrap.has-items{display:flex}
+.ak.is-proj.drawer-open .ak-side{position:static;width:auto;max-width:none;border-radius:14px;border:1px solid var(--rule);box-shadow:var(--shadow-card);transition:none}
+.ak.is-proj .ak-drawer-head{display:flex}
+.ak.is-proj .ak-btn-settings{display:inline-flex}
+
+/* ---------- téléphone ---------- */
+@media (max-width:640px){.ak{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}}
+@media (max-width:640px){
+  .ak-chk{min-height:42px}
+  .ak-body{grid-template-columns:minmax(0,1fr);padding:.45em}
+  .ak-sub,.ak-lbl{display:none}
+  .ak-tools .ib{padding:.3em .45em}
+  .ak-title{font-size:1.05em}
+  .ak-ptools .mini{min-height:34px}
+  .ak-ptools [data-z="0"]{min-width:34px}
+  .ak-tools [data-act=image],.ak-tools [data-act=proj]{display:none}
+  .ak-btn-settings{display:inline-flex}
+  .ak-side{position:fixed;left:0;right:0;bottom:0;max-height:72%;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border-top:1px solid var(--rule);border-radius:16px 16px 0 0;transform:translateY(105%);transition:transform .2s;box-shadow:0 -8px 28px rgb(0 0 0/.35);z-index:5;visibility:hidden}
+  .ak.drawer-open .ak-side{transform:none;visibility:visible}
+  .ak-drawer-head{display:flex}
+  .ak-panels{flex-direction:column;flex:none}
+  .ak-panel{flex:none!important}
+  .ak-scene{flex:none;overflow:visible}
+  .ak-panel+.ak-panel{border-left:0;border-top:1px solid var(--rule)}
+  .ak-panel>svg,.ak-panel>canvas{flex:none}
+  .ak-right{display:contents}
+  .ak-metrics{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}
+  .ib,.ak-grp .mini,.ak-play,.ak-speed{min-height:42px}
+  .ak-transport{position:sticky;bottom:0;background:var(--card-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);z-index:2}
+  .ak input[type=range].ak-range::-webkit-slider-thumb,.ak-scrub::-webkit-slider-thumb{width:30px;height:19px;margin-top:-7px}
+}
+
+/* ---------- disposition « atelier » ---------- */
+.ak-atelier .ak-body{grid-template-columns:minmax(19em,5fr) minmax(0,7fr)}
+.ak.ak-atelier .ak-right,.ak.ak-atelier.is-proj .ak-right{display:none}
+.ak.ak-atelier .ak-btn-settings,.ak.ak-atelier.is-proj .ak-btn-settings{display:none}
+.ak.ak-atelier.is-proj .ak-body{grid-template-columns:minmax(18em,4fr) minmax(0,8fr)}
+.ak-saisie{padding:.75em .88em;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:.45em;overscroll-behavior:contain}
+.ak-zone-h{font-size:.76em;letter-spacing:.07em;text-transform:uppercase;color:var(--ink2);font-weight:680}
+.ak-res{padding:.48em .82em;flex:none}
+.ak-detail{flex:none;padding:0 .82em}
+.ak-detail summary{cursor:pointer;padding:.48em 0;font-size:.92em;font-weight:600;color:var(--c-ink)}
+.ak-detail[open]{max-height:42%;overflow:auto}
+.ak-detail-body{padding:0 0 .6em}
+@media (max-width:640px){
+  .ak-atelier .ak-body{grid-template-columns:minmax(0,1fr)}
+  .ak-atelier .ak-saisie{overflow:visible}
+  .ak-atelier .ak-detail[open]{max-height:none;overflow:visible}
+}
+
+/* ---------- aide, messages ---------- */
+.ak-dialog{max-width:min(680px,92vw);max-height:85vh;border:1px solid var(--rule-strong);border-radius:16px;background:var(--card-bg);backdrop-filter:blur(24px) saturate(150%);-webkit-backdrop-filter:blur(24px) saturate(150%);color:var(--ink);padding:0;font-family:var(--font);box-shadow:var(--inset-hi),0 24px 60px rgba(0,0,0,.45)}
+.ak-dialog::backdrop{background:rgb(0 0 0/.48);backdrop-filter:blur(4px)}
+.ak-dialog header{display:flex;align-items:center;justify-content:space-between;gap:1em;padding:12px 16px;border-bottom:1px solid var(--rule);position:sticky;top:0;background:color-mix(in srgb,var(--card) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.ak-dialog h3{margin:0;font-size:17px;font-weight:650}
+.ak-dialog .db{padding:6px 18px 18px;font-size:15.5px}
+.ak-dialog h4{color:var(--c-ink);margin:14px 0 4px;font-size:14px;text-transform:uppercase;letter-spacing:.04em}
+.ak-dialog p,.ak-dialog li{margin:.32em 0}
+.ak-dialog kbd{font:12px var(--font);border:1px solid var(--rule-strong);border-bottom-width:2px;border-radius:5px;padding:1px 5px;background:var(--elev)}
+.ak-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:99px;font-size:14.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10}
+.ak-toast.show{opacity:1}
+@media print{.ak-tools,.ak-side,.ak-metrics-wrap,.ak-transport{display:none}}
+
+/* Bandeau commun & retour sommaire */
+.ak-menu-commun .ak-top{flex-wrap:wrap;gap:6px 12px}
+.ak-menu-commun .ak-tools{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:100%}
+.ak-menu-commun .ak-tools .ib{min-height:38px;padding:0 10px;font-size:15px}
+.ak-menu-commun .ak-tools [data-act="fs"]{width:38px;padding:0}
+.ak-menu-commun .ak-tools .ak-btn-settings{display:none}
+@media(max-width:820px){
+  .ak-menu-commun .ak-tools{margin-left:0;flex:1 0 100%;justify-content:flex-start}
+}
+@media(max-width:640px){
+  .ak-menu-commun .ak-tools{gap:4px}
+  .ak-menu-commun .ak-tools .ib{min-height:42px;padding:0 6px;font-size:13.5px}
+  .ak-menu-commun .ak-tools .ak-lbl{display:inline}
+  .ak-menu-commun .ak-tools .ib svg{display:none}
+  .ak-menu-commun .ak-tools [data-act="fs"]{width:42px;padding:0}
+  .ak-menu-commun .ak-tools [data-act="fs"] svg{display:block}
+  .ak-menu-commun .ak-tools [data-act="image"],
+  .ak-menu-commun .ak-tools [data-act="proj"],
+  .ak-menu-commun:not(.is-proj) .ak-tools .ak-btn-settings{display:inline-flex}
+}
+.ak-sommaire{text-decoration:none}
+.ak-sommaire:focus-visible{outline:2px solid var(--c-ink);outline-offset:2px}
+@media(max-width:960px){
+  .ak.is-proj:not(.ak-menu-commun) .ak-top{flex-wrap:wrap}
+  .ak.is-proj:not(.ak-menu-commun) .ak-titles{flex:1}
+  .ak.is-proj:not(.ak-menu-commun) .ak-tools{max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+}
+@media(max-width:640px){
+  .ak-tools .ak-sommaire .ak-lbl{display:none}
+  .ak-tools .ak-sommaire.ib svg{display:block}
+  .ak-menu-commun .ak-tools .ak-sommaire{width:42px;padding:0}
+}
+
+</style>
+</head>
+<body>
+<noscript>Cette animation nécessite JavaScript.</noscript>
+<script>
+/* =====================================================================
+   AnimKit · script commun des animations (version test UI)
+   ===================================================================== */
+(function(){
+'use strict';
+const FONT='system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
+const MATH='"STIX Two Math","Cambria Math","Latin Modern Math","Times New Roman",serif';
+const MINUS='−';
+const THEME_KEY='cpge-anim-theme';
+const METRICS_KEY='cpge-anim-metrics-open';
+
+/* ---------------- nombres : point décimal, vrai signe moins ---------------- */
+const fmt={
+  sig(x,n=3){
+    if(x===null||x===undefined||!isFinite(x))return '—';
+    if(Math.abs(x)<1e-12)return '0';
+    const e=Math.floor(Math.log10(Math.abs(x)));
+    if(e<-3||e>=6){const m=x/10**e;return (+m.toFixed(n-1)).toFixed(n-1).replace('-',MINUS)+' × 10<sup>'+String(e).replace('-',MINUS)+'</sup>'}
+    const d=Math.max(0,n-1-e);
+    let s=(+x.toFixed(d)).toFixed(d);
+    if(/^-?0(\.0*)?$/.test(s))s=s.replace('-','');
+    return s.replace('-',MINUS);
+  },
+  fix(x,d=2){
+    if(x===null||x===undefined||!isFinite(x))return '—';
+    let s=(Math.abs(x)<0.5*10**-d?0:x).toFixed(d);
+    return s.replace('-',MINUS);
+  },
+  sci(x,n=2){
+    if(!isFinite(x))return '—';
+    if(x===0)return '0';
+    const e=Math.floor(Math.log10(Math.abs(x)));
+    if(e>=-2&&e<=3)return fmt.sig(x,n);
+    return fmt.sig(x/10**e,n)+' × 10<sup>'+String(e).replace('-',MINUS)+'</sup>';
+  },
+  deg(rad,d=0){return fmt.fix(rad*180/Math.PI,d)}
+};
+
+/* ---------------- graduations ---------------- */
+function niceStep(range,n){
+  const raw=range/Math.max(1,n), p=10**Math.floor(Math.log10(raw)), r=raw/p;
+  return (r<1.5?1:r<3?2:r<7?5:10)*p;
+}
+function ticks(a,b,n=5){
+  if(!(b>a))return[a];
+  const st=niceStep(b-a,n), out=[];
+  for(let v=Math.ceil(a/st-1e-9)*st;v<=b+st*1e-9;v+=st)out.push(Math.abs(v)<st*1e-9?0:+v.toPrecision(12));
+  return out;
+}
+function tickLabel(v,step){
+  const d=Math.max(0,-Math.floor(Math.log10(step)+1e-9));
+  return fmt.fix(v,d);
+}
+function chartTicks(list, min, max, count, formatter, zoomed){
+  if(!list||zoomed&&list.length&&!formatter)return ticks(min,max,count);
+  if(!zoomed)return list;
+  const marge=(max-min)*1e-8;
+  return list.filter(v=>v>=min-marge&&v<=max+marge);
+}
+
+/* ---------------- icônes ---------------- */
+const IC={
+  settings:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>',
+  sommaire:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>',
+  help:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h0"/></svg>',
+  moon:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/></svg>',
+  image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>',
+  proj:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="1"/><path d="M12 16v4M8 20h8"/></svg>',
+  fs:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  cadrer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></svg>',
+  step:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5l9 7-9 7zM16 5h2.5v14H16z"/></svg>',
+  reset:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>',
+  play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.2v13.6a1 1 0 0 0 1.54.84l10.6-6.8a1 1 0 0 0 0-1.68l-10.6-6.8A1 1 0 0 0 7 5.2z"/></svg>',
+  pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>'
+};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+function el(tag,attrs={},html){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs))if(v!==undefined&&v!==null&&v!==false)e.setAttribute(k,v===true?'':v);if(html!==undefined)e.innerHTML=html;return e}
+function readStore(k,def){try{const v=localStorage.getItem(k);return v===null?def:v}catch{return def}}
+function writeStore(k,v){try{localStorage.setItem(k,v)}catch{}}
+
+function interrupteur(label,id){
+  const conteneur=el('label',{class:'ak-chk'});
+  conteneur.append(
+    el('input',{type:'checkbox',role:'switch',id}),
+    el('span',{class:'ak-switch-track','aria-hidden':'true'}),
+    el('span',{},label)
+  );
+  return conteneur;
+}
+
+/* ---------------- mathématiques en HTML ---------------- */
+const M={
+  v:(s,sub,sup)=>`<span class="m">${s}</span>${sub!==undefined?`<sub>${sub}</sub>`:''}${sup!==undefined?`<sup>${sup}</sup>`:''}`,
+  frac:(a,b)=>`<span class="frac"><span>${a}</span><span>${b}</span></span>`,
+  sqrt:x=>`<span class="sqrt"><span class="sym">√</span><span class="rad">${x}</span></span>`,
+  vec:s=>`<span class="vec">${s}</span>`
+};
+
+/* ---------------- dessin SVG (chaînes) ---------------- */
+function makeS(app){
+  const C=()=>app.C, k=()=>app.k;
+  const a=(o,name,val)=>val===undefined||val===null||val===false?'':` ${name}="${val}"`;
+  const n=v=>typeof v==='number'?+v.toFixed(2):v;
+  const S={
+    FONT,MATH,
+    v(sym,sub,sup){
+      let s=`<tspan font-family='${MATH}' font-style="italic">${sym}</tspan>`;
+      if(sub!==undefined)s+=`<tspan font-size="72%" dy="0.42em">${sub}</tspan><tspan dy="-0.3em">​</tspan>`;
+      if(sup!==undefined)s+=`<tspan font-size="72%" dy="-0.55em">${sup}</tspan><tspan dy="0.4em">​</tspan>`;
+      return s;
+    },
+    sup:x=>`<tspan font-size="72%" dy="-0.55em">${x}</tspan><tspan dy="0.4em">\u200b</tspan>`,
+    r:sym=>`<tspan font-family='${MATH}'>${sym}</tspan>`,
+    line(x1,y1,x2,y2,o={}){const sw=o.raw?(o.w??1.5):Math.max(1,(o.w??1.5)*k()*.94);return`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(x2)}" y2="${n(y2)}" stroke="${o.c||C().ink}" stroke-width="${n(sw)}"${a(o,'stroke-dasharray',o.dash)}${a(o,'stroke-linecap',o.cap||'round')}${a(o,'opacity',o.op)}${o.crisp?' shape-rendering="crispEdges"':''}/>`},
+    path(d,o={}){const sw=o.raw?(o.w??1.5):Math.max(1,(o.w??1.5)*k()*.94);return`<path d="${d}" fill="${o.fill||'none'}" stroke="${o.c===undefined?C().ink:o.c}" stroke-width="${n(sw)}"${a(o,'stroke-dasharray',o.dash)} stroke-linejoin="round" stroke-linecap="round"${a(o,'opacity',o.op)}${a(o,'fill-opacity',o.fop)}/>`},
+    poly(pts,o={}){if(pts.length<2)return'';return S.path('M'+pts.map(p=>n(p[0])+','+n(p[1])).join('L')+(o.close?'Z':''),o)},
+    circle(x,y,r,o={}){const sw=Math.max(1,(o.w??1.5)*k()*.94),ring=!o.c&&o.fill&&o.fill!=='none'&&o.ring!==false&&!o.op&&r>=2.8&&r<=7.5;return`<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="${o.fill||'none'}"${o.c?` stroke="${o.c}" stroke-width="${n(sw)}"`:ring?` stroke="${C().card}" stroke-width="${n(1.5*k())}"`:''}${a(o,'opacity',o.op)}${a(o,'stroke-dasharray',o.dash)}${a(o,'data-hit',o.hit)}${a(o,'style',o.style)}/>`},
+    rect(x,y,w,h,o={}){const sw=Math.max(1,(o.w??1)*k()*.95);return`<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${o.fill||'none'}"${o.c?` stroke="${o.c}" stroke-width="${n(sw)}"`:''}${a(o,'rx',o.rx)}${a(o,'opacity',o.op)}${a(o,'fill-opacity',o.fop)}${a(o,'stroke-dasharray',o.dash)}/>`},
+    arrow(x1,y1,x2,y2,o={}){
+      const w=Math.max(1.25,(o.w??2)*k()*.92), L=Math.hypot(x2-x1,y2-y1); if(L<1)return'';
+      const hl=Math.min(o.head?o.head*.95:(6+w*2.4),L*.56), an=Math.atan2(y2-y1,x2-x1), c=o.c||C().ink;
+      const bx=x2-hl*.72*Math.cos(an), by=y2-hl*.72*Math.sin(an);
+      const nx=x2-hl*.76*Math.cos(an), ny=y2-hl*.76*Math.sin(an);
+      return`<line x1="${n(x1)}" y1="${n(y1)}" x2="${n(bx)}" y2="${n(by)}" stroke="${c}" stroke-width="${n(w)}" stroke-linecap="round"${a(o,'stroke-dasharray',o.dash)}${a(o,'opacity',o.op)}/>`+
+        `<path d="M${n(x2)},${n(y2)}L${n(x2-hl*Math.cos(an-.35))},${n(y2-hl*Math.sin(an-.35))}L${n(nx)},${n(ny)}L${n(x2-hl*Math.cos(an+.35))},${n(y2-hl*Math.sin(an+.35))}Z" fill="${c}"${a(o,'opacity',o.op)}/>`;
+    },
+    text(x,y,content,o={}){
+      const size=(o.size??13.5)*k(), halo=o.halo===false?'':` style="paint-order:stroke;stroke:${o.bg||C().card};stroke-width:${n(2.4*k())}px;stroke-linejoin:round"`;
+      const anc=o.anchor||'start', dy=o.base==='top'?'0.8em':o.base==='bottom'?'0':'0.35em';
+      return`<text x="${n(x)}" y="${n(y)}" dy="${dy}" text-anchor="${anc}" font-size="${n(size)}" font-family='${o.math?MATH:FONT}' fill="${o.c||C().ink2}"${o.weight?` font-weight="${o.weight}"`:''}${o.italic?' font-style="italic"':''}${halo}${a(o,'transform',o.rot!==undefined?`rotate(${o.rot} ${n(x)} ${n(y)})`:undefined)}>${content}</text>`;
+    },
+    arc(cx,cy,r,a1,a2,o={}){
+      const p=t=>[cx+r*Math.cos(t),cy-r*Math.sin(t)], [x1,y1]=p(a1), [x2,y2]=p(a2), large=Math.abs(a2-a1)>Math.PI?1:0, sweep=a2>a1?0:1;
+      let s=`<path d="M${n(x1)},${n(y1)}A${n(r)},${n(r)} 0 ${large} ${sweep} ${n(x2)},${n(y2)}" fill="none" stroke="${o.c||C().ink}" stroke-width="${n((o.w??1.5)*k())}"/>`;
+      if(o.arrow&&Math.abs(a2-a1)>0.08){const t=a2, d=a2>a1?1:-1, tx=-Math.sin(t)*d, ty=-Math.cos(t)*d, hl=6*k();
+        s+=`<path d="M${n(x2)},${n(y2)}L${n(x2-hl*tx-hl*.45*Math.cos(t))},${n(y2-hl*ty+hl*.45*Math.sin(t))}L${n(x2-hl*tx+hl*.45*Math.cos(t))},${n(y2-hl*ty-hl*.45*Math.sin(t))}Z" fill="${o.c||C().ink}"/>`}
+      return s;
+    },
+    graph(o){
+      const C0=C(), K=k(), fs=12*K, padL=o.padL??(fs*3.2), padB=o.padB??(fs*2.3), padT=o.padT??(fs*1.4), padR=o.padR??(fs*.8);
+      const x0=o.x+padL, y0=o.y+padT, w=Math.max(10,o.w-padL-padR), h=Math.max(10,o.h-padT-padB);
+      const frame=app._graphFrame, id=frame?.graphs.length;
+      const view=frame?.views[id]||null;
+      frame?.graphs.push({id,x0,y0,w,h,view});
+      const dx=o.xmax-o.xmin, dy=o.ymax-o.ymin;
+      const xmin=view?o.xmin+dx*view.vx:o.xmin, xmax=view?xmin+dx/view.vz:o.xmax;
+      const ymax=view?o.ymax-dy*view.vy:o.ymax, ymin=view?ymax-dy/view.vz:o.ymin;
+      const X=v=>x0+(v-xmin)/(xmax-xmin)*w, Y=v=>y0+h-(v-ymin)/(ymax-ymin)*h;
+      let s='';
+      const xt=chartTicks(o.xticks,xmin,xmax,o.nx??Math.max(2,Math.round(w/(fs*5.5))),o.xfmt,view);
+      const yt=chartTicks(o.yticks,ymin,ymax,o.ny??Math.max(1,Math.round(h/(fs*3))),o.yfmt,view);
+      const xs=xt.length>1?xt[1]-xt[0]:1, ys=yt.length>1?yt[1]-yt[0]:1;
+      if(o.grid!==false){for(const v of xt)s+=`<line x1="${n(X(v))}" y1="${n(y0)}" x2="${n(X(v))}" y2="${n(y0+h)}" stroke="${C0.grid}" stroke-width="1" shape-rendering="crispEdges"/>`;
+        for(const v of yt)s+=`<line x1="${n(x0)}" y1="${n(Y(v))}" x2="${n(x0+w)}" y2="${n(Y(v))}" stroke="${C0.grid}" stroke-width="1" shape-rendering="crispEdges"/>`}
+      s+=S.line(x0,y0+h,x0+w,y0+h,{c:C0.ink2,w:1.25,raw:true,cap:'butt',crisp:true});
+      s+=S.line(x0,y0,x0,y0+h,{c:C0.ink2,w:1.25,raw:true,cap:'butt',crisp:true});
+      if(ymin<0&&ymax>0&&o.zeroAxis!==false)s+=S.line(x0,Y(0),x0+w,Y(0),{c:C0.ink2,w:1,raw:true,op:.55,cap:'butt',crisp:true});
+      for(const v of xt){const px=n(X(v));s+=`<line x1="${px}" y1="${n(y0+h)}" x2="${px}" y2="${n(y0+h+4)}" stroke="${C0.ink2}" stroke-width="1" shape-rendering="crispEdges"/>`;if(o.xlabels!==false)s+=S.text(X(v),y0+h+fs*1.05,(o.xfmt||tickLabel)(v,xs),{anchor:'middle',size:12.5,halo:false})}
+      for(const v of yt){const py=n(Y(v));s+=`<line x1="${n(x0-4)}" y1="${py}" x2="${n(x0)}" y2="${py}" stroke="${C0.ink2}" stroke-width="1" shape-rendering="crispEdges"/>`;if(o.ylabels!==false)s+=S.text(x0-fs*.5,Y(v),(o.yfmt||tickLabel)(v,ys),{anchor:'end',size:12.5,halo:false})}
+      if(o.xlab)s+=S.text(x0+w,y0+h+fs*2.0,o.xlab,{anchor:'end',size:13,halo:false,c:C0.ink2});
+      if(o.ylab)s+=S.text(x0+fs*.3,y0-fs*.75,o.ylab,{anchor:'start',size:13,halo:false,c:C0.ink2});
+      if(frame)s=`<g data-ak-graph="${id}">${s}</g>`;
+      return{svg:s,X,Y,x0,y0,w,h,xv:px=>xmin+(px-x0)/w*(xmax-xmin),yv:py=>ymax-(py-y0)/h*(ymax-ymin)};
+    },
+    curve(pts,G,o={}){
+      let d='',pen=false;
+      for(const[x,y]of pts){if(!isFinite(y)||!isFinite(x)){pen=false;continue}
+        const X=G.X(x), Y=Math.max(G.y0-2e3,Math.min(G.y0+G.h+2e3,G.Y(y)));d+=(pen?'L':'M')+n(X)+','+n(Y);pen=true}
+      return`<g clip-path="url(#${G.clip||''})">`+S.path(d,o)+'</g>';
+    },
+    clip(id,G){G.clip=id;return`<defs><clipPath id="${id}"><rect x="${n(G.x0)}" y="${n(G.y0-1)}" width="${n(G.w+1)}" height="${n(G.h+2)}"/></clipPath></defs>`}
+  };
+  return S;
+}
+
+/* ===================================================================== */
+function app(cfg){
+  const A={cfg,p:{},tab:0,t:0,running:false,speed:1,k:1,narrow:false,C:{},fmt,M,panels:{},_dirty:false};
+  A.S=makeS(A);
+  const root=document.documentElement;
+  const savedTheme=readStore(THEME_KEY,'dark');
+  root.dataset.theme=savedTheme==='light'?'light':'dark';
+  if(cfg.partie)root.style.setProperty('--chap',`var(--${cfg.partie})`);
+  document.title=cfg.titreFenetre||(cfg.code?`${cfg.titre} · ${cfg.code} · MPSI`:cfg.titre);
+
+  /* ---------- structure ---------- */
+  const ak=el('div',{class:cfg.menuCommun?'ak ak-menu-commun':'ak',id:'ak'});
+  const top=el('header',{class:'ak-top'});
+  top.innerHTML=`${cfg.code?`<span class="ak-badge">${cfg.code}</span>`:''}<div class="ak-titles"><h1 class="ak-title">${cfg.titre}</h1></div>
+  <nav class="ak-tools" aria-label="Outils">
+   <button class="ib ak-btn-settings" data-act="settings" title="Réglages">${IC.settings}<span class="ak-lbl">Réglages</span></button>
+   <button class="ib" data-act="help" title="Aide (H)">${IC.help}<span class="ak-lbl">Aide</span></button>
+   <button class="ib" data-act="theme" title="Thème clair / sombre (T)">${IC.moon}<span class="ak-lbl">Thème</span></button>
+   <button class="ib" data-act="image" title="Enregistrer une image PNG (I)">${IC.image}<span class="ak-lbl">Image</span></button>
+   <button class="ib" data-act="proj" title="Mode projection (P)">${IC.proj}<span class="ak-lbl">Projection</span></button>
+   <button class="ib" data-act="fs" title="Plein écran (F)">${IC.fs}</button>
+  </nav>`;
+  const nav=$('.ak-tools',top);
+  const themeButton=$('[data-act=theme]',nav);
+  const projButton=$('[data-act=proj]',nav);
+  const fullButton=$('[data-act=fs]',nav);
+  if(cfg.menuCommun){
+    nav.insertBefore($('[data-act=settings]',nav),fullButton);
+  }
+  function syncMenu(){
+    const dark=root.dataset.theme==='dark', projected=ak.classList.contains('is-proj');
+    const full=Boolean(document.fullscreenElement);
+    themeButton.innerHTML=`${dark?IC.sun:IC.moon}<span class="ak-lbl">${dark?'Clair':'Sombre'}</span>`;
+    themeButton.title=dark?'Passer au thème clair (T)':'Passer au thème sombre (T)';
+    $('.ak-lbl',projButton).textContent=projected?'Réglages':'Projection';
+    projButton.title=projected?'Rétablir les réglages (P)':'Agrandir la scène et masquer les réglages (P)';
+    projButton.setAttribute('aria-pressed',String(projected));
+    const fullscreenLabel=full?'Quitter le plein écran':'Plein écran';
+    fullButton.setAttribute('aria-label',fullscreenLabel);
+    fullButton.title=fullscreenLabel+' (F)';
+  }
+  syncMenu();
+  document.addEventListener('fullscreenchange',syncMenu);
+
+  const sommaireHref=(()=>{
+    const ref=document.referrer||'';
+    const isDivers=cfg.sommaire==='divers'||/\bTIPE\b/.test(cfg.code||'')||/\bTIPE\b/.test(location.pathname)||ref.endsWith('divers.html');
+    const isMP=!isDivers&&(/\bMP\b/.test(cfg.titreFenetre||'')||ref.endsWith('mp.html'));
+    const page=isDivers?'divers.html':isMP?'mp.html':'index.html';
+    if(location.hostname.endsWith('github.io')||location.pathname.includes('/site_github/')||location.pathname.includes('/_Test_UI/site/'))return './'+page;
+    return 'https://emiliengui.github.io/animations-physique/'+(page==='index.html'?'':page);
+  })();
+  $('[data-act=help]',top).before(el('a',{
+    class:'ib ak-sommaire',href:sommaireHref,
+    'aria-label':'Sommaire des animations',title:'Retour au sommaire des animations'
+  },`${IC.sommaire}<span class="ak-lbl">Sommaire</span>`));
+  ak.append(top);
+
+  const tabs=cfg.onglets&&cfg.onglets.length>1?el('div',{class:'ak-tabs',role:'tablist'}):null;
+  if(tabs){cfg.onglets.forEach((t,i)=>{const b=el('button',{class:'ak-tab',role:'tab','aria-selected':String(i===0),'data-tab':i},`<b>${i+1}</b>${t}`);b.onclick=()=>A.setTab(i);tabs.append(b)});ak.append(tabs)}
+  const body=el('div',{class:'ak-body'}); ak.append(body);
+  const main=el('main',{class:'ak-main'}); body.append(main);
+  const scene=el('section',{class:'ak-card ak-scene'}); main.append(scene);
+
+  A.zones={};
+  if(cfg.atelier){
+    const at=typeof cfg.atelier==='object'?cfg.atelier:{};
+    ak.classList.add('ak-atelier');
+    const left=el('section',{class:'ak-card ak-saisie'},`<div class="ak-zone-h">${at.saisie||'Mes mesures'}</div>`);
+    A.zones.saisie=el('div',{class:'ak-saisie-body'}); left.append(A.zones.saisie);
+    A.zones.resultat=el('section',{class:'ak-card ak-res','aria-live':'polite'});
+    const det=el('details',{class:'ak-card ak-detail'},`<summary>${at.detail||'Voir le calcul'}</summary>`);
+    A.zones.detail=el('div',{class:'ak-detail-body'}); det.append(A.zones.detail);
+    body.insertBefore(left,main); main.insertBefore(A.zones.resultat,scene); main.append(det);
+  }
+  const pwrap=el('div',{class:'ak-panels'}); scene.append(pwrap);
+  for(const pc of (cfg.panneaux||[{id:'scene'}])){
+    const pe=el('div',{class:'ak-panel','data-id':pc.id}); pe.style.flex=`${pc.poids||1} 1 0`;
+    if(pc.titre)pe.append(el('div',{class:'ak-phead'},pc.titre));
+    const type=pc.type||'svg';
+    const node=type==='canvas'?el('canvas'):document.createElementNS('http://www.w3.org/2000/svg','svg');
+    if(type!=='canvas'){node.setAttribute('xmlns','http://www.w3.org/2000/svg');node.setAttribute('role','img');node.setAttribute('aria-label',pc.titre||cfg.titre)}
+    pe.append(node);
+    const P={id:pc.id,cfg:pc,el:pe,node,type,w:300,h:200,zoom:1,panX:0,panY:0,vz:1,vx:0,vy:0,_drags:[],head:pe.querySelector('.ak-phead')};
+    P.vue=type!=='canvas'?(pc.zoom===false?null:'svg'):(pc.zoom?'interne':null);
+    if(P.vue){const tl=el('div',{class:'ak-ptools'});tl.innerHTML=`
+      <button class="mini" data-z="-" title="Dézoomer (−)">−</button>
+      <button class="mini" data-z="0" aria-label="Cadrer" title="Cadrer : vue initiale (0)">${IC.cadrer}</button>
+      <button class="mini" data-z="+" title="Zoomer (+)">+</button>`;
+      tl.onclick=e=>{const z=e.target.closest('[data-z]');if(!z)return;const v=z.dataset.z;if(v==='0')A.cadrer(P);else A.zoomer(P,v==='+'?1.25:.8)};P.tools=tl;pe.append(tl)}
+    A.panels[pc.id]=P; pwrap.append(pe);
+  }
+
+  const legend=el('div',{class:'ak-legend'}); scene.append(legend);
+  const tr=el('div',{class:'ak-transport'});
+  tr.innerHTML=`<button class="ib ak-play" data-act="play" title="Lecture / pause (Espace)">${IC.play}<span>Lecture</span></button>
+   <button class="ib" data-act="step" title="Pas à pas (→)">${IC.step}<span class="ak-lbl">Pas</span></button>
+   <button class="ib" data-act="reset" title="Recommencer (R)">${IC.reset}<span class="ak-lbl">Recommencer</span></button>
+   <select class="ak-speed" title="Vitesse de lecture">${(cfg.vitesses||[.25,.5,1,2,4]).map(v=>`<option value="${v}"${v===(cfg.vitesse||1)?' selected':''}>× ${v}</option>`).join('')}</select>
+   <input type="range" class="ak-scrub" min="0" max="1" step="any" value="0" aria-label="Curseur temporel" hidden><span class="ak-extra"></span><span class="ak-clock"></span>`;
+  scene.append(tr);
+
+  /* colonne de droite : mesures épinglées en haut (repliées par défaut) + réglages qui défilent */
+  const right=el('div',{class:'ak-right'}); body.append(right);
+  const metricsWrap=el('section',{class:'ak-card ak-metrics-wrap','aria-label':'Mesures'});
+  const metricsOpen=readStore(METRICS_KEY,'0')==='1';
+  if(!metricsOpen)metricsWrap.classList.add('is-collapsed');
+  const metricsHead=el('button',{class:'ak-metrics-head',type:'button','aria-expanded':String(metricsOpen),title:'Afficher ou réduire les mesures'},
+    `<span>Mesures</span><span class="ak-m-meta"><span class="ak-metrics-count">0</span><span class="ak-metrics-chev" aria-hidden="true">▾</span></span>`);
+  const metrics=el('div',{class:'ak-metrics'});
+  const expandedMetrics=new Set();
+  metrics.addEventListener('click',e=>{
+    const card=e.target.closest('.ak-metric');
+    if(!card)return;
+    const idx=card.dataset.idx;
+    if(expandedMetrics.has(idx))expandedMetrics.delete(idx);
+    else expandedMetrics.add(idx);
+    card.classList.toggle('is-expanded',expandedMetrics.has(idx));
+  });
+  metricsWrap.append(metricsHead,metrics);
+  metricsHead.onclick=()=>{
+    const collapsed=metricsWrap.classList.toggle('is-collapsed');
+    metricsHead.setAttribute('aria-expanded',String(!collapsed));
+    writeStore(METRICS_KEY,collapsed?'0':'1');
+    A.render();
+  };
+  const side=el('aside',{class:'ak-side','aria-label':'Réglages'});
+  side.innerHTML='<div class="ak-drawer-head"><span>Réglages</span><button class="mini" data-act="settings">Fermer ✕</button></div>';
+  right.append(metricsWrap,side);
+
+  const dlg=el('dialog',{class:'ak-dialog'}); const toastEl=el('div',{class:'ak-toast'});
+  document.body.append(ak,dlg,toastEl);
+  A.root=ak; A.extra=$('.ak-extra',tr);
+  const scrub=$('.ak-scrub',tr);
+  const setScrubPct=v=>scrub.style.setProperty('--pct',(Math.max(0,Math.min(1,v))*100).toFixed(2)+'%');
+  if(cfg.curseur){scrub.hidden=false;scrub.oninput=()=>{A.play(false);setScrubPct(+scrub.value);cfg.curseur.set(A,+scrub.value*cfg.curseur.max(A));A.render()}}
+  const syncScrub=()=>{if(!cfg.curseur)return;const m=cfg.curseur.max(A)||1,v=Math.max(0,Math.min(1,cfg.curseur.get(A)/m));if(document.activeElement!==scrub)scrub.value=v;setScrubPct(v)};
+
+  /* ---------- couleurs ---------- */
+  function readColors(){
+    const cs=getComputedStyle(ak), g=v=>cs.getPropertyValue(v).trim();
+    const rgb=s=>{s=s.trim();if(s[0]==='#'){if(s.length===4)s='#'+[...s.slice(1)].map(x=>x+x).join('');return[1,3,5].map(i=>parseInt(s.slice(i,i+2),16))}return s.match(/[\d.]+/g).slice(0,3).map(Number)};
+    const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v*t+b[i]*(1-t))).join(',')+')';
+    const dark=root.dataset.theme==='dark', base=rgb(getComputedStyle(root).getPropertyValue('--'+(cfg.partie||'Anthracite')));
+    const c=mix(base,base,1), cInk=dark?mix(base,[255,255,255],.58):mix(base,[0,0,0],.84), cSoft=dark?mix(base,rgb(g('--card')),.19):mix(base,rgb(g('--card')),.10);
+    A.C={paper:g('--paper'),card:g('--card'),ink:g('--ink'),ink2:g('--ink2'),rule:g('--rule'),grid:g('--grid'),c,cInk,cSoft,
+      v:g('--q-v'),F:g('--q-F'),B:g('--q-B'),E:g('--q-E'),Ec:g('--q-Ec'),Ep:g('--q-Ep'),Em:g('--q-Em'),pred:g('--q-pred'),hot:g('--q-hot'),cold:g('--q-cold'),
+      dark};
+  }
+
+  /* ---------- réglages ---------- */
+  const items={}; const groups=[]; const presetBtns=[];
+  function stepDec(st){const s=String(st);return s.includes('.')?s.split('.')[1].length:0}
+  function clearActivePresets(){presetBtns.forEach(b=>{b.classList.remove('is-active');b.setAttribute('aria-pressed','false')})}
+  function buildSettings(){
+    (cfg.reglages||[]).forEach(gc=>{
+      const g=el('div',{class:'ak-card ak-grp'}); const h=el('h4',{},`<span></span>${gc.titre}`); g.append(h);
+      groups.push({gc,el:g,h});
+      if(gc.presets){const pr=el('div',{class:'ak-presets'});gc.presets.forEach(ps=>{const b=el('button',{class:'ak-preset',type:'button','aria-pressed':'false',title:ps.titre||''},ps.label);b.onclick=()=>A.preset(ps);ps._btn=b;presetBtns.push(b);pr.append(b)});g.append(pr)}
+      for(const it of gc.items||[]){
+        const box=el('div',{class:'ak-item'}); const type=it.type||'range';
+        it._default=it.value;
+        if(type==='range'){
+          const dec=it.dec??stepDec(it.step??1);
+          const mn=it.log?Math.log10(it.min):it.min, mx=it.log?Math.log10(it.max):it.max;
+          const stp=it.step??1;
+          box.innerHTML=`<div class="ak-row"><label for="r_${it.id}" title="Double-clic : valeur par défaut">${it.label}</label><div class="ak-stepper"><button type="button" class="ak-step" data-d="-1" aria-label="Diminuer" title="Diminuer">−</button><input class="ak-num" id="n_${it.id}" type="number" step="${stp}" min="${it.min}" max="${it.max}" inputmode="decimal"><button type="button" class="ak-step" data-d="1" aria-label="Augmenter" title="Augmenter">+</button></div><span class="ak-unit">${it.unit||''}</span></div><input class="ak-range" type="range" id="r_${it.id}" min="${mn}" max="${mx}" step="${it.log?(it.stepLog??.002):stp}" title="Double-clic : valeur par défaut">`;
+          const R=$('input[type=range]',box), N=$('.ak-num',box), L=$('label',box);
+          const lg=!!it.log;
+          const setPct=rv=>{const pct=mx>mn?((rv-mn)/(mx-mn)*100):0;R.style.setProperty('--pct',Math.max(0,Math.min(100,pct)).toFixed(2)+'%')};
+          const show=v=>{const rv=lg?Math.log10(Math.max(v,it.min)):v;R.value=rv;N.value=(+v).toFixed(dec);setPct(rv)};
+          const resetParam=()=>{show(it._default);A._change(it,it._default);A.toast(`${L.textContent} réinitialisé`)};
+          $$('.ak-step',box).forEach(b=>b.onclick=()=>{
+            const dir=Number(b.dataset.d);
+            let v;
+            if(lg){const rv=Math.min(mx,Math.max(mn,Math.log10(Math.max(A.p[it.id],it.min))+dir*((mx-mn)/40)));v=10**rv;}
+            else{v=Math.min(it.max,Math.max(it.min,+(A.p[it.id]+dir*stp).toFixed(dec+2)));}
+            show(v);A._change(it,v);
+          });
+          R.oninput=()=>{const rv=+R.value, v=lg?Math.min(it.max,Math.max(it.min,10**rv)):rv;N.value=v.toFixed(dec);setPct(rv);A._change(it,v)};
+          N.onchange=()=>{let v=parseFloat(String(N.value).replace(',','.'));if(!isFinite(v))v=A.p[it.id];v=Math.min(it.max,Math.max(it.min,v));show(v);A._change(it,v)};
+          R.ondblclick=resetParam; L.ondblclick=resetParam;
+          items[it.id]={it,box,show};
+        }else if(type==='select'){
+          box.innerHTML=`<label class="ak-row" for="s_${it.id}">${it.label}</label><select class="ak-sel" id="s_${it.id}">${it.options.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select>`;
+          const S=$('select',box); S.onchange=()=>A._change(it,isNaN(+S.value)||S.value===''?S.value:+S.value);
+          items[it.id]={it,box,show:v=>{S.value=v}};
+        }else if(type==='seg'){
+          box.innerHTML=`${it.label?`<div class="ak-row">${it.label}</div>`:''}<div class="ak-seg">${it.options.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="false">${l}</button>`).join('')}</div>`;
+          const bs=$$('button',box); bs.forEach(b=>b.onclick=()=>{const v=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v;bs.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));A._change(it,v)});
+          items[it.id]={it,box,show:v=>bs.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v==String(v))))};
+        }else if(type==='check'){
+          box.append(interrupteur(it.label,'c_'+it.id));
+          const C=$('input',box); C.onchange=()=>A._change(it,C.checked);
+          items[it.id]={it,box,show:v=>{C.checked=!!v}};
+        }else if(type==='boutons'){
+          const bb=el('div',{class:'ak-btns'}); for(const b of it.items){const x=el('button',{class:'mini',type:'button',id:b.id?'b_'+b.id:undefined,title:b.titre||''},b.label);x.onclick=()=>{b.action(A);A.render()};bb.append(x)} box.append(bb);
+          if(it.id)items[it.id]={it,box,show:()=>{}};
+        }else if(type==='note'){
+          box.innerHTML=`<p class="ak-note">${typeof it.html==='function'?'':it.html}</p>`; if(it.id)items[it.id]={it,box,show:()=>{}};
+        }
+        if(it.id&&type!=='boutons'&&type!=='note')A.p[it.id]=it.value;
+        (it._box=box); g.append(box);
+      }
+      side.append(g);
+    });
+    for(const id in items)items[id].show(A.p[id]);
+  }
+  A._change=(it,v)=>{clearActivePresets();A.p[it.id]=v;if(items[it.id])items[it.id]._last=v;if(cfg.change)cfg.change(A,it.id,v);if(it.reinit)A.reset();refreshSettings();A.render()};
+  function vis(c){if(!c)return true;if(c.onglets&&!c.onglets.includes(A.tab))return false;if(c.si&&!c.si(A))return false;return true}
+
+  let sideTop=0,userAt=0;
+  for(const ev of['wheel','touchmove','keydown','pointerdown'])side.addEventListener(ev,()=>{userAt=performance.now()},{passive:true});
+  side.addEventListener('scroll',()=>{const now=performance.now();if(side.scrollTop===0&&sideTop>0&&now-userAt>400){side.scrollTop=sideTop;return}sideTop=side.scrollTop});
+  function guardScroll(){if(side.scrollTop===0&&sideTop>0&&performance.now()-userAt>400)side.scrollTop=sideTop}
+  const setH=(e,v)=>{if(e.hidden!==v)e.hidden=v};
+  const setHTML=(e,v)=>{if(e._h!==v){e.innerHTML=v;e._h=v}};
+  function refreshSettings(){
+    const st=side.scrollTop; let num=0;
+    for(const g of groups){const v=vis(g.gc);setH(g.el,!v);if(v){num++;const t=String(num).padStart(2,'0');if(g.h.firstChild.textContent!==t)g.h.firstChild.textContent=t}
+      const visPs=[];
+      for(const ps of g.gc.presets||[]){const pv=vis(ps);setH(ps._btn,!pv);ps._btn.classList.remove('is-full');if(pv)visPs.push(ps._btn)}
+      if(visPs.length%2===1)visPs[visPs.length-1].classList.add('is-full');
+      for(const it of g.gc.items||[])if(it._box){setH(it._box,!vis(it));if(it.type==='note'&&typeof it.html==='function')setHTML(it._box.firstChild,it.html(A))}}
+    for(const id in items){const I=items[id];if(I._last!==A.p[id]){I.show(A.p[id]);I._last=A.p[id]}}
+    for(const P of Object.values(A.panels))setH(P.el,!vis(P.cfg));
+    const showT=typeof cfg.temps==='function'?cfg.temps(A):!!cfg.temps; setH(tr,!showT); if(!showT&&A.running)A.play(false);
+    if(side.scrollTop!==st)side.scrollTop=st;
+    requestAnimationFrame(()=>{if(side.scrollTop===0&&st>0)side.scrollTop=st});
+  }
+  A.refresh=refreshSettings;
+  A.set=(id,v,{silent=false}={})=>{A.p[id]=v;if(items[id]){items[id].show(v);items[id]._last=v}if(!silent&&cfg.change)cfg.change(A,id,v);refreshSettings();A.render()};
+  A.preset=ps=>{
+    A.play(false);A.cadrerTout();
+    for(const[k,v]of Object.entries(ps.valeurs||{})){A.p[k]=v;if(cfg.change)cfg.change(A,k,v)}
+    clearActivePresets();
+    if(ps._btn){ps._btn.classList.add('is-active');ps._btn.setAttribute('aria-pressed','true')}
+    refreshSettings();A.reset();if(ps.action)ps.action(A);if(ps.lecture)A.play(true);A.render();
+  };
+  A.enable=(id,on)=>{const b=document.getElementById('b_'+id);if(b)b.disabled=!on};
+
+  /* ---------- affichages ---------- */
+  const metricsCount=$('.ak-metrics-count',metricsWrap);
+  A.metrics=arr=>{
+    const L=(arr||[]).filter(Boolean),hh=L.some(m=>m.hint);
+    metrics.classList.toggle('has-h',hh);
+    metricsWrap.classList.toggle('has-items',L.length>0);
+    ak.classList.toggle('ak-has-metrics',L.length>0);
+    if(metricsCount.textContent!==String(L.length))metricsCount.textContent=String(L.length);
+    const html=L.map((m,i)=>`<div class="ak-metric${m.warn?' warn':''}${expandedMetrics.has(String(i))?' is-expanded':''}" data-idx="${i}" title="Cliquer pour développer / réduire"><div class="k">${m.label}</div><div class="v">${m.value}${m.unit?(m.unit==='°'?'°':`<span class="u">${m.unit}</span>`):''}</div>${m.hint?`<div class="h">${m.hint}</div>`:''}</div>`).join('');
+    if(metrics._h!==html){metrics.innerHTML=html;metrics._h=html}
+  };
+  A.insight=()=>{};
+  A.legend=arr=>{const html=(arr||[]).filter(Boolean).map(l=>`<span><i class="${l.dash?'dash':l.dot?'dot':''}" style="background:${l.c};--lc:${l.c}"></i>${l.label}</span>`).join('');if(legend._h!==html){legend.innerHTML=html;legend._h=html}};
+  A.clock=html=>{const c=$('.ak-clock',tr);if(c._h!==html){c.innerHTML=html;c._h=html}};
+  A.toast=m=>{toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastEl._h);toastEl._h=setTimeout(()=>toastEl.classList.remove('show'),1800)};
+  A.panelVisible=id=>!A.panels[id].el.hidden;
+
+  /* ---------- tailles ---------- */
+  function viewBox(P){
+    const {w,h,vx,vy,vz}=P;
+    P.node.setAttribute('viewBox',P.vue==='svg'?`${vx.toFixed(2)} ${vy.toFixed(2)} ${(w/vz).toFixed(2)} ${(h/vz).toFixed(2)}`:`0 0 ${w.toFixed(1)} ${h.toFixed(1)}`);
+  }
+  function measure(){
+    A.narrow=ak.clientWidth<=640; ak.style.setProperty('--ak-top',(top.offsetHeight+(tabs?tabs.offsetHeight:0))+'px');
+    if(A.narrow){if(metricsWrap.parentNode!==right||right.lastElementChild!==metricsWrap)right.append(metricsWrap)}
+    else{if(metricsWrap.parentNode!==right||right.firstElementChild!==metricsWrap)right.insertBefore(metricsWrap,side)}
+    A.k=ak.classList.contains('is-proj')?1.5:A.narrow?1:1.05;
+    for(const P of Object.values(A.panels)){
+      if(P.el.hidden)continue;
+      if(A.narrow){const w=P.el.clientWidth||ak.clientWidth;P.node.style.height=Math.round(w*(P.cfg.ratioTel??.8))+'px'}else P.node.style.height='';
+      const r=P.node.getBoundingClientRect(); P.w=Math.max(50,r.width); P.h=Math.max(50,r.height);
+      if(P.type==='canvas'){const d=window.devicePixelRatio||1;if(P.node.width!==Math.round(P.w*d)||P.node.height!==Math.round(P.h*d)){P.node.width=Math.round(P.w*d);P.node.height=Math.round(P.h*d)}P.ctx=P.node.getContext('2d');P.ctx.setTransform(d,0,0,d,0,0)}
+      else viewBox(P);
+    }
+  }
+  /* ---------- rendu ---------- */
+  let graphPanels=[];
+  const activeChartView=P=>P?.vue==='graphe'&&zoomed(P)?P:null;
+  function drawFrame(){
+    const frame={graphs:[],views:graphPanels.map(activeChartView),outputs:new Map()};
+    A._graphFrame=frame;
+    try{cfg.draw?.(A)}finally{A._graphFrame=null}
+    graphPanels=[];
+    for(const [P,output] of frame.outputs){
+      const graphs=[...output.html.matchAll(/<g data-ak-graph="(\d+)">/g)].map(m=>frame.graphs[+m[1]]).filter(Boolean);
+      output.graphs=graphs;
+      if(P.vue==='svg'||P.vue==='graphe'){
+        const vue=graphs.length?'graphe':'svg';
+        if(vue!==P.vue){P.vue=vue;resetView(P);viewBox(P)}
+        P.graphs=graphs;
+      }
+      const view=activeChartView(P);
+      for(const graph of graphs){
+        graphPanels[graph.id]=P;
+        if(graph.view!==view)frame.changed=true;
+      }
+    }
+    return frame;
+  }
+  function clipCharts(node,graphs){
+    const svgElement=tag=>document.createElementNS(node.namespaceURI,tag);
+    for(const graph of graphs){
+      const axes=node.querySelector(`[data-ak-graph="${graph.id}"]`);
+      if(!axes)continue;
+      const id='ak-cadre-'+graph.id, defs=svgElement('defs'),clip=svgElement('clipPath'),rect=svgElement('rect');
+      clip.id=id;
+      for(const [k,v] of Object.entries({x:graph.x0,y:graph.y0,width:graph.w,height:graph.h}))rect.setAttribute(k,v);
+      clip.append(rect);defs.append(clip);axes.append(defs);
+      let layer=null;
+      for(let next=axes.nextElementSibling;next&&!next.hasAttribute('data-ak-graph');){
+        const child=next;next=child.nextElementSibling;
+        if(child.localName==='defs'||child.hasAttribute('data-ak-hors-graphe')){layer=null;continue}
+        if(!layer){
+          layer=svgElement('g');
+          layer.setAttribute('clip-path',`url(#${id})`);
+          child.before(layer);
+        }
+        layer.append(child);
+      }
+    }
+  }
+  function writeSvg(P,html,graphs=[]){
+    if(P.node._h===html)return;
+    P.node.innerHTML=html;
+    P.node._h=html;
+    if(activeChartView(P))clipCharts(P.node,graphs);
+  }
+  A.renderNow=()=>{
+    A._dirty=false;measure();
+    let frame=drawFrame();
+    if(frame.changed)frame=drawFrame();
+    for(const [P,output] of frame.outputs)writeSvg(P,output.html,output.graphs);
+    syncScrub();guardScroll();
+  };
+  A.render=()=>{if(A._dirty)return;A._dirty=true;requestAnimationFrame(()=>{if(A._dirty)A.renderNow()})};
+  A.svg=(id,html)=>{
+    const P=A.panels[id];if(!P)return;
+    if(A._graphFrame)A._graphFrame.outputs.set(P,{html});
+    else writeSvg(P,html);
+  };
+
+  /* ---------- temps ---------- */
+  let last=0,rafGen=0;
+  const playBtn=$('.ak-play',tr);
+  A.play=on=>{on=on===undefined?!A.running:on;if(on&&cfg.peutLire&&!cfg.peutLire(A))on=false;const was=A.running;A.running=on;playBtn.innerHTML=on?`${IC.pause}<span>Pause</span>`:`${IC.play}<span>Lecture</span>`;if(!on){rafGen++;return}if(!was){const gen=++rafGen;last=performance.now();requestAnimationFrame(now=>loop(now,gen))}};
+  function loop(now,gen){if(!A.running||gen!==rafGen)return;const dt=Math.min(.05,(now-last)/1000)*A.speed;last=now;if(cfg.step)cfg.step(A,dt);A.renderNow();requestAnimationFrame(t=>loop(t,gen))}
+  A.stepOnce=()=>{A.play(false);if(cfg.step)cfg.step(A,cfg.pas??1/24);A.render()};
+  A.reset=()=>{A.play(false);A.t=0;if(cfg.reset)cfg.reset(A);A.render()};
+  $('.ak-speed',tr).onchange=e=>{A.speed=+e.target.value};A.speed=cfg.vitesse||1;
+
+  /* ---------- onglets ---------- */
+  A.setTab=i=>{if(!tabs||i<0||i>=cfg.onglets.length)return;A.play(false);A.tab=i;A.cadrerTout();clearActivePresets();$$('.ak-tab',tabs).forEach((b,j)=>b.setAttribute('aria-selected',String(j===i)));if(cfg.onglet)cfg.onglet(A,i);refreshSettings();A.render()};
+
+  /* ---------- thème, projection, plein écran ---------- */
+  A.setTheme=t=>{root.dataset.theme=t;writeStore(THEME_KEY,t);readColors();syncMenu();A.renderNow()};
+  A.setProj=on=>{
+    ak.classList.toggle('is-proj',on);
+    ak.classList.remove('drawer-open');
+    projButton.classList.toggle('on',on);
+    syncMenu();
+    A.render();
+  };
+  const acts={
+    play:()=>A.play(),step:()=>A.stepOnce(),reset:()=>A.reset(),
+    help:()=>{dlg.showModal()},theme:()=>A.setTheme(root.dataset.theme==='dark'?'light':'dark'),
+    image:()=>A.exportImage(),proj:()=>{
+      const projected=ak.classList.contains('is-proj');
+      A.setProj(!projected);
+      if(cfg.menuCommun&&projected&&A.narrow)ak.classList.add('drawer-open');
+    },
+    fs:()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>A.toast('Plein écran refusé par le navigateur'))},
+    settings:()=>{ak.classList.toggle('drawer-open');A.render()}
+  };
+  ak.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&acts[b.dataset.act])acts[b.dataset.act]()});
+  addEventListener('keydown',e=>{
+    if(dlg.open||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.target.matches('input,select,textarea'))return;
+    const k=e.key.toLowerCase(), custom=cfg.touches&&cfg.touches[k];
+    if(custom){e.preventDefault();custom(A);A.render();return}
+    if(k===' '&&!tr.hidden){e.preventDefault();acts.play()}
+    else if(k==='arrowright'&&!tr.hidden){e.preventDefault();acts.step()}
+    else if(k==='r'&&!tr.hidden)acts.reset();
+    else if(k==='h'||k==='?')acts.help();else if(k==='p')acts.proj();else if(k==='f')acts.fs();else if(k==='t')acts.theme();else if(k==='i')acts.image();
+    else if(k==='+'||k==='='||k==='-'||k==='0'){const P=(A._hover&&!A._hover.el.hidden&&A._hover.vue)?A._hover:Object.values(A.panels).find(q=>q.vue&&!q.el.hidden);if(P){e.preventDefault();if(k==='0')A.cadrer(P);else A.zoomer(P,k==='-'?.8:1.25)}}
+    else if(k==='escape'){ak.classList.remove('drawer-open');A.render()}
+    else if(/^[1-9]$/.test(k))A.setTab(+k-1);
+  });
+
+  /* ---------- vue : zoom, cadrage, déplacement ---------- */
+  const deplacable=P=>P.vue==='svg'||P.vue==='graphe';
+  function zoomed(P){
+    if(P.vue==='interne')return Math.abs(P.zoom-1)>1e-6;
+    if(!deplacable(P))return false;
+    const seuil=P.vue==='graphe'?1e-6:.5;
+    return Math.abs(P.vz-1)>1e-6||Math.abs(P.vx)>seuil||Math.abs(P.vy)>seuil;
+  }
+  const markZoom=P=>{if(P.tools)P.tools.classList.toggle('is-zoomed',zoomed(P))};
+  const graphAt=(P,x,y)=>P.graphs.find(g=>x>=g.x0&&x<=g.x0+g.w&&y>=g.y0&&y<=g.y0+g.h);
+  function resetView(P){P.vz=1;P.vx=P.vy=0;P.zoom=1;P.panX=P.panY=0;markZoom(P)}
+  A.zoomer=(P,f,px,py)=>{if(typeof P==='string')P=A.panels[P];if(!P||!P.vue)return;
+    if(P.vue==='interne')P.zoom=Math.max(.4,Math.min(5,P.zoom*f));
+    else{
+      if(P.vue==='graphe'){
+        const graph=graphAt(P,px,py);
+        px=graph?(px-graph.x0)/graph.w:.5;
+        py=graph?(py-graph.y0)/graph.h:.5;
+      }else{px=px??P.w/2;py=py??P.h/2}
+      const z=Math.max(.5,Math.min(8,P.vz*f)), delta=1/P.vz-1/z;
+      P.vx+=px*delta;P.vy+=py*delta;P.vz=z;
+    }
+    markZoom(P);A.render()};
+  A.deplacer=(P,dx,dy,px,py)=>{
+    if(!deplacable(P))return;
+    if(P.vue==='graphe'){const g=graphAt(P,px,py)||P.graphs[0];dx/=g.w;dy/=g.h}
+    P.vx-=dx/P.vz;P.vy-=dy/P.vz;markZoom(P);A.render()
+  };
+  A.cadrer=P=>{if(typeof P==='string')P=A.panels[P];if(!P)return;resetView(P);A.render()};
+  A.cadrerTout=()=>{for(const P of Object.values(A.panels))A.cadrer(P)};
+
+  function wire(P){const N=P.node,pts=new Map();let mode=null,h=null,last=null,pin=null;
+    const scr=e=>{const r=N.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+    const toV=s=>P.vue==='svg'?[P.vx+s[0]/P.vz,P.vy+s[1]/P.vz]:s;
+    const two=()=>{const[a,b]=[...pts.values()];return{d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,c:[(a[0]+b[0])/2,(a[1]+b[1])/2]}};
+    N.addEventListener('pointerdown',e=>{
+      const s=scr(e);A._hover=P;pts.set(e.pointerId,s);
+      if(pts.size===2&&P.vue){if(mode==='drag'&&h&&h.end)h.end(e);mode='pinch';h=null;pin=two();N.setPointerCapture(e.pointerId);e.preventDefault();return}
+      if(pts.size>1)return;
+      const[x,y]=toV(s);
+      if(deplacable(P)&&(e.shiftKey||e.button===1))mode='pan';
+      else{h=P._drags.find(d=>!d.hit||d.hit(x,y,e))||null;
+        if(h){mode='drag';if(h.start)h.start(x,y,e)}
+        else if(deplacable(P)&&zoomed(P))mode='pan';
+        else{mode=null;return}}
+      last=s;N.setPointerCapture(e.pointerId);e.preventDefault();A.render()});
+    N.addEventListener('pointermove',e=>{const s=scr(e);
+      if(!pts.has(e.pointerId)){if(e.pointerType==='mouse'){const[x,y]=toV(s);N.style.cursor=P._drags.some(d=>d.hit&&d.hit(x,y,e))?'grab':(deplacable(P)&&(e.shiftKey||zoomed(P)))?'move':''}return}
+      pts.set(e.pointerId,s);
+      if(mode==='pinch'&&pts.size>=2){const q=two();A.zoomer(P,q.d/pin.d,q.c[0],q.c[1]);A.deplacer(P,q.c[0]-pin.c[0],q.c[1]-pin.c[1],q.c[0],q.c[1]);pin=q;return}
+      if(mode==='pan'){A.deplacer(P,s[0]-last[0],s[1]-last[1],last[0],last[1]);last=s;return}
+      if(mode==='drag'&&h){const[x,y]=toV(s);h.move(x,y,e);A.render()}});
+    const end=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);
+      if(mode==='drag'&&h&&h.end)h.end(e);
+      if(pts.size===0){mode=null;h=null}else if(mode==='pinch'){mode='pan';last=[...pts.values()][0]}
+      A.render()};
+    N.addEventListener('pointerup',end);N.addEventListener('pointercancel',end);
+    if(P.vue){
+      N.addEventListener('wheel',e=>{if(A.narrow&&!e.ctrlKey)return;e.preventDefault();const s=scr(e);A.zoomer(P,Math.exp(-e.deltaY*(e.ctrlKey?.01:.0015)),s[0],s[1])},{passive:false});
+      N.addEventListener('dblclick',e=>{const[x,y]=toV(scr(e));if(!P._drags.some(d=>d.hit&&d.hit(x,y,e))&&zoomed(P))A.cadrer(P)});
+      N.addEventListener('pointerenter',()=>{A._hover=P});
+    }
+  }
+  for(const P of Object.values(A.panels))wire(P);
+  A.drag=(id,h)=>{A.panels[id]._drags.push(h)};
+
+  /* ---------- export image (toujours en thème clair) ---------- */
+  A.exportImage=async()=>{
+    const was=root.dataset.theme; root.dataset.theme='light'; readColors(); A.renderNow();
+    const vis=Object.values(A.panels).filter(P=>!P.el.hidden), base=pwrap.getBoundingClientRect(), sc=2;
+    const cv=document.createElement('canvas'); cv.width=Math.round(base.width*sc); cv.height=Math.round(base.height*sc);
+    const ctx=cv.getContext('2d'); ctx.fillStyle=A.C.card; ctx.fillRect(0,0,cv.width,cv.height);
+    const jobs=vis.map(P=>new Promise(res=>{const r=P.node.getBoundingClientRect(), x=(r.left-base.left)*sc, y=(r.top-base.top)*sc;
+      if(P.type==='canvas'){ctx.drawImage(P.node,x,y,r.width*sc,r.height*sc);res();return}
+      const clone=P.node.cloneNode(true); clone.setAttribute('width',r.width); clone.setAttribute('height',r.height);
+      const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(clone));
+      const im=new Image(); im.onload=()=>{ctx.drawImage(im,x,y,r.width*sc,r.height*sc);res()}; im.onerror=()=>res(); im.src=src;}));
+    await Promise.all(jobs);
+    root.dataset.theme=was; readColors(); A.renderNow();
+    const a=document.createElement('a'); const tabName=cfg.onglets&&cfg.onglets.length>1?'_'+(A.tab+1):'';
+    a.download=`${cfg.code?cfg.code+'_':''}${(cfg.fichier||cfg.titre).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'_')}${tabName}.png`;
+    a.href=cv.toDataURL('image/png'); a.click(); A.toast('Image enregistrée (thème clair)');
+  };
+
+  /* ---------- aide ---------- */
+  function buildHelp(){
+    const h=cfg.aide||{}, sec=(t,c)=>c?`<h4>${t}</h4>${/^\s*</.test(c)?c:`<p>${c}</p>`}`:'';
+    dlg.innerHTML=`<header><h3>Aide · ${cfg.titre}</h3><button class="mini" data-close>Fermer ✕</button></header><div class="db">
+    ${cfg.sousTitre?`<p class="ak-dlg-sub">${cfg.sousTitre}</p>`:''}${sec('Ce qu\'on voit',h.voit)}${sec('Ce qu\'on peut faire',h.faire)}${sec('Modèle et hypothèses',h.modele)}${sec('Lien avec le cours',h.cours)}${sec('Pour aller plus loin',h.plus)}
+    <h4>Raccourcis</h4><p>${cfg.temps?'<kbd>Espace</kbd> lecture / pause · <kbd>→</kbd> pas à pas · <kbd>R</kbd> recommencer · ':''}${tabs?`<kbd>1</kbd>–<kbd>${cfg.onglets.length}</kbd> onglets · `:''}<kbd>P</kbd> projection · <kbd>F</kbd> plein écran · <kbd>T</kbd> thème · <kbd>I</kbd> image · <kbd>H</kbd> aide${h.touches?' · '+h.touches:''}</p>
+    <p>Vue : molette, pincement ou <kbd>+</kbd> <kbd>−</kbd> pour zoomer · <kbd>Maj</kbd> + glisser, deux doigts, ou glisser une vue zoomée pour la déplacer · « Cadrer », <kbd>0</kbd> ou double clic : vue initiale · Double-clic sur un curseur : valeur par défaut.</p>
+    ${h.credits?`<h4>Crédits</h4><p>${h.credits}</p>`:''}</div>`;
+    dlg.addEventListener('click',e=>{if(e.target.closest('[data-close]')||e.target===dlg)dlg.close()});
+  }
+
+  /* ---------- démarrage ---------- */
+  buildSettings(); buildHelp(); readColors();
+  if(cfg.init)cfg.init(A);
+  refreshSettings(); A.reset();
+  new ResizeObserver(()=>A.render()).observe(ak);
+  return A;
+}
+
+window.AnimKit={app,fmt,M,ticks,niceStep,FONT,MATH,interrupteur};
+})();
+
+</script>
+<script>
+
+// @titre Catapulte gravitationnelle et transferts orbitaux
+// @sortie ../Anim_Catapulte.html
+// @description Simulation 3 corps de l’assistance gravitationnelle (référentiel héliocentrique vs planétaire, hodographe des vitesses, sphère d’influence et coniques raccordées), 9 missions spatiales réelles (Voyager 2, Galileo, Cassini, Rosetta, New Horizons, Juno, JUICE, BepiColombo, Parker) et transfert de Hohmann.
+'use strict';
+/* =====================================================================
+   TIPE · Catapulte gravitationnelle et transferts orbitaux
+   Broucke (AIAA 1988) · Van Allen (Am. J. Phys. 2003) · Standish (JPL)
+   - Onglet 1 : Survol 3 corps (Soleil + planète réelle) intégré depuis
+                le périapse (Dormand–Prince 5(4)), vue côte à côte
+                Héliocentrique | Planète, Système solaire ou Planète fixe.
+                Courbes V(t), v'(t) et énergies E_m(t), E'_m(t) masquées
+                par défaut (interrupteur « Afficher les courbes »).
+   - Onglet 2 : Hodographe des vitesses (v = V_P + v', cercle v_∞,
+                analogie balle/raquette, recul planétaire) & carte des
+                zones d’influence (Laplace, Hill, coniques raccordées) +
+                diagrammes interactifs cliquables ΔV(r_p) et ΔV(φ).
+   - Onglet 3 : 9 missions spatiales réelles reconstruites par arcs
+                képlériens (solveur de Lambert) sur les éphémérides JPL :
+                Voyager 2, Galileo, Cassini–Huygens, Rosetta, New Horizons,
+                Juno, JUICE, BepiColombo et Parker Solar Probe.
+   - Onglet 4 : Transfert de Hohmann (intérieur & extérieur : Mercure,
+                Vénus, Mars, Jupiter, Saturne), fenêtre de tir et coût Δv.
+   ===================================================================== */
+
+const M = AnimKit.M, FM = AnimKit.fmt;
+const PI = Math.PI, TAU = 2 * PI, DEG = PI / 180;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const mv = (s, i, e) => M.v(s, i, e);
+
+/* ---------- Constantes astrophysiques réelles (km, s) ---------- */
+const UA = 1.495978707e8;       // km
+const JOUR = 86400;             // s
+const MU_S = 1.32712440018e11;  // km³/s²
+const M_SOL = 1.9885e30;        // kg
+const MU_AU_DAY = MU_S * JOUR * JOUR / (UA * UA * UA); // UA³/j²
+const AU_DAY_KMS = UA / JOUR;   // 1 UA/j en km/s (~1731.46)
+
+const PLANETES = {
+  mercure: { nom: 'Mercure', a: 0.3871, mu: 22032,     R: 2440,  M: 3.301e23, coul: '#b8b2ab', defV: 5, defRp: 1.2 },
+  venus:   { nom: 'Vénus',   a: 0.7233, mu: 324859,    R: 6052,  M: 4.867e24, coul: '#f0d9a0', defV: 6, defRp: 1.2 },
+  terre:   { nom: 'Terre',   a: 1.0000, mu: 398600,    R: 6371,  M: 5.972e24, coul: '#5b8fd6', defV: 6, defRp: 1.2 },
+  mars:    { nom: 'Mars',    a: 1.5237, mu: 42828,     R: 3390,  M: 6.417e23, coul: '#d9744a', defV: 5, defRp: 1.2 },
+  jupiter: { nom: 'Jupiter', a: 5.2029, mu: 126686534, R: 69911, M: 1.898e27, coul: '#d8b48a', defV: 6, defRp: 8.0 },
+  saturne: { nom: 'Saturne', a: 9.5367, mu: 37931187,  R: 58232, M: 5.683e26, coul: '#e3cf9a', defV: 5, defRp: 4.0 },
+  uranus:  { nom: 'Uranus',  a: 19.189, mu: 5793939,   R: 25362, M: 8.681e25, coul: '#9fdde6', defV: 8, defRp: 3.0 },
+  neptune: { nom: 'Neptune', a: 30.070, mu: 6836529,   R: 24622, M: 1.024e26, coul: '#4f73d9', defV: 8, defRp: 2.0 },
+  pluton:  { nom: 'Pluton',  a: 39.482, mu: 871,       R: 1188,  M: 1.303e22, coul: '#d8c3a5', defV: 5, defRp: 2.0 }
+};
+const ORDER_8 = ['mercure', 'venus', 'terre', 'mars', 'jupiter', 'saturne', 'uranus', 'neptune'];
+
+/* ---------- Éléments orbitaux moyens (Standish / JPL, J2000 + taux/siècle) ---------- */
+const ELEM = {
+  mercure: [[0.38709927, 0.20563593,  7.00497902, 252.25032350,  77.45779628,  48.33076593], [ 0.00000037,  0.00001906, -0.00594749, 149472.67411175,  0.16047689, -0.12534081]],
+  venus:   [[0.72333566, 0.00677672,  3.39467605, 181.97909950, 131.60246718,  76.67984255], [ 0.00000390, -0.00004107, -0.00078890,  58517.81538729,  0.00268329, -0.27769418]],
+  terre:   [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193,   0.00000000], [ 0.00000562, -0.00004392, -0.01294668,  35999.37244981,  0.32327364,  0.00000000]],
+  mars:    [[1.52371034, 0.09339410,  1.84969142,  -4.55343205, -23.94362959,  49.55953891], [ 0.00001847,  0.00007882, -0.00813131,  19140.30268499,  0.44441088, -0.29257343]],
+  jupiter: [[5.20288700, 0.04838624,  1.30439695,  34.39644051,  14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714,   3034.74612775,  0.21252668,  0.20469106]],
+  saturne: [[9.53667594, 0.05386179,  2.48599187,  49.95424423,  92.59887831, 113.66242448], [-0.00125060, -0.00050991,  0.00193609,   1222.49362201, -0.41897216, -0.28867794]],
+  uranus:  [[19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630,  74.01692503], [-0.00196176, -0.00004397, -0.00242939,    428.48202785,  0.40805281,  0.04240589]],
+  neptune: [[30.06992276, 0.00859048, 1.77004347, -55.12002969,  44.96476227, 131.78422574], [ 0.00026291,  0.00005105,  0.00035372,    218.45945325, -0.32241464, -0.00508664]],
+  pluton:  [[39.48211675, 0.24882730,17.14001206, 238.92903833, 224.06891629, 110.30393684], [-0.00031596,  0.00005170,  0.00004818,    145.20780515, -0.04062942, -0.01183482]]
+};
+
+/* ---------- 9 missions spatiales réelles (dates historiques + arcs Lambert) ---------- */
+const MISSION_DEFS = {
+  voyager2: {
+    nom: 'Voyager 2 (1977–1989)',
+    cible: 'Neptune (30,1 UA) · évasion',
+    dvHoh: 16.0,
+    resume: 'Le « Grand Tour » : un alignement rare des quatre géantes (tous les 175 ans) a permis d’enchaîner 4 accélérations successives jusqu’à quitter le Système solaire.',
+    evts: [
+      { corps: 'terre',   date: [1977, 8, 20], alt: 'Lancement Titan IIIE' },
+      { corps: 'jupiter', date: [1979, 7,  9], alt: '570 000 km', nrev: 0 },
+      { corps: 'saturne', date: [1981, 8, 26], alt: '101 000 km', nrev: 0 },
+      { corps: 'uranus',  date: [1986, 1, 24], alt: '81 500 km',  nrev: 0 },
+      { corps: 'neptune', date: [1989, 8, 25], alt: '4 950 km',   nrev: 0 }
+    ]
+  },
+  cassini: {
+    nom: 'Cassini–Huygens (1997–2004)',
+    cible: 'Saturne (9,54 UA)',
+    dvHoh: 15.7,
+    resume: 'Trop lourde (5,7 t) pour un transfert direct vers Saturne, Cassini a enchaîné 2 survols de Vénus, 1 de la Terre puis 1 de Jupiter (trajectoire VVEJGA).',
+    evts: [
+      { corps: 'terre',   date: [1997, 10, 15], alt: 'Lancement Titan IVB' },
+      { corps: 'venus',   date: [1998,  4, 26], alt: '284 km',        nrev: 0 },
+      { corps: 'venus',   date: [1999,  6, 24], alt: '623 km',        nrev: 0 },
+      { corps: 'terre',   date: [1999,  8, 18], alt: '1 171 km',      nrev: 0 },
+      { corps: 'jupiter', date: [2000, 12, 30], alt: '9,7 M km',      nrev: 0 },
+      { corps: 'saturne', date: [2004,  7,  1], alt: 'Insertion SOI', nrev: 0 }
+    ]
+  },
+  galileo: {
+    nom: 'Galileo (1989–1995)',
+    cible: 'Jupiter (5,20 UA)',
+    dvHoh: 14.4,
+    resume: 'Première trajectoire VEEGA de l’histoire : après l’abandon de l’étage Centaur, Galileo a survolé Vénus puis deux fois la Terre (orbite résonante de 2 ans) pour atteindre Jupiter.',
+    evts: [
+      { corps: 'terre',   date: [1989, 10, 18], alt: 'Navette Atlantis' },
+      { corps: 'venus',   date: [1990,  2, 10], alt: '16 100 km',      nrev: 0 },
+      { corps: 'terre',   date: [1990, 12,  8], alt: '960 km',         nrev: 0 },
+      { corps: 'terre',   date: [1992, 12,  8], alt: '303 km',         nrev: 1, br: 'right' },
+      { corps: 'jupiter', date: [1995, 12,  7], alt: 'Insertion JOI',  nrev: 0 }
+    ]
+  },
+  rosetta: {
+    nom: 'Rosetta · ESA (2004–2014)',
+    cible: 'Comète 67P (3,46 UA)',
+    dvHoh: 13.8,
+    resume: 'Trois survols de la Terre et un rase-mottes de Mars (250 km) pour hisser Rosetta jusqu’à la comète 67P/Tchourioumov–Guérassimenko et y poser Philae.',
+    evts: [
+      { corps: 'terre',  date: [2004,  3,  2], alt: 'Lancement Ariane 5' },
+      { corps: 'terre',  date: [2005,  3,  4], alt: '1 955 km',       nrev: 1, br: 'right' },
+      { corps: 'mars',   date: [2007,  2, 25], alt: '250 km',         nrev: 1, br: 'right' },
+      { corps: 'terre',  date: [2007, 11, 13], alt: '5 295 km',       nrev: 0 },
+      { corps: 'terre',  date: [2009, 11, 13], alt: '2 481 km',       nrev: 1, br: 'right' },
+      { corps: 'comete', date: [2014,  8,  6], alt: 'Rendez-vous 67P', nrev: 0 }
+    ]
+  },
+  newhorizons: {
+    nom: 'New Horizons (2006–2015)',
+    cible: 'Pluton (39,5 UA)',
+    dvHoh: 15.8,
+    resume: 'Lancée directement sur une hyperbole d’évasion solaire, New Horizons a utilisé Jupiter pour gagner ~4 km/s et raccourcir son voyage vers Pluton de 3 ans.',
+    evts: [
+      { corps: 'terre',   date: [2006, 1, 19], alt: 'Atlas V 551 (record)' },
+      { corps: 'jupiter', date: [2007, 2, 28], alt: '2,3 M km',            nrev: 0 },
+      { corps: 'pluton',  date: [2015, 7, 14], alt: '12 500 km',           nrev: 0 }
+    ]
+  },
+  juno: {
+    nom: 'Juno (2011–2016)',
+    cible: 'Jupiter (5,20 UA)',
+    dvHoh: 14.4,
+    resume: 'Archétype du « retour Terre » (ΔV-EGA) : lancée sur une ellipse montant à 2,25 UA, Juno y effectue une manœuvre en espace profond puis revient frôler la Terre (+7,3 km/s) pour filer vers Jupiter.',
+    evts: [
+      { corps: 'terre',   date: [2011,  8, 5], alt: 'Lancement Atlas V' },
+      { corps: 'terre',   date: [2013, 10, 9], alt: '559 km (+7,3 km/s)', nrev: 1, br: 'right' },
+      { corps: 'jupiter', date: [2016,  7, 5], alt: 'Insertion polaire',  nrev: 0 }
+    ]
+  },
+  juice: {
+    nom: 'JUICE · ESA (2023–2031)',
+    cible: 'Jupiter · lunes glacées',
+    dvHoh: 14.4,
+    resume: 'Mission européenne vers Ganymède, Callisto et Europe : premier double survol Lune–Terre de l’histoire (août 2024), suivi de Vénus (2025) et deux retours Terre (2026, 2029).',
+    evts: [
+      { corps: 'terre',   date: [2023, 4, 14], alt: 'Lancement Ariane 5' },
+      { corps: 'terre',   date: [2024, 8, 20], alt: 'Double survol Lune–Terre', nrev: 1, br: 'right' },
+      { corps: 'venus',   date: [2025, 8, 31], alt: 'Survol Vénus',             nrev: 1, br: 'right' },
+      { corps: 'terre',   date: [2026, 9, 29], alt: 'Survol Terre 2',           nrev: 0 },
+      { corps: 'terre',   date: [2029, 1, 18], alt: 'Survol Terre 3',           nrev: 1, br: 'right' },
+      { corps: 'jupiter', date: [2031, 7, 21], alt: 'Insertion Jupiter',        nrev: 0 }
+    ]
+  },
+  bepicolombo: {
+    nom: 'BepiColombo (2018–2026)',
+    cible: 'Mercure (0,39 UA) · freinage',
+    dvHoh: 17.2,
+    resume: 'Plonger vers Mercure accélère fortement la sonde : BepiColombo enchaîne 9 survols (Terre, 2×Vénus, 6×Mercure) en passant devant les planètes pour freiner et s’ajuster à l’orbite de Mercure.',
+    evts: [
+      { corps: 'terre',   date: [2018, 10, 20], alt: 'Lancement Ariane 5' },
+      { corps: 'terre',   date: [2020,  4, 10], alt: '12 689 km', nrev: 1, br: 'right' },
+      { corps: 'venus',   date: [2020, 10, 15], alt: '10 720 km', nrev: 0 },
+      { corps: 'venus',   date: [2021,  8, 10], alt: '552 km',    nrev: 1, br: 'left' },
+      { corps: 'mercure', date: [2021, 10,  1], alt: '199 km',    nrev: 0 },
+      { corps: 'mercure', date: [2022,  6, 23], alt: '200 km',    nrev: 2, br: 'right' },
+      { corps: 'mercure', date: [2023,  6, 19], alt: '236 km',    nrev: 3, br: 'right' },
+      { corps: 'mercure', date: [2024,  9,  4], alt: '165 km',    nrev: 4, br: 'right' },
+      { corps: 'mercure', date: [2024, 12,  1], alt: '37 626 km', nrev: 1, br: 'right' },
+      { corps: 'mercure', date: [2025,  1,  8], alt: '295 km',    nrev: 0 },
+      { corps: 'mercure', date: [2026, 11, 21], alt: 'Insertion Mercure', nrev: 7, br: 'left' }
+    ]
+  },
+  parker: {
+    nom: 'Parker Solar Probe (2018–2025)',
+    cible: 'Couronne solaire (0,046 UA)',
+    dvHoh: 28.5,
+    resume: 'Pour frôler le Soleil, il faut annuler presque toute la vitesse orbitale terrestre (~30 km/s) : 7 freinages devant Vénus abaissent le périhélie à 0,046 UA (< 10 rayons solaires, record ~192 km/s).',
+    evts: [
+      { corps: 'terre', date: [2018,  8, 12], alt: 'Delta IV Heavy' },
+      { corps: 'venus', date: [2018, 10,  3], alt: '2 415 km (q → 0,166 UA)', nrev: 0 },
+      { corps: 'venus', date: [2019, 12, 26], alt: '3 010 km (q → 0,130 UA)', nrev: 3, br: 'left' },
+      { corps: 'venus', date: [2020,  7, 11], alt: '838 km (q → 0,095 UA)',   nrev: 1, br: 'left' },
+      { corps: 'venus', date: [2021,  2, 20], alt: '2 385 km (q → 0,074 UA)', nrev: 1, br: 'left' },
+      { corps: 'venus', date: [2021, 10, 16], alt: '3 811 km (q → 0,062 UA)', nrev: 2, br: 'left' },
+      { corps: 'venus', date: [2023,  8, 21], alt: '3 990 km (q → 0,053 UA)', nrev: 6, br: 'left' },
+      { corps: 'venus', date: [2024, 11,  6], alt: '376 km (q → 0,046 UA)',   nrev: 4, br: 'left' },
+      { corps: 'soleil', date: [2025, 5,  5], alt: 'Périhélie record 0,046 UA (~192 km/s)', finalKepler: { q: 0.046, Q: 0.733 } }
+    ]
+  }
+};
+
+/* ---------- État global & caches ---------- */
+let TRAJ = null;
+let flyKey = '';
+let flyT = 0;
+let hoh = null;
+let tRaq = 0;
+let starCache = { key: '', cv: null };
+let spriteCache = new Map();
+let zoneCache = { key: '', cv: null };
+let graphCurveCache = { key: '', d: null, tw: 1 };
+let missionCache = new Map();
+let MS = null;       // mission active
+let misJd = 0;
+let misBar = null;   // repère cliquable du bandeau V(t) dans l'onglet Missions
+let hodoGraphs = { gRp: null, gPhi: null }; // repères SVG cliquables dans l'onglet 2
+
+/* ---------- Utilitaires dates & formatage ---------- */
+function dateToJD(y, m, d) {
+  let Y = y, Mo = m;
+  if (Mo <= 2) { Y -= 1; Mo += 12; }
+  const A = Math.floor(Y / 100);
+  const B = 2 - A + Math.floor(A / 4);
+  return Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (Mo + 1)) + d + B - 1524.5;
+}
+function jdToDateStr(J) {
+  const Z = Math.floor(J + 0.5), F = J + 0.5 - Z;
+  const al = Math.floor((Z - 1867216.25) / 36524.25);
+  const A = Z + 1 + al - Math.floor(al / 4);
+  const B = A + 1524, C = Math.floor((B - 122.1) / 365.25);
+  const D = Math.floor(365.25 * C), E = Math.floor((B - D) / 30.6001);
+  const j = Math.floor(B - D - Math.floor(30.6001 * E) + F);
+  const mo = E < 14 ? E - 1 : E - 13;
+  const an = mo > 2 ? C - 4716 : C - 4715;
+  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+  return `${j} ${mois[clamp(mo - 1, 0, 11)]} ${an}`;
+}
+function fmtInt(x) {
+  const s = Math.round(x).toString();
+  return s.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+/* ---------- Physique du survol 3 corps (Soleil + planète) ---------- */
+function orbitOf(plKey) {
+  const p = PLANETES[plKey] || PLANETES.jupiter;
+  const a = p.a * UA;
+  const V = Math.sqrt(MU_S / a);
+  const w = V / a;
+  return { p, a, V, w, T: TAU / w };
+}
+function posPlanetCirc(t, O) {
+  const c = Math.cos(O.w * t), s = Math.sin(O.w * t);
+  return [O.a * c, O.a * s, -O.V * s, O.V * c];
+}
+function zonesOf(plKey) {
+  const p = PLANETES[plKey] || PLANETES.jupiter;
+  const a = p.a * UA, q = p.M / M_SOL;
+  return {
+    egal: a * Math.sqrt(q),
+    laplace: a * Math.pow(q, 0.4),
+    hill: a * Math.cbrt(q / 3)
+  };
+}
+const rot2 = (v, a) => [v[0] * Math.cos(a) - v[1] * Math.sin(a), v[0] * Math.sin(a) + v[1] * Math.cos(a)];
+
+function flybyAnalytic(plKey, vInf, rpR, phiDeg, side) {
+  const O = orbitOf(plKey), p = O.p, mu = p.mu;
+  const rp = rpR * p.R;
+  const e = 1 + (rp * vInf * vInf) / mu;
+  const delta = 2 * Math.asin(clamp(1 / e, 0, 1));
+  const vp = Math.sqrt(vInf * vInf + (2 * mu) / rp);
+  const Vh = [0, O.V];
+  const uin = rot2([0, 1], phiDeg * DEG);
+  const cas = [1, -1].map(s => {
+    const uout = rot2(uin, s * delta);
+    const vpd = rot2(uin, s * delta * 0.5);
+    const rpd = rot2(vpd, -s * PI * 0.5);
+    const vin = [Vh[0] + vInf * uin[0], Vh[1] + vInf * uin[1]];
+    const vout = [Vh[0] + vInf * uout[0], Vh[1] + vInf * uout[1]];
+    return {
+      s, uout, vpd, rpd, vin, vout,
+      gain: Math.hypot(vout[0], vout[1]) - Math.hypot(vin[0], vin[1]),
+      derriere: rpd[1] < 0
+    };
+  });
+  const wantBack = side === 'derriere';
+  const ok = cas.filter(k => k.derriere === wantBack);
+  let c, forced = false;
+  if (ok.length === 1) c = ok[0];
+  else {
+    forced = ok.length === 0;
+    c = wantBack
+      ? (cas[0].gain >= cas[1].gain ? cas[0] : cas[1])
+      : (cas[0].gain < cas[1].gain ? cas[0] : cas[1]);
+  }
+  const Vmin = Math.hypot(c.vin[0], c.vin[1]);
+  const Vout = Math.hypot(c.vout[0], c.vout[1]);
+  const dvNorm = 2 * vInf * Math.sin(delta * 0.5);
+  return {
+    p, O, mu, rp, rpR, vInf, e, delta, deltaDeg: delta / DEG, vp,
+    uin, uout: c.uout, s: c.s, rpd: c.rpd, vpd: c.vpd,
+    vin: c.vin, vout: c.vout, Vh, Vmin, Vout,
+    gain: Vout - Vmin, dvNorm,
+    derriere: c.derriere, forced,
+    recoil: (800 * dvNorm * 1000) / p.M
+  };
+}
+
+/* ---------- Intégration 3 corps adaptative Dormand–Prince 5(4) ---------- */
+const DP = {
+  c: [0, 1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1],
+  a: [
+    [],
+    [1 / 5],
+    [3 / 40, 9 / 40],
+    [44 / 45, -56 / 15, 32 / 9],
+    [19372 / 6561, -25360 / 2187, 64448 / 6561, -212 / 729],
+    [9017 / 3168, -355 / 33, 46732 / 5247, 49 / 176, -5103 / 18656],
+    [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84]
+  ],
+  b: [35 / 384, 0, 500 / 1113, 125 / 192, -2187 / 6784, 11 / 84, 0],
+  e: [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]
+};
+
+function deriv3B(t, y, O, mu) {
+  const x = y[0], yy = y[1], vx = y[2], vy = y[3];
+  const r2 = x * x + yy * yy + 1e-6;
+  const r3 = r2 * Math.sqrt(r2);
+  const q = posPlanetCirc(t, O);
+  const dx = x - q[0], dy = yy - q[1];
+  const d2 = dx * dx + dy * dy + 1e-6;
+  const d3 = d2 * Math.sqrt(d2);
+  return [vx, vy, -MU_S * x / r3 - mu * dx / d3, -MU_S * yy / r3 - mu * dy / d3];
+}
+
+function integrateDP54(y0, t0, t1, O, mu, Rp) {
+  const dir = Math.sign(t1 - t0);
+  const ts = [t0], ys = [y0.slice()];
+  let t = t0, y = y0.slice(), h = dir * 15, n = 0;
+  const k = new Array(7);
+  while (dir * (t1 - t) > 0 && n < 24000) {
+    if (dir * (t + h - t1) > 0) h = t1 - t;
+    for (let i = 0; i < 7; i++) {
+      const yi = [y[0], y[1], y[2], y[3]];
+      const ai = DP.a[i];
+      for (let m = 0; m < i; m++) {
+        const w = h * ai[m];
+        if (w === 0) continue;
+        yi[0] += w * k[m][0]; yi[1] += w * k[m][1];
+        yi[2] += w * k[m][2]; yi[3] += w * k[m][3];
+      }
+      k[i] = deriv3B(t + DP.c[i] * h, yi, O, mu);
+    }
+    const yn = [y[0], y[1], y[2], y[3]];
+    let err = 0;
+    for (let j = 0; j < 4; j++) {
+      let s = 0, ej = 0;
+      for (let i = 0; i < 7; i++) { s += DP.b[i] * k[i][j]; ej += DP.e[i] * k[i][j]; }
+      yn[j] += h * s;
+      err = Math.max(err, Math.abs(h * ej) / (j < 2 ? 2e-2 : 2e-8));
+    }
+    if (err <= 1 || Math.abs(h) < 1e-2) {
+      t += h; y = yn; ts.push(t); ys.push(y.slice()); n++;
+      const q = posPlanetCirc(t, O);
+      if (Math.hypot(y[0] - q[0], y[1] - q[1]) < Rp * 0.995) break;
+    }
+    h *= clamp(0.9 * Math.pow(Math.max(err, 1e-12), -0.2), 0.2, 5);
+  }
+  return { ts, ys };
+}
+
+function keplerHelioArc(y0, duree, nPts) {
+  const pts = [[0, y0[0], y0[1]]];
+  const sub = 12, dt = duree / (nPts * sub);
+  let x = y0[0], y = y0[1], vx = y0[2], vy = y0[3], t = 0;
+  const f = (ax, ay) => {
+    const r2 = ax * ax + ay * ay + 1e-6, inv = -MU_S / (r2 * Math.sqrt(r2));
+    return [ax * inv, ay * inv];
+  };
+  for (let i = 0; i < nPts * sub; i++) {
+    const a1 = f(x, y);
+    const x2 = x + 0.5 * dt * vx, y2 = y + 0.5 * dt * vy;
+    const vx2 = vx + 0.5 * dt * a1[0], vy2 = vy + 0.5 * dt * a1[1];
+    const a2 = f(x2, y2);
+    const x3 = x + 0.5 * dt * vx2, y3 = y + 0.5 * dt * vy2;
+    const vx3 = vx + 0.5 * dt * a2[0], vy3 = vy + 0.5 * dt * a2[1];
+    const a3 = f(x3, y3);
+    const x4 = x + dt * vx3, y4 = y + dt * vy3;
+    const vx4 = vx + dt * a3[0], vy4 = vy + dt * a3[1];
+    const a4 = f(x4, y4);
+    x += (dt / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
+    y += (dt / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
+    vx += (dt / 6) * (a1[0] + 2 * a2[0] + 2 * a3[0] + a4[0]);
+    vy += (dt / 6) * (a1[1] + 2 * a2[1] + 2 * a3[1] + a4[1]);
+    t += dt;
+    if ((i + 1) % sub === 0) pts.push([t, x, y]);
+  }
+  return pts;
+}
+
+function computeFlyby(A) {
+  const rpR = Math.pow(10, A.p.logRp);
+  const key = `${A.p.planete}|${A.p.vInf.toFixed(2)}|${rpR.toFixed(4)}|${A.p.phiDeg}|${A.p.side}`;
+  if (TRAJ && flyKey === key) return TRAJ;
+  flyKey = key;
+
+  const S = flybyAnalytic(A.p.planete, A.p.vInf, rpR, A.p.phiDeg, A.p.side);
+  const O = S.O, p = S.p, Z = zonesOf(A.p.planete);
+  const Pp = posPlanetCirc(0, O);
+  const y0 = [
+    Pp[0] + S.rp * S.rpd[0], Pp[1] + S.rp * S.rpd[1],
+    Pp[2] + S.vp * S.vpd[0], Pp[3] + S.vp * S.vpd[1]
+  ];
+  const Tm = Math.max(0.11 * O.T, 5.5 * Z.laplace / Math.max(1, S.vInf));
+  const av = integrateDP54(y0, 0, -Tm, O, S.mu, p.R);
+  const ap = integrateDP54(y0, 0,  Tm, O, S.mu, p.R);
+
+  const n = av.ts.length + ap.ts.length - 1;
+  const T = new Float64Array(n), X = new Float64Array(n), Y = new Float64Array(n);
+  const VX = new Float64Array(n), VY = new Float64Array(n);
+  let idx = 0;
+  for (let i = av.ts.length - 1; i >= 1; i--, idx++) {
+    T[idx] = av.ts[i]; X[idx] = av.ys[i][0]; Y[idx] = av.ys[i][1]; VX[idx] = av.ys[i][2]; VY[idx] = av.ys[i][3];
+  }
+  for (let i = 0; i < ap.ts.length; i++, idx++) {
+    T[idx] = ap.ts[i]; X[idx] = ap.ys[i][0]; Y[idx] = ap.ys[i][1]; VX[idx] = ap.ys[i][2]; VY[idx] = ap.ys[i][3];
+  }
+  const pc = {
+    av: keplerHelioArc([Pp[0], Pp[1], S.vin[0], S.vin[1]], -Tm, 180),
+    ap: keplerHelioArc([Pp[0], Pp[1], S.vout[0], S.vout[1]], Tm, 180)
+  };
+  TRAJ = { T, X, Y, VX, VY, n, S, O, Z, Tm, t0: T[0], t1: T[n - 1], pc };
+  graphCurveCache.key = '';
+  flyT = Math.max(TRAJ.t0, -Math.min(TRAJ.Tm, Math.max(3.2 * Z.laplace / Math.max(1, S.vInf), 0.35 * TRAJ.Tm)));
+  return TRAJ;
+}
+
+function flybyState(t) {
+  const R = TRAJ;
+  t = clamp(t, R.t0, R.t1);
+  let lo = 0, hi = R.n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.T[m] <= t) lo = m; else hi = m; }
+  const h = R.T[hi] - R.T[lo] || 1, u = (t - R.T[lo]) / h;
+  const u2 = u * u, u3 = u2 * u;
+  const h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u;
+  const h01 = -2 * u3 + 3 * u2,    h11 = u3 - u2;
+  const x = h00 * R.X[lo] + h10 * h * R.VX[lo] + h01 * R.X[hi] + h11 * h * R.VX[hi];
+  const y = h00 * R.Y[lo] + h10 * h * R.VY[lo] + h01 * R.Y[hi] + h11 * h * R.VY[hi];
+  const vx = R.VX[lo] + (R.VX[hi] - R.VX[lo]) * u;
+  const vy = R.VY[lo] + (R.VY[hi] - R.VY[lo]) * u;
+  return [x, y, vx, vy];
+}
+
+function flybyEnergies(t) {
+  const [x, y, vx, vy] = flybyState(t);
+  const q = posPlanetCirc(t, TRAJ.O), p = TRAJ.S.p;
+  const r = Math.hypot(x, y) + 1e-6;
+  const d = Math.hypot(x - q[0], y - q[1]) + 1e-6;
+  const wx = vx - q[2], wy = vy - q[3];
+  return {
+    v: Math.hypot(vx, vy),
+    vr: Math.hypot(wx, wy),
+    d, r,
+    Eh: 0.5 * (vx * vx + vy * vy) - MU_S / r,
+    Ep: 0.5 * (wx * wx + wy * wy) - p.mu / d
+  };
+}
+
+function flybyCloseScale() {
+  return Math.min(34 * TRAJ.S.rp, 1.28 * TRAJ.Z.laplace);
+}
+
+/* ---------- Éphémérides JPL + Solveur de Lambert (Missions réelles) ---------- */
+function keplerSolveE(M_rad, e) {
+  let E = e < 0.8 ? M_rad : PI;
+  for (let i = 0; i < 24; i++) {
+    const f = E - e * Math.sin(E) - M_rad;
+    const fp = 1 - e * Math.cos(E);
+    E -= f / fp;
+    if (Math.abs(f) < 1e-11) break;
+  }
+  return E;
+}
+function posElem2D(a, e, I, Om, w, M_rad) {
+  const E = keplerSolveE(M_rad, e);
+  const xp = a * (Math.cos(E) - e);
+  const yp = a * Math.sqrt(Math.max(0, 1 - e * e)) * Math.sin(E);
+  const cO = Math.cos(Om), sO = Math.sin(Om);
+  const cw = Math.cos(w),  sw = Math.sin(w), cI = Math.cos(I);
+  return [
+    (cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp,
+    (cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp
+  ];
+}
+function posAstreJD(nom, JD) {
+  if (nom === 'comete') {
+    const a = 3.4630, n = Math.sqrt(MU_AU_DAY / (a * a * a));
+    return posElem2D(a, 0.6410, 7.04 * DEG, 50.14 * DEG, 12.78 * DEG, n * (JD - 2457247.59));
+  }
+  const T = (JD - 2451545) / 36525;
+  const pair = ELEM[nom] || ELEM.terre;
+  const el = pair[0], dl = pair[1];
+  const a = el[0] + dl[0] * T, e = el[1] + dl[1] * T, I = (el[2] + dl[2] * T) * DEG;
+  const L = el[3] + dl[3] * T, vp = el[4] + dl[4] * T, Om = (el[5] + dl[5] * T) * DEG;
+  const Mr = ((((L - vp + 180) % 360) + 360) % 360 - 180) * DEG;
+  return posElem2D(a, e, I, Om, vp * DEG - Om, Mr);
+}
+
+function stumpffCS(z) {
+  if (z > 1e-6) { const s = Math.sqrt(z); return [(1 - Math.cos(s)) / z, (s - Math.sin(s)) / (s * s * s)]; }
+  if (z < -1e-6) { const s = Math.sqrt(-z); return [(Math.cosh(s) - 1) / (-z), (Math.sinh(s) - s) / (s * s * s)]; }
+  return [0.5 - z / 24, 1 / 6 - z / 120];
+}
+
+function solveLambert0(r1, r2, dt) {
+  const R1 = Math.hypot(r1[0], r1[1]), R2 = Math.hypot(r2[0], r2[1]);
+  const cross = r1[0] * r2[1] - r1[1] * r2[0];
+  const cosD = clamp((r1[0] * r2[0] + r1[1] * r2[1]) / (R1 * R2), -1, 1);
+  let dnu = Math.acos(cosD);
+  if (cross < 0) dnu = TAU - dnu;
+  if (Math.abs(1 - cosD) < 1e-10) return null;
+  const A = Math.sin(dnu) * Math.sqrt((R1 * R2) / (1 - cosD));
+  const sqMu = Math.sqrt(MU_AU_DAY);
+
+  const evalZ = z => {
+    const [C, S] = stumpffCS(z);
+    const y = R1 + R2 + A * (z * S - 1) / Math.sqrt(C);
+    if (!(y > 0)) return null;
+    const x = Math.sqrt(y / C);
+    return [(x * x * x * S + A * Math.sqrt(y)) / sqMu, y];
+  };
+
+  let zHi = TAU * TAU - 1e-4, zLo = -50;
+  if (A < 0) {
+    let lo = -20, hi = zHi;
+    for (let i = 0; i < 48; i++) { const m = 0.5 * (lo + hi); if (!evalZ(m)) lo = m; else hi = m; }
+    zLo = hi + 1e-5;
+  } else {
+    while (!evalZ(zLo) && zLo < 0) zLo *= 0.5;
+  }
+  let resLo = evalZ(zLo);
+  while (resLo && resLo[0] > dt && zLo > -1e4) { zLo *= 2; resLo = evalZ(zLo); }
+
+  let lo = zLo, hi = zHi;
+  for (let i = 0; i < 64; i++) {
+    const m = 0.5 * (lo + hi), r = evalZ(m);
+    if (!r || r[0] < dt) lo = m; else hi = m;
+  }
+  const res = evalZ(0.5 * (lo + hi));
+  if (!res) return null;
+  const y = res[1];
+  const f = 1 - y / R1, g = A * Math.sqrt(y / MU_AU_DAY), gd = 1 - y / R2;
+  return {
+    v1: [(r2[0] - f * r1[0]) / g, (r2[1] - f * r1[1]) / g],
+    v2: [(gd * r2[0] - r1[0]) / g, (gd * r2[1] - r1[1]) / g]
+  };
+}
+
+function solveLambertN(r1, r2, dt, nrev, branch) {
+  if (!nrev) return solveLambert0(r1, r2, dt);
+  const R1 = Math.hypot(r1[0], r1[1]), R2 = Math.hypot(r2[0], r2[1]);
+  const cross = r1[0] * r2[1] - r1[1] * r2[0];
+  const cosD = clamp((r1[0] * r2[0] + r1[1] * r2[1]) / (R1 * R2), -1, 1);
+  let dnu = Math.acos(cosD);
+  if (cross < 0) dnu = TAU - dnu;
+  const c = Math.hypot(r2[0] - r1[0], r2[1] - r1[1]);
+  const s = 0.5 * (R1 + R2 + c), aMin = 0.5 * s, longWay = dnu > PI;
+  const sqMu = Math.sqrt(MU_AU_DAY);
+
+  const tofA = (a, hiBr) => {
+    const a0 = 2 * Math.asin(Math.min(1, Math.sqrt(s / (2 * a))));
+    const b0 = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, (s - c) / (2 * a)))));
+    const al = hiBr ? TAU - a0 : a0;
+    const be = longWay ? -b0 : b0;
+    return (a * Math.sqrt(a) / sqMu) * (TAU * nrev + (al - Math.sin(al)) - (be - Math.sin(be)));
+  };
+
+  const uHi = 1 / aMin, gr = (Math.sqrt(5) - 1) * 0.5;
+  let ag = 1e-4, bg = uHi;
+  let cg = bg - gr * (bg - ag), dg = ag + gr * (bg - ag);
+  for (let i = 0; i < 55; i++) {
+    if (tofA(1 / cg, false) < tofA(1 / dg, false)) bg = dg; else ag = cg;
+    cg = bg - gr * (bg - ag); dg = ag + gr * (bg - ag);
+  }
+  const uMin = 0.5 * (ag + bg);
+  const tMin = tofA(1 / uMin, false), tAmin = tofA(aMin, false);
+  if (dt < tMin) return solveLambert0(r1, r2, dt);
+
+  let aSol = aMin, isHigh = false;
+  if (branch === 'right') {
+    let lo = 1e-6, hi = uMin;
+    for (let i = 0; i < 64; i++) { const m = 0.5 * (lo + hi); if (tofA(1 / m, false) > dt) lo = m; else hi = m; }
+    aSol = 1 / (0.5 * (lo + hi)); isHigh = false;
+  } else if (dt <= tAmin) {
+    let lo = uMin, hi = uHi;
+    for (let i = 0; i < 64; i++) { const m = 0.5 * (lo + hi); if (tofA(1 / m, false) < dt) lo = m; else hi = m; }
+    aSol = 1 / (0.5 * (lo + hi)); isHigh = false;
+  } else {
+    let lo = 1e-6, hi = uHi;
+    for (let i = 0; i < 64; i++) { const m = 0.5 * (lo + hi); if (tofA(1 / m, true) > dt) lo = m; else hi = m; }
+    aSol = 1 / (0.5 * (lo + hi)); isHigh = true;
+  }
+
+  const a0 = 2 * Math.asin(Math.min(1, Math.sqrt(s / (2 * aSol))));
+  const b0 = 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, (s - c) / (2 * aSol)))));
+  const al = isHigh ? TAU - a0 : a0, be = longWay ? -b0 : b0;
+  const Av = Math.sqrt(MU_AU_DAY / (4 * aSol)) / Math.tan(0.5 * al);
+  const Bv = Math.abs(be) > 1e-10 ? Math.sqrt(MU_AU_DAY / (4 * aSol)) / Math.tan(0.5 * be) : 0;
+  const u1 = [r1[0] / R1, r1[1] / R1], u2 = [r2[0] / R2, r2[1] / R2];
+  const uc = [(r2[0] - r1[0]) / c, (r2[1] - r1[1]) / c];
+  return {
+    v1: [(Bv + Av) * uc[0] + (Bv - Av) * u1[0], (Bv + Av) * uc[1] + (Bv - Av) * u1[1]],
+    v2: [(Bv + Av) * uc[0] - (Bv - Av) * u2[0], (Bv + Av) * uc[1] - (Bv - Av) * u2[1]]
+  };
+}
+
+function propagateKeplerAU(r0, v0, dtTot, nSteps) {
+  const out = [];
+  const sub = 6, h = dtTot / (nSteps * sub);
+  let x = r0[0], y = r0[1], vx = v0[0], vy = v0[1], t = 0;
+  const acc = (ax, ay) => {
+    const r2 = ax * ax + ay * ay + 1e-9, inv = -MU_AU_DAY / (r2 * Math.sqrt(r2));
+    return [ax * inv, ay * inv];
+  };
+  out.push([0, x, y, Math.hypot(vx, vy) * AU_DAY_KMS]);
+  for (let i = 0; i < nSteps * sub; i++) {
+    const a1 = acc(x, y);
+    const x2 = x + 0.5 * h * vx, y2 = y + 0.5 * h * vy;
+    const vx2 = vx + 0.5 * h * a1[0], vy2 = vy + 0.5 * h * a1[1];
+    const a2 = acc(x2, y2);
+    const x3 = x + 0.5 * h * vx2, y3 = y + 0.5 * h * vy2;
+    const vx3 = vx + 0.5 * h * a2[0], vy3 = vy + 0.5 * h * a2[1];
+    const a3 = acc(x3, y3);
+    const x4 = x + h * vx3, y4 = y + h * vy3;
+    const vx4 = vx + h * a3[0], vy4 = vy + h * a3[1];
+    const a4 = acc(x4, y4);
+    x += (h / 6) * (vx + 2 * vx2 + 2 * vx3 + vx4);
+    y += (h / 6) * (vy + 2 * vy2 + 2 * vy3 + vy4);
+    vx += (h / 6) * (a1[0] + 2 * a2[0] + 2 * a3[0] + a4[0]);
+    vy += (h / 6) * (a1[1] + 2 * a2[1] + 2 * a3[1] + a4[1]);
+    t += h;
+    if ((i + 1) % sub === 0) out.push([t, x, y, Math.hypot(vx, vy) * AU_DAY_KMS]);
+  }
+  return out;
+}
+
+function buildMission(key) {
+  if (missionCache.has(key)) return missionCache.get(key);
+  const def = MISSION_DEFS[key] || MISSION_DEFS.voyager2;
+  const evts = def.evts.map(e => ({
+    ...e,
+    jd: dateToJD(e.date[0], e.date[1], e.date[2]),
+    vhIn: null, vhOut: null, q: null, Q: null
+  }));
+
+  const pts = []; // [jd, xAU, yAU, vKms]
+  for (let i = 0; i < evts.length - 1; i++) {
+    const e1 = evts[i], e2 = evts[i + 1];
+    const dt = e2.jd - e1.jd;
+    const r1 = posAstreJD(e1.corps, e1.jd);
+    let vStart = null, vEnd = null;
+
+    if (e2.finalKepler) {
+      // Orbite elliptique finale (Parker Solar Probe après Vénus 7 : q = 0.046 UA, Q = 0.733 UA)
+      const qT = e2.finalKepler.q, QT = e2.finalKepler.Q;
+      const aT = 0.5 * (qT + QT), R1 = Math.hypot(r1[0], r1[1]);
+      const vMag = Math.sqrt(MU_AU_DAY * (2 / R1 - 1 / aT));
+      const hAng = Math.sqrt(MU_AU_DAY * aT * (1 - ((QT - qT) / (QT + qT)) ** 2));
+      const vTan = Math.min(vMag * 0.999, hAng / R1);
+      const vRad = -Math.sqrt(Math.max(0, vMag * vMag - vTan * vTan)); // plongeant vers le périhélie
+      const ur = [r1[0] / R1, r1[1] / R1], ut = [-ur[1], ur[0]];
+      vStart = [vRad * ur[0] + vTan * ut[0], vRad * ur[1] + vTan * ut[1]];
+      e1.q = qT; e1.Q = QT;
+    } else {
+      const r2 = posAstreJD(e2.corps, e2.jd);
+      const sol = solveLambertN(r1, r2, dt, e2.nrev || 0, e2.br || 'left');
+      if (sol) {
+        vStart = sol.v1; vEnd = sol.v2;
+        const R1 = Math.hypot(r1[0], r1[1]), V2 = vStart[0] ** 2 + vStart[1] ** 2;
+        const eps = 0.5 * V2 - MU_AU_DAY / R1;
+        const aOrb = -MU_AU_DAY / (2 * eps);
+        const hOrb = r1[0] * vStart[1] - r1[1] * vStart[0];
+        const eOrb = Math.sqrt(Math.max(0, 1 + 2 * eps * hOrb * hOrb / (MU_AU_DAY * MU_AU_DAY)));
+        e1.q = aOrb > 0 ? aOrb * (1 - eOrb) : -aOrb * (eOrb - 1);
+        e1.Q = aOrb > 0 ? aOrb * (1 + eOrb) : Infinity;
+      }
+    }
+    if (!vStart) continue;
+    const nSeg = clamp(Math.round(dt / 3.5), 40, 220);
+    const arc = propagateKeplerAU(r1, vStart, dt, nSeg);
+    e1.vhOut = Math.hypot(vStart[0], vStart[1]) * AU_DAY_KMS;
+    e2.vhIn = vEnd ? Math.hypot(vEnd[0], vEnd[1]) * AU_DAY_KMS : arc[arc.length - 1][3];
+    for (let k = (i === 0 ? 0 : 1); k < arc.length; k++) {
+      pts.push([e1.jd + arc[k][0], arc[k][1], arc[k][2], arc[k][3]]);
+    }
+  }
+
+  let rMax = 1.15, vMin = 1e9, vMax = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const r = Math.hypot(pts[i][1], pts[i][2]);
+    if (r > rMax) rMax = r;
+    if (pts[i][3] < vMin) vMin = pts[i][3];
+    if (pts[i][3] > vMax) vMax = pts[i][3];
+  }
+  const corpsSet = new Set(['mercure', 'venus', 'terre', 'mars']);
+  for (const e of evts) if (e.corps !== 'soleil') corpsSet.add(e.corps);
+  if (rMax > 3) corpsSet.add('jupiter');
+  const data = {
+    key, def, evts, pts,
+    jd0: pts[0][0], jd1: pts[pts.length - 1][0],
+    rMax, vMin, vMax: Math.max(vMax, vMin + 1),
+    corps: [...corpsSet]
+  };
+  missionCache.set(key, data);
+  return data;
+}
+
+function missionStateAt(m, J) {
+  const pts = m.pts;
+  if (J <= pts[0][0]) return [pts[0][1], pts[0][2], pts[0][3], 0];
+  let lo = 0, hi = pts.length - 1;
+  if (J >= pts[hi][0]) return [pts[hi][1], pts[hi][2], pts[hi][3], hi];
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (pts[mid][0] <= J) lo = mid; else hi = mid; }
+  const u = (J - pts[lo][0]) / Math.max(1e-9, pts[hi][0] - pts[lo][0]);
+  return [
+    pts[lo][1] + u * (pts[hi][1] - pts[lo][1]),
+    pts[lo][2] + u * (pts[hi][2] - pts[lo][2]),
+    pts[lo][3] + u * (pts[hi][3] - pts[lo][3]),
+    lo
+  ];
+}
+
+/* ---------- Transfert de Hohmann (intérieur & extérieur) ---------- */
+function initHohmann(A) {
+  const GM = 4 * PI * PI; // UA³ / an² (T_Terre = 1 an)
+  const r1 = 1.0, r2 = A.p.rTarget;
+  const v1 = Math.sqrt(GM / r1), v2 = Math.sqrt(GM / r2);
+  const aTrans = 0.5 * (r1 + r2);
+  const vTrans1 = Math.sqrt(GM * (2 / r1 - 1 / aTrans));
+  const vTrans2 = Math.sqrt(GM * (2 / r2 - 1 / aTrans));
+  const dv1Hoh = vTrans1 - v1; // < 0 si r2 < 1 (transfert intérieur : freinage !)
+  const dv2Hoh = v2 - vTrans2; // < 0 si r2 < 1 (freinage à l'arrivée)
+  const tTrans = PI * Math.sqrt((aTrans ** 3) / GM);
+  const om2 = v2 / r2;
+  let phiOptDeg = ((PI - om2 * tTrans) * 180) / PI;
+  while (phiOptDeg > 180) phiOptDeg -= 360;
+  while (phiOptDeg < -180) phiOptDeg += 360;
+
+  const v0 = v1 + dv1Hoh * A.p.dvRatio;
+  const phi2 = (phiOptDeg + A.p.dPhiDeg) * DEG;
+
+  // Identification de la planète cible la plus proche
+  let plTarget = 'mars', bestD = 99;
+  for (const k of ['mercure', 'venus', 'mars', 'jupiter', 'saturne']) {
+    const d = Math.abs(PLANETES[k].a - r2);
+    if (d < bestD) { bestD = d; plTarget = k; }
+  }
+  const targetLabel = bestD < 0.12 ? PLANETES[plTarget].nom : `Cible (${FM.fix(r2, 2)} UA)`;
+  const targetKey = bestD < 0.12 ? plTarget : (r2 < 0.55 ? 'mercure' : r2 < 0.9 ? 'venus' : r2 < 2.4 ? 'mars' : r2 < 7 ? 'jupiter' : 'saturne');
+
+  hoh = {
+    GM, r1, r2, v1, v2, aTrans, dv1Hoh, dv2Hoh, tTrans, phiOptDeg,
+    targetLabel, targetKey,
+    th1: 0, th2: phi2,
+    sx: r1, sy: 0, svx: 0, svy: v0,
+    tAn: 0,
+    trail: [{ x: r1, y: 0 }],
+    minDist2: Infinity
+  };
+}
+
+function stepHohmann(dt) {
+  if (!hoh) return;
+  const h = dt * 0.085 * Math.max(0.45, Math.min(2.6, hoh.tTrans / 0.72));
+  const GM = hoh.GM;
+  const acc = (x, y) => {
+    const r2 = x * x + y * y + 1e-5;
+    const invR3 = -GM / (r2 * Math.sqrt(r2));
+    return [x * invR3, y * invR3];
+  };
+  const { sx, sy, svx, svy } = hoh;
+  const k1 = acc(sx, sy);
+  const vx1 = svx + 0.5 * h * k1[0], vy1 = svy + 0.5 * h * k1[1];
+  const k2 = acc(sx + 0.5 * h * svx, sy + 0.5 * h * svy);
+  const vx2 = svx + 0.5 * h * k2[0], vy2 = svy + 0.5 * h * k2[1];
+  const k3 = acc(sx + 0.5 * h * vx1, sy + 0.5 * h * vy1);
+  const vx3 = svx + h * k3[0], vy3 = svy + h * k3[1];
+  const k4 = acc(sx + h * vx2, sy + h * vy2);
+
+  hoh.sx += (h / 6) * (svx + 2 * vx1 + 2 * vx2 + vx3);
+  hoh.sy += (h / 6) * (svy + 2 * vy1 + 2 * vy2 + vy3);
+  hoh.svx += (h / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+  hoh.svy += (h / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+
+  hoh.th1 += h * (hoh.v1 / hoh.r1);
+  hoh.th2 += h * (hoh.v2 / hoh.r2);
+  hoh.tAn += h;
+  const tx = hoh.r2 * Math.cos(hoh.th2), ty = hoh.r2 * Math.sin(hoh.th2);
+  const d2 = Math.hypot(hoh.sx - tx, hoh.sy - ty);
+  if (d2 < hoh.minDist2) hoh.minDist2 = d2;
+
+  hoh.trail.push({ x: hoh.sx, y: hoh.sy });
+  if (hoh.trail.length > 340) hoh.trail.shift();
+}
+
+/* ---------- Rendu cosmique, sphères procédurales & traînées lumineuses ---------- */
+function speedColor(u, darkBg) {
+  u = clamp(u, 0, 1);
+  const st = darkBg
+    ? [[0, [85, 130, 255]], [0.33, [34, 211, 238]], [0.58, [74, 222, 128]], [0.80, [250, 204, 21]], [1, [251, 113, 133]]]
+    : [[0, [29, 78, 216]],  [0.33, [2, 132, 199]],  [0.58, [21, 128, 61]],  [0.80, [180, 83, 9]],   [1, [190, 18, 60]]];
+  let k = 0;
+  while (k < st.length - 2 && u > st[k + 1][0]) k++;
+  const [a, c0] = st[k], [b, c1] = st[k + 1], t = (u - a) / (b - a);
+  return `rgb(${Math.round(c0[0] + (c1[0] - c0[0]) * t)},${Math.round(c0[1] + (c1[1] - c0[1]) * t)},${Math.round(c0[2] + (c1[2] - c0[2]) * t)})`;
+}
+
+function drawCosmosBg(ctx, w, h, darkBg, paperCol) {
+  if (!darkBg) {
+    ctx.fillStyle = paperCol;
+    ctx.fillRect(0, 0, w, h);
+    return;
+  }
+  const key = `${Math.round(w)}|${Math.round(h)}`;
+  if (!starCache.cv || starCache.key !== key) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(10, Math.round(w));
+    cv.height = Math.max(10, Math.round(h));
+    const g = cv.getContext('2d');
+    if (g && g.fillRect) {
+      g.fillStyle = '#020308';
+      g.fillRect(0, 0, cv.width, cv.height);
+      if (g.createRadialGradient) {
+        const gr = g.createRadialGradient(cv.width * 0.45, cv.height * 0.42, 8, cv.width * 0.5, cv.height * 0.5, Math.max(cv.width, cv.height) * 0.72);
+        if (gr && gr.addColorStop) {
+          gr.addColorStop(0, '#080c19');
+          gr.addColorStop(0.55, '#03050c');
+          gr.addColorStop(1, '#010205');
+          g.fillStyle = gr;
+          g.fillRect(0, 0, cv.width, cv.height);
+        }
+      }
+      // Champ d'étoiles fixe déterministe
+      let seed = 421977;
+      const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      const nStars = Math.min(260, Math.max(70, Math.round((cv.width * cv.height) / 3600)));
+      for (let i = 0; i < nStars; i++) {
+        const sx = rnd() * cv.width, sy = rnd() * cv.height;
+        const mag = Math.pow(rnd(), 5), tint = rnd();
+        const col = tint < 0.16 ? '255,212,175' : tint < 0.34 ? '186,230,253' : '241,245,249';
+        g.fillStyle = `rgba(${col},${(0.14 + 0.62 * mag).toFixed(2)})`;
+        g.beginPath();
+        g.arc(sx, sy, 0.55 + 1.15 * mag, 0, TAU);
+        g.fill();
+      }
+    }
+    starCache = { key, cv };
+  }
+  ctx.drawImage(starCache.cv, 0, 0, w, h);
+}
+
+function drawSun(ctx, x, y, r, darkBg) {
+  r = Math.max(5.5, r);
+  ctx.save();
+  if (darkBg && ctx.createRadialGradient) {
+    const g1 = ctx.createRadialGradient(x, y, 0, x, y, r * 6.5);
+    if (g1 && g1.addColorStop) {
+      g1.addColorStop(0, 'rgba(255,232,160,0.62)');
+      g1.addColorStop(0.22, 'rgba(255,180,70,0.24)');
+      g1.addColorStop(0.55, 'rgba(255,120,30,0.06)');
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g1;
+      ctx.beginPath(); ctx.arc(x, y, r * 6.5, 0, TAU); ctx.fill();
+    }
+  }
+  if (ctx.createRadialGradient) {
+    const g2 = ctx.createRadialGradient(x - r * 0.22, y - r * 0.22, 0, x, y, r);
+    if (g2 && g2.addColorStop) {
+      g2.addColorStop(0, '#fffef0');
+      g2.addColorStop(0.58, '#fde047');
+      g2.addColorStop(1, darkBg ? '#f59e0b' : '#d97706');
+      ctx.fillStyle = g2;
+    } else ctx.fillStyle = '#f59e0b';
+  } else ctx.fillStyle = '#f59e0b';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+/* ---------- Planètes procédurales 3D éclairées par le Soleil ---------- */
+function hash3(x, y, z) {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+function noise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const L = (a, b, t) => a + (b - a) * t;
+  return L(
+    L(L(hash3(xi, yi, zi), hash3(xi + 1, yi, zi), u), L(hash3(xi, yi + 1, zi), hash3(xi + 1, yi + 1, zi), u), v),
+    L(L(hash3(xi, yi, zi + 1), hash3(xi + 1, yi, zi + 1), u), L(hash3(xi, yi + 1, zi + 1), hash3(xi + 1, yi + 1, zi + 1), u), v),
+    w
+  );
+}
+function fbm3(x, y, z, oct) {
+  let s = 0, a = 0.5;
+  for (let i = 0; i < oct; i++) { s += a * noise3(x, y, z); x *= 2.02; y *= 2.02; z *= 2.02; a *= 0.5; }
+  return s;
+}
+function mix3(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
+
+function planetAlbedo(nom, x, y, z) {
+  const lat = Math.asin(clamp(z, -1, 1)), lon = Math.atan2(y, x);
+  switch (nom) {
+    case 'terre': {
+      const h = fbm3(x * 2.4 + 1.3, y * 2.4 - 0.7, z * 2.4 + 0.4, 4);
+      let c = h > 0.53
+        ? mix3([48, 128, 66], [168, 150, 102], clamp((h - 0.53) * 4.5, 0, 1))
+        : mix3([18, 52, 132], [38, 106, 192], clamp(h * 1.9, 0, 1));
+      if (Math.abs(lat) > 1.24) c = mix3(c, [242, 246, 252], clamp((Math.abs(lat) - 1.24) * 5, 0, 1));
+      const cl = fbm3(x * 3.4 - 2.1, y * 3.4 + 1.4, z * 3.4 + 4.0, 3);
+      if (cl > 0.59) c = mix3(c, [248, 250, 255], clamp((cl - 0.59) * 3.6, 0, 0.85));
+      return c;
+    }
+    case 'jupiter': {
+      const t = fbm3(x * 2.4, y * 2.4, z * 5.8, 3);
+      const b = 0.5 + 0.5 * Math.sin(lat * 14 + 4.4 * (t - 0.5));
+      let c = mix3([192, 146, 108], [246, 232, 206], b);
+      if (Math.abs(lat) > 0.96) c = mix3(c, [148, 128, 118], 0.55);
+      const dl = (lat + 0.36) / 0.12, dn = (lon - 0.75) / 0.25;
+      const gtr = dl * dl + dn * dn;
+      if (gtr < 1) c = mix3(c, [206, 86, 56], 0.82 * (1 - gtr) + 0.18);
+      return c;
+    }
+    case 'saturne': {
+      const t = fbm3(x * 2, y * 2, z * 4.2, 3);
+      return mix3([202, 178, 130], [244, 228, 182], 0.5 + 0.5 * Math.sin(lat * 16 + t * 2));
+    }
+    case 'venus': {
+      const t = fbm3(x * 2.1 + lat * 2.5, y * 2.1, z * 2.8, 4);
+      return mix3([212, 178, 114], [250, 238, 202], t);
+    }
+    case 'mars': {
+      const t = fbm3(x * 2.8, y * 2.8, z * 2.8, 4);
+      let c = mix3([144, 58, 30], [228, 122, 72], t);
+      if (t < 0.43) c = mix3(c, [88, 44, 30], (0.43 - t) * 2.8);
+      if (Math.abs(lat) > 1.26) c = [242, 242, 248];
+      return c;
+    }
+    case 'mercure': {
+      const t = fbm3(x * 3.8, y * 3.8, z * 3.8, 4);
+      const cr = noise3(x * 11, y * 11, z * 11);
+      return mix3([96, 92, 88], [194, 188, 180], clamp(t * 0.85 + (cr > 0.64 ? 0.25 : 0), 0, 1));
+    }
+    case 'uranus':
+      return mix3([136, 214, 224], [196, 242, 246], 0.5 + 0.5 * Math.sin(lat * 5));
+    case 'neptune': {
+      const t = fbm3(x * 2.2, y * 2.2, z * 5.2, 3);
+      return mix3([46, 78, 205], [108, 152, 248], t);
+    }
+    case 'pluton': {
+      const t = fbm3(x * 3, y * 3, z * 3, 3);
+      return mix3([148, 118, 96], [238, 224, 204], t);
+    }
+    default: return [200, 200, 210];
+  }
+}
+
+function getPlanetSprite(nom, rPx, angSol, darkBg) {
+  const rq = Math.max(4, Math.min(84, Math.round(rPx)));
+  const ka = Math.round(((((angSol % TAU) + TAU) % TAU) / (5 * DEG)));
+  const key = `${nom}|${rq}|${ka}|${darkBg ? 1 : 0}`;
+  if (spriteCache.has(key)) return spriteCache.get(key);
+  if (spriteCache.size > 160) spriteCache.clear();
+
+  const N = 2 * rq + 4;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const g = cv.getContext('2d');
+  if (!g || !g.createImageData) return null;
+  const img = g.createImageData(N, N);
+  const d = img.data;
+  const a = ka * 5 * DEG;
+  const Lx = Math.cos(a), Ly = -Math.sin(a), Lz = 0.28;
+  const ln = Math.hypot(Lx, Ly, Lz);
+  const lx = Lx / ln, ly = Ly / ln, lz = Lz / ln;
+  const incl = nom === 'uranus' ? 1.55 : nom === 'saturne' ? 0.46 : nom === 'terre' ? 0.41 : 0.14;
+  const cI = Math.cos(incl), sI = Math.sin(incl);
+  const atmMap = {
+    terre: [110, 175, 255], venus: [255, 234, 186], jupiter: [255, 224, 190],
+    saturne: [255, 232, 194], uranus: [160, 238, 255], neptune: [115, 165, 255], mars: [255, 162, 120]
+  };
+  const atm = atmMap[nom];
+  const amb = darkBg ? 0.08 : 0.26;
+
+  for (let j = 0; j < N; j++) {
+    const Y = (j + 0.5 - N * 0.5) / rq;
+    for (let i = 0; i < N; i++) {
+      const X = (i + 0.5 - N * 0.5) / rq;
+      const q = X * X + Y * Y;
+      if (q > 1) continue;
+      const Z = Math.sqrt(1 - q);
+      const px = X, py = -Y * cI + Z * sI, pz = Y * sI + Z * cI;
+      const col = planetAlbedo(nom, px, py, pz);
+      const nl = X * lx + Y * ly + Z * lz;
+      const lum = Math.pow(clamp(nl * 1.12 + 0.04, 0, 1), 0.78);
+      let rC = col[0] * (amb + (1 - amb) * lum);
+      let gC = col[1] * (amb + (1 - amb) * lum);
+      let bC = col[2] * (amb + (1 - amb) * lum);
+      if (atm) {
+        const rim = Math.pow(1 - Z, 2.8) * clamp(nl + 0.35, 0, 1) * 0.52;
+        rC += atm[0] * rim; gC += atm[1] * rim; bC += atm[2] * rim;
+      }
+      const al = clamp((1 - Math.sqrt(q)) * rq * 1.6, 0, 1);
+      const k = 4 * (j * N + i);
+      d[k] = clamp(rC, 0, 255); d[k + 1] = clamp(gC, 0, 255);
+      d[k + 2] = clamp(bC, 0, 255); d[k + 3] = Math.round(255 * al);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const res = { cv, half: N * 0.5 };
+  spriteCache.set(key, res);
+  return res;
+}
+
+function drawSaturnRings(ctx, x, y, r, behind, darkBg) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.34);
+  const bands = darkBg
+    ? [[1.25, 1.50, 'rgba(205,186,148,0.48)'], [1.53, 1.94, 'rgba(240,220,176,0.78)'], [2.03, 2.28, 'rgba(214,194,154,0.58)']]
+    : [[1.25, 1.50, 'rgba(150,126,86,0.45)'],  [1.53, 1.94, 'rgba(176,148,98,0.72)'],  [2.03, 2.28, 'rgba(155,130,88,0.52)']];
+  for (const [a, b, col] of bands) {
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(1, (b - a) * r);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 0.5 * (a + b) * r, 0.5 * (a + b) * r * 0.40, 0, behind ? PI : 0, behind ? TAU : PI);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawPlanetSphere(ctx, nom, x, y, r, angSol, darkBg) {
+  r = Math.max(3.2, r);
+  if (nom === 'saturne') drawSaturnRings(ctx, x, y, r, true, darkBg);
+  if (r < 4.5) {
+    ctx.save();
+    ctx.fillStyle = (PLANETES[nom] || PLANETES.terre).coul;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+    ctx.restore();
+  } else {
+    const sp = getPlanetSprite(nom, r, angSol, darkBg);
+    if (sp && sp.cv) {
+      const half = sp.half * (r / Math.max(4, Math.min(84, Math.round(r))));
+      ctx.drawImage(sp.cv, x - half, y - half, 2 * half, 2 * half);
+    } else {
+      ctx.save();
+      ctx.fillStyle = (PLANETES[nom] || PLANETES.terre).coul;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (nom === 'saturne') drawSaturnRings(ctx, x, y, r, false, darkBg);
+}
+
+function drawProbe(ctx, x, y, col, darkBg) {
+  ctx.save();
+  if (darkBg && ctx.createRadialGradient) {
+    ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 14);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.28, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, 14, 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.fillStyle = darkBg ? '#ffffff' : col;
+  ctx.beginPath(); ctx.arc(x, y, darkBg ? 3.2 : 4.2, 0, TAU); ctx.fill();
+  if (!darkBg) {
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function parseSubTokens(txt) {
+  const s = String(txt);
+  const out = [];
+  const re = /_([A-Za-z0-9À-ÿ∞+\-−′]+)/g;
+  let last = 0, m;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > last) out.push({ t: s.slice(last, m.index), sub: false });
+    out.push({ t: m[1], sub: true });
+    last = re.lastIndex;
+  }
+  if (last < s.length) out.push({ t: s.slice(last), sub: false });
+  return out;
+}
+
+function drawTextOutline(ctx, txt, x, y, col, align, size, bold, darkBg) {
+  const sz = size || 12;
+  const wgt = bold ? '700 ' : '500 ';
+  const fMain = `${wgt}${sz}px ${AnimKit.FONT}`;
+  const fSub = `${wgt}${+(sz * 0.74).toFixed(1)}px ${AnimKit.FONT}`;
+  const s = String(txt);
+  ctx.save();
+  ctx.fillStyle = col;
+  if (darkBg) {
+    ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(2,4,10,0.82)'; ctx.lineJoin = 'round';
+  }
+  if (!s.includes('_')) {
+    ctx.font = fMain;
+    ctx.textAlign = align || 'left';
+    if (darkBg) ctx.strokeText(s, x, y);
+    ctx.fillText(s, x, y);
+    ctx.restore();
+    return;
+  }
+  const toks = parseSubTokens(s);
+  let totW = 0;
+  for (const tk of toks) {
+    ctx.font = tk.sub ? fSub : fMain;
+    tk.w = (ctx.measureText(tk.t) && ctx.measureText(tk.t).width) || tk.t.length * sz * 0.55;
+    totW += tk.w;
+  }
+  let curX = align === 'center' ? x - totW * 0.5 : (align === 'right' ? x - totW : x);
+  ctx.textAlign = 'left';
+  for (const tk of toks) {
+    ctx.font = tk.sub ? fSub : fMain;
+    const yy = tk.sub ? y + sz * 0.26 : y;
+    if (darkBg) ctx.strokeText(tk.t, curX, yy);
+    ctx.fillText(tk.t, curX, yy);
+    curX += tk.w;
+  }
+  ctx.restore();
+}
+
+function drawArrow(ctx, x1, y1, x2, y2, col, lw, label, darkBg, offset) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  if (len < 3) return;
+  const an = Math.atan2(dy, dx), hl = Math.min(11, len * 0.38);
+  ctx.save();
+  ctx.strokeStyle = col; ctx.fillStyle = col;
+  ctx.lineWidth = lw || 2.4; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2 - hl * 0.65 * Math.cos(an), y2 - hl * 0.65 * Math.sin(an));
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - hl * Math.cos(an - 0.38), y2 - hl * Math.sin(an - 0.38));
+  ctx.lineTo(x2 - hl * Math.cos(an + 0.38), y2 - hl * Math.sin(an + 0.38));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  if (label) {
+    const d = offset || 13;
+    drawTextOutline(ctx, label, x2 + d * Math.cos(an + 0.45), y2 + d * Math.sin(an + 0.45) + 4, col, 'center', 12.5, true, darkBg);
+  }
+}
+
+function drawCircleDash(ctx, x, y, r, col, dash, fillCol) {
+  if (!(r > 1)) return;
+  ctx.save();
+  if (fillCol) { ctx.fillStyle = fillCol; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+  ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+  if (dash) ctx.setLineDash(dash);
+  ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+
+function drawSpeedTrace(ctx, R, tNow, projFn, vitFn, darkBg) {
+  let vmin = 1e9, vmax = 0;
+  for (let i = 0; i < R.n; i += 2) {
+    const v = vitFn(i);
+    if (v < vmin) vmin = v;
+    if (v > vmax) vmax = v;
+  }
+  const span = Math.max(0.5, vmax - vmin);
+  ctx.save();
+  ctx.lineCap = 'round';
+  let prev = null;
+  for (let i = 0; i < R.n; i++) {
+    const a = projFn(i);
+    if (!prev) { prev = a; continue; }
+    if (Math.abs(a[0] - prev[0]) + Math.abs(a[1] - prev[1]) > 1.2 || i === R.n - 1) {
+      const past = R.T[i] <= tNow;
+      const u = (vitFn(i) - vmin) / span;
+      ctx.strokeStyle = speedColor(u, darkBg);
+      ctx.globalAlpha = past ? (darkBg ? 0.96 : 0.92) : (darkBg ? 0.25 : 0.28);
+      ctx.lineWidth = past ? 2.8 : 1.5;
+      ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(a[0], a[1]); ctx.stroke();
+      prev = a;
+    }
+  }
+  ctx.restore();
+  return [vmin, vmax];
+}
+
+function drawSpeedBar(ctx, x, y, w, vmin, vmax, title, darkBg) {
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.72)' : 'rgba(255,255,255,0.88)';
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.14)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x - 8, y - 19, w + 16, 42, 8); else ctx.rect(x - 8, y - 19, w + 16, 42);
+  ctx.fill(); ctx.stroke();
+  const nStep = 40;
+  for (let i = 0; i < nStep; i++) {
+    ctx.fillStyle = speedColor(i / (nStep - 1), darkBg);
+    ctx.fillRect(x + (i / nStep) * w, y, w / nStep + 0.8, 7);
+  }
+  const ink = darkBg ? '#e2e8f0' : '#1e293b';
+  const ink2 = darkBg ? '#94a3b8' : '#475569';
+  drawTextOutline(ctx, title, x, y - 6, ink, 'left', 11.5, true, darkBg);
+  drawTextOutline(ctx, `${FM.fix(vmin, 1)} km/s`, x, y + 19, ink2, 'left', 11, false, darkBg);
+  drawTextOutline(ctx, `${FM.fix(vmax, 1)} km/s`, x + w, y + 19, ink2, 'right', 11, false, darkBg);
+  ctx.restore();
+}
+
+function drawCounterBox(ctx, cx, y, mainTxt, subTxt, accent, darkBg) {
+  const bw = 276, bh = 46;
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.78)' : 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(cx - bw * 0.5, y - 22, bw, bh, 9); else ctx.rect(cx - bw * 0.5, y - 22, bw, bh);
+  ctx.fill();
+  ctx.globalAlpha = 0.6; ctx.stroke(); ctx.globalAlpha = 1;
+  drawTextOutline(ctx, mainTxt, cx, y - 1, accent, 'center', 17, true, darkBg);
+  drawTextOutline(ctx, subTxt, cx, y + 17, darkBg ? '#cbd5e1' : '#475569', 'center', 11.5, false, darkBg);
+  ctx.restore();
+}
+
+function drawCometTrail(ctx, pts, col, sx, sy, darkBg) {
+  const n = pts.length;
+  if (n < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const nSlices = Math.min(24, n - 1);
+  if (darkBg) ctx.globalCompositeOperation = 'screen';
+  for (let s = 0; s < nSlices; s++) {
+    const i0 = Math.floor((s * (n - 1)) / nSlices);
+    const i1 = Math.floor(((s + 1) * (n - 1)) / nSlices);
+    if (i1 <= i0) continue;
+    const u = (s + 0.5) / nSlices;
+    ctx.beginPath();
+    ctx.moveTo(sx(pts[i0].x), sy(pts[i0].y));
+    for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(sx(pts[i].x), sy(pts[i].y));
+    if (darkBg) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 4.2 + 5.5 * u;
+      ctx.globalAlpha = 0.04 + 0.14 * u * u;
+      ctx.stroke();
+      ctx.lineWidth = 1.4 + 1.8 * u;
+      ctx.globalAlpha = 0.14 + 0.80 * u;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.4 + 1.8 * u;
+      ctx.globalAlpha = 0.18 + 0.78 * u;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/* ---------- Onglet 1 : Survol & référentiels ---------- */
+function drawTabFlyby(A, ctx, w, h, P, darkBg) {
+  const R = TRAJ, S = R.S, O = R.O, p = S.p;
+  const colV = darkBg ? '#38bdf8' : '#0284c7';
+  const colVr = darkBg ? '#f472b6' : '#db2777';
+  const colVp = darkBg ? '#fbbf24' : '#b45309';
+  const zoom = P.zoom || 1, panX = P.panX || 0, panY = P.panY || 0;
+  const kVec = 2.6 * Math.min(w, h) / 620;
+  const q0 = posPlanetCirc(0, O), qt = posPlanetCirc(flyT, O), e = flybyState(flyT);
+  const E = flybyEnergies(flyT);
+
+  if (A.p.flyView === 'split') {
+    const w2 = w * 0.5;
+    const L = flybyCloseScale() / zoom;
+    const s = 0.44 * Math.min(w2, h - 96) / L;
+
+    for (const side of [0, 1]) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(side * w2, 0, w2, h); ctx.clip();
+      const ox = side * w2 + w2 * 0.5 + panX * 0.5;
+      const oy = (h - 62) * 0.5 + 14 + panY * 0.5;
+      const proj = side === 0
+        ? (x, y) => [ox + (x - q0[0]) * s, oy - (y - q0[1]) * s]
+        : (x, y) => [ox + x * s, oy - y * s];
+
+      if (A.p.showGrid) {
+        ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.10)' : A.C.grid;
+        ctx.lineWidth = 1;
+        const stepG = L * 0.5;
+        for (let g = -3; g <= 3; g++) {
+          const [gx] = proj(side === 0 ? q0[0] + g * stepG : g * stepG, 0);
+          const [, gy] = proj(0, side === 0 ? q0[1] + g * stepG : g * stepG);
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.moveTo(side * w2, gy); ctx.lineTo((side + 1) * w2, gy); ctx.stroke();
+        }
+      }
+
+      // Trajectoire de la planète (côté héliocentrique)
+      if (side === 0) {
+        ctx.save();
+        ctx.setLineDash([4, 6]);
+        ctx.strokeStyle = darkBg ? 'rgba(251,191,36,0.42)' : 'rgba(180,83,9,0.42)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let k = 0; k <= 120; k++) {
+          const tt = R.t0 + (R.t1 - R.t0) * (k / 120);
+          const q = posPlanetCirc(tt, O), pt = proj(q[0], q[1]);
+          k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Coniques raccordées en pointillé doré (côté planète : hyperbole pure ; côté Soleil : arcs képlériens)
+      if (A.p.showConics) {
+        ctx.save();
+        ctx.setLineDash([6, 5]);
+        ctx.strokeStyle = colVp;
+        ctx.lineWidth = 1.5;
+        if (side === 0) {
+          for (const arc of [R.pc.av, R.pc.ap]) {
+            ctx.beginPath();
+            for (let k = 0; k < arc.length; k++) {
+              const pt = proj(arc[k][1], arc[k][2]);
+              k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+            }
+            ctx.stroke();
+          }
+        } else {
+          const pHyp = S.rp * (1 + S.e), nuMax = Math.acos(-1 / S.e) * 0.992;
+          const ang0 = Math.atan2(S.rpd[1], S.rpd[0]);
+          ctx.beginPath();
+          let started = false;
+          for (let k = 0; k <= 140; k++) {
+            const nu = -nuMax + 2 * nuMax * (k / 140);
+            const rH = pHyp / (1 + S.e * Math.cos(nu));
+            if (rH > L * 2.5) continue;
+            const pt = proj(rH * Math.cos(ang0 + S.s * nu), rH * Math.sin(ang0 + S.s * nu));
+            if (!started) { ctx.moveTo(pt[0], pt[1]); started = true; } else ctx.lineTo(pt[0], pt[1]);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Trajectoire colorée par vitesse
+      drawSpeedTrace(
+        ctx, R, flyT,
+        side === 0
+          ? i => proj(R.X[i], R.Y[i])
+          : i => { const q = posPlanetCirc(R.T[i], O); return proj(R.X[i] - q[0], R.Y[i] - q[1]); },
+        side === 0
+          ? i => Math.hypot(R.VX[i], R.VY[i])
+          : i => { const q = posPlanetCirc(R.T[i], O); return Math.hypot(R.VX[i] - q[2], R.VY[i] - q[3]); },
+        darkBg
+      );
+
+      // Planète + sphère d'influence
+      const pp = side === 0 ? proj(qt[0], qt[1]) : proj(0, 0);
+      if (A.p.showZones) {
+        drawCircleDash(ctx, pp[0], pp[1], R.Z.laplace * s, darkBg ? 'rgba(251,113,133,0.68)' : 'rgba(190,18,60,0.55)', [7, 5], darkBg ? 'rgba(251,113,133,0.04)' : null);
+      }
+      const angSol = Math.atan2(-qt[1], -qt[0]);
+      drawPlanetSphere(ctx, A.p.planete, pp[0], pp[1], Math.max(p.R * s, 7.5), angSol, darkBg);
+
+      // Sonde & vecteurs
+      const sp = side === 0 ? proj(e[0], e[1]) : proj(e[0] - qt[0], e[1] - qt[1]);
+      if (A.p.showVec) {
+        if (side === 0) {
+          drawArrow(ctx, pp[0], pp[1], pp[0] + qt[2] * kVec, pp[1] - qt[3] * kVec, colVp, 2.5, 'V_P', darkBg, 13);
+          drawArrow(ctx, sp[0], sp[1], sp[0] + e[2] * kVec, sp[1] - e[3] * kVec, colV, 2.5, 'v', darkBg, 13);
+        } else {
+          drawArrow(ctx, sp[0], sp[1], sp[0] + (e[2] - qt[2]) * kVec, sp[1] - (e[3] - qt[3]) * kVec, colVr, 2.5, 'v′', darkBg, 13);
+        }
+      }
+      drawProbe(ctx, sp[0], sp[1], side === 0 ? colV : colVr, darkBg);
+      ctx.restore();
+    }
+
+    // Séparateur central + en-têtes + compteurs
+    ctx.save();
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.28)' : A.C.rule;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(w2, 0); ctx.lineTo(w2, h); ctx.stroke();
+    drawTextOutline(ctx, 'Référentiel héliocentrique (Soleil)', w2 * 0.5, 24, colV, 'center', 13.5, true, darkBg);
+    drawTextOutline(ctx, `Référentiel de ${p.nom} (translation)`, w2 * 1.5, 24, colVr, 'center', 13.5, true, darkBg);
+    drawCounterBox(ctx, w2 * 0.5, h - 34, `‖v‖ = ${FM.fix(E.v, 2)} km/s`, `entrée ${FM.fix(S.Vmin, 1)} → sortie ${FM.fix(S.Vout, 1)} km/s (ΔV = ${S.gain >= 0 ? '+' : ''}${FM.fix(S.gain, 1)})`, colV, darkBg);
+    drawCounterBox(ctx, w2 * 1.5, h - 34, `‖v′‖ = ${FM.fix(E.vr, 2)} km/s`, `v_∞ = ${FM.fix(S.vInf, 1)} km/s conservée · δ = ${FM.fix(S.deltaDeg, 1)}°`, colVr, darkBg);
+    ctx.restore();
+  } else if (A.p.flyView === 'systeme') {
+    // Vue Système solaire (héliocentrique ou référentiel tournant avec la planète)
+    const rotFrame = !!A.p.rotFrame;
+    const rotP = (x, y, t) => {
+      if (!rotFrame) return [x, y];
+      const c = Math.cos(-O.w * t), s = Math.sin(-O.w * t);
+      return [x * c - y * s, x * s + y * c];
+    };
+    const s = 0.42 * Math.min(w, h) / O.a * zoom;
+    const ox = w * 0.5 + panX, oy = h * 0.5 + panY;
+    const proj = (x, y) => [ox + x * s, oy - y * s];
+
+    // Orbite circulaire de la planète
+    drawCircleDash(ctx, ox, oy, O.a * s, darkBg ? 'rgba(148,163,184,0.22)' : 'rgba(15,23,42,0.18)');
+    drawSun(ctx, ox, oy, Math.max(696000 * s, 9), darkBg);
+
+    // Coniques raccordées
+    if (A.p.showConics) {
+      ctx.save();
+      ctx.setLineDash([6, 5]); ctx.strokeStyle = colVp; ctx.lineWidth = 1.6;
+      for (const arc of [R.pc.av, R.pc.ap]) {
+        ctx.beginPath();
+        for (let k = 0; k < arc.length; k++) {
+          const qp = rotP(arc[k][1], arc[k][2], arc[k][0]), pt = proj(qp[0], qp[1]);
+          k ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const [vmin, vmax] = drawSpeedTrace(
+      ctx, R, flyT,
+      i => { const q = rotP(R.X[i], R.Y[i], R.T[i]); return proj(q[0], q[1]); },
+      i => Math.hypot(R.VX[i], R.VY[i]),
+      darkBg
+    );
+
+    const qp = rotP(qt[0], qt[1], flyT), pp = proj(qp[0], qp[1]);
+    if (A.p.showZones) {
+      drawCircleDash(ctx, pp[0], pp[1], R.Z.hill * s, darkBg ? 'rgba(167,139,250,0.52)' : 'rgba(109,40,217,0.45)', [3, 5]);
+      drawCircleDash(ctx, pp[0], pp[1], R.Z.laplace * s, darkBg ? 'rgba(251,113,133,0.82)' : 'rgba(190,18,60,0.72)', [8, 5], darkBg ? 'rgba(251,113,133,0.06)' : null);
+    }
+    const rPlan = Math.max(p.R * s, 8.5);
+    drawPlanetSphere(ctx, A.p.planete, pp[0], pp[1], rPlan, Math.atan2(-qp[1], -qp[0]), darkBg);
+    drawTextOutline(ctx, p.nom, pp[0], pp[1] + rPlan + 14, darkBg ? '#f8fafc' : A.C.ink, 'center', 12, true, darkBg);
+
+    const ep = rotP(e[0], e[1], flyT), sp = proj(ep[0], ep[1]);
+    if (A.p.showVec && !rotFrame) {
+      drawArrow(ctx, pp[0], pp[1], pp[0] + qt[2] * kVec, pp[1] - qt[3] * kVec, colVp, 2.5, 'V_P', darkBg, 13);
+      drawArrow(ctx, sp[0], sp[1], sp[0] + e[2] * kVec, sp[1] - e[3] * kVec, colV, 2.5, 'v', darkBg, 13);
+    }
+    drawProbe(ctx, sp[0], sp[1], colV, darkBg);
+
+    drawTextOutline(ctx, rotFrame ? `Référentiel tournant avec ${p.nom} (non galiléen)` : `Système solaire — survol de ${p.nom} (${FM.fix(p.a, 2)} UA)`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `t = ${flyT >= 0 ? '+' : '−'}${FM.fix(Math.abs(flyT) / JOUR, Math.abs(flyT) < 5 * JOUR ? 1 : 0)} j · ‖v‖ = ${FM.fix(E.v, 2)} km/s · ‖v′‖ = ${FM.fix(E.vr, 2)} km/s`, 16, 43, colV, 'left', 12, false, darkBg);
+    drawSpeedBar(ctx, 18, h - 38, Math.min(220, w * 0.34), vmin, vmax, 'vitesse héliocentrique', darkBg);
+  } else {
+    // Vue Planète fixe seule (zoom hyperbole + asymptotes + angle δ)
+    const L = flybyCloseScale() * 0.72 / zoom;
+    const s = 0.44 * Math.min(w, h) / L;
+    const ox = w * 0.5 + panX, oy = h * 0.5 + panY;
+    const proj = (x, y) => [ox + x * s, oy - y * s];
+
+    if (A.p.showZones) {
+      drawCircleDash(ctx, ox, oy, R.Z.laplace * s, darkBg ? 'rgba(251,113,133,0.68)' : 'rgba(190,18,60,0.55)', [8, 5]);
+    }
+    // Asymptotes théoriques
+    ctx.save();
+    ctx.setLineDash([4, 5]); ctx.strokeStyle = darkBg ? 'rgba(244,114,182,0.38)' : 'rgba(219,39,119,0.35)'; ctx.lineWidth = 1.2;
+    const lenA = L * 1.1;
+    for (const [ux, uy] of [[-S.uin[0], -S.uin[1]], [S.uout[0], S.uout[1]]]) {
+      const a0 = proj(0, 0), a1 = proj(ux * lenA, uy * lenA);
+      ctx.beginPath(); ctx.moveTo(a0[0], a0[1]); ctx.lineTo(a1[0], a1[1]); ctx.stroke();
+    }
+    ctx.restore();
+
+    const [vmin, vmax] = drawSpeedTrace(
+      ctx, R, flyT,
+      i => { const q = posPlanetCirc(R.T[i], O); return proj(R.X[i] - q[0], R.Y[i] - q[1]); },
+      i => { const q = posPlanetCirc(R.T[i], O); return Math.hypot(R.VX[i] - q[2], R.VY[i] - q[3]); },
+      darkBg
+    );
+    const rPlan = Math.max(p.R * s, 9);
+    drawPlanetSphere(ctx, A.p.planete, ox, oy, rPlan, Math.atan2(-qt[1], -qt[0]), darkBg);
+
+    const sp = proj(e[0] - qt[0], e[1] - qt[1]);
+    if (A.p.showVec) {
+      drawArrow(ctx, sp[0], sp[1], sp[0] + (e[2] - qt[2]) * kVec, sp[1] - (e[3] - qt[3]) * kVec, colVr, 2.6, 'v′', darkBg, 13);
+    }
+    drawProbe(ctx, sp[0], sp[1], colVr, darkBg);
+
+    drawTextOutline(ctx, `Référentiel de ${p.nom} : hyperbole symétrique (δ = ${FM.fix(S.deltaDeg, 1)}°)`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `r_p = ${FM.fix(S.rpR, 2)} R_P · e = ${FM.fix(S.e, 2)} · ‖v′‖ = ${FM.fix(E.vr, 2)} km/s (v_∞ = ${FM.fix(S.vInf, 1)} km/s)`, 16, 43, colVr, 'left', 12, false, darkBg);
+    drawSpeedBar(ctx, 18, h - 38, Math.min(220, w * 0.34), vmin, vmax, `vitesse / ${p.nom}`, darkBg);
+  }
+}
+
+/* ---------- Onglet 2 : Hodographe & Zones d'influence ---------- */
+function drawRacketInset(ctx, x0, y0, w, h, darkBg) {
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.82)' : 'rgba(255,255,255,0.92)';
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.16)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x0, y0, w, h, 10); else ctx.rect(x0, y0, w, h);
+  ctx.fill(); ctx.stroke();
+
+  const colV = darkBg ? '#38bdf8' : '#0284c7';
+  const colVp = darkBg ? '#fbbf24' : '#b45309';
+  const colVr = darkBg ? '#f472b6' : '#db2777';
+  drawTextOutline(ctx, 'Analogie : balle & raquette en mouvement', x0 + 10, y0 + 18, darkBg ? '#f8fafc' : '#0f172a', 'left', 12, true, darkBg);
+
+  const U = 2.0, v0 = 5.0, tc = 1.6, t = tRaq;
+  const xs = x => x0 + 16 + ((x + 1.5) / 18.5) * (w - 32);
+  const yb = y0 + 54;
+  const xr = 6 + U * (t - tc);
+  const xb = t < tc ? 6 + v0 * (tc - t) : 6 + (v0 + 2 * U) * (t - tc);
+
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.25)' : 'rgba(15,23,42,0.15)';
+  ctx.beginPath(); ctx.moveTo(x0 + 12, yb + 15); ctx.lineTo(x0 + w - 12, yb + 15); ctx.stroke();
+
+  ctx.fillStyle = colVp;
+  ctx.fillRect(xs(xr) - 6, yb - 16, 6, 30);
+  if (xb < 16.5) {
+    ctx.fillStyle = colV;
+    ctx.beginPath(); ctx.arc(xs(xb), yb, 5.5, 0, TAU); ctx.fill();
+  }
+  drawTextOutline(ctx, 'repère raquette : 7 m/s avant et après', x0 + 10, y0 + 88, colVr, 'left', 11, false, darkBg);
+  drawTextOutline(ctx, 'repère sol : 5 m/s → 5 + 2×2 = 9 m/s', x0 + 10, y0 + 104, colV, 'left', 11, false, darkBg);
+  ctx.restore();
+}
+
+function getZoneMapCanvas(plKey, w, h, L, s, darkBg) {
+  const key = `${plKey}|${Math.round(w)}|${Math.round(h)}|${Math.round(s * 1e9)}|${darkBg ? 1 : 0}`;
+  if (zoneCache.cv && zoneCache.key === key) return zoneCache.cv;
+  const n = 150;
+  const cv = zoneCache.cv || document.createElement('canvas');
+  cv.width = cv.height = n;
+  const g = cv.getContext('2d');
+  if (!g || !g.createImageData) return null;
+  const img = g.createImageData(n, n), d = img.data;
+  const O = orbitOf(plKey), p = O.p;
+  for (let j = 0; j < n; j++) {
+    const y = (0.5 - j / n) * 2 * L * 1.05;
+    for (let i = 0; i < n; i++) {
+      const x = (i / n - 0.5) * 2 * L * 1.05;
+      const d2 = x * x + y * y + 1, r2 = (O.a + x) * (O.a + x) + y * y + 1;
+      const rap = (p.mu / d2) / (MU_S / r2);
+      const u = clamp((Math.log10(rap) + 2) / 4, 0, 1);
+      const col = u > 0.5
+        ? [Math.round(240 * (u - 0.5) * 2), Math.round(70 * (1 - u)), Math.round(100 * (1 - u))]
+        : [Math.round(35 * u), Math.round(50 + 130 * u), Math.round(145 + 110 * u)];
+      const k = 4 * (j * n + i);
+      d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2];
+      d[k + 3] = darkBg ? 74 : 46;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  zoneCache = { key, cv };
+  return cv;
+}
+
+function drawTabAnalysis(A, ctx, w, h, P, darkBg) {
+  const R = TRAJ, S = R.S, O = R.O, p = S.p, Z = R.Z;
+  const colV = darkBg ? '#38bdf8' : '#0284c7';
+  const colVr = darkBg ? '#f472b6' : '#db2777';
+  const colVp = darkBg ? '#fbbf24' : '#b45309';
+  const colDv = darkBg ? '#4ade80' : '#15803d';
+
+  if (A.p.anView === 'hodo') {
+    // Diagramme vectoriel v = V_P + v' (V_P horizontal vers la droite)
+    const cands = [
+      [0, 0], S.vin, S.vout, S.Vh,
+      [S.Vh[0] + S.vInf, S.Vh[1]], [S.Vh[0] - S.vInf, S.Vh[1]],
+      [S.Vh[0], S.Vh[1] + S.vInf], [S.Vh[0], S.Vh[1] - S.vInf]
+    ];
+    let xa = 1e9, xb = -1e9, ya = 1e9, yb = -1e9;
+    for (const v of cands) {
+      xa = Math.min(xa, v[1]); xb = Math.max(xb, v[1]);
+      ya = Math.min(ya, v[0]); yb = Math.max(yb, v[0]);
+    }
+    const padBot = 132, padTop = 58;
+    const wAv = Math.max(120, w - 64), hAv = Math.max(120, h - padTop - padBot);
+    const k = Math.min(wAv / Math.max(1, xb - xa), hAv / Math.max(1, yb - ya)) * 0.88 * (P.zoom || 1);
+    const ox = 32 + (wAv - (xb - xa) * k) * 0.5 - xa * k + (P.panX || 0);
+    const oy = padTop + (hAv - (yb - ya) * k) * 0.5 + yb * k + (P.panY || 0);
+    const pt = v => [ox + v[1] * k, oy - v[0] * k];
+
+    const O0 = pt([0, 0]), A0 = pt(S.vin), B0 = pt(S.vout), Vt = pt(S.Vh);
+
+    // Cercle des vitesses relatives de norme v_inf
+    drawCircleDash(ctx, Vt[0], Vt[1], S.vInf * k, darkBg ? 'rgba(244,114,182,0.58)' : 'rgba(219,39,119,0.52)', [6, 5], darkBg ? 'rgba(244,114,182,0.05)' : 'rgba(219,39,119,0.04)');
+
+    // Trace exacte de la vitesse instantanée de la sonde (tournée pour fixer V_P)
+    ctx.save();
+    ctx.strokeStyle = darkBg ? 'rgba(226,232,240,0.34)' : 'rgba(15,23,42,0.28)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    let first = true;
+    for (let i = 0; i < R.n; i++) {
+      if (R.T[i] > flyT) break;
+      const cc = Math.cos(-O.w * R.T[i]), ss = Math.sin(-O.w * R.T[i]);
+      const q = pt([R.VX[i] * cc - R.VY[i] * ss, R.VX[i] * ss + R.VY[i] * cc]);
+      if (first) { ctx.moveTo(q[0], q[1]); first = false; } else ctx.lineTo(q[0], q[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    drawArrow(ctx, O0[0], O0[1], Vt[0], Vt[1], colVp, 3.2, 'V_P', darkBg, 16);
+    drawArrow(ctx, Vt[0], Vt[1], A0[0], A0[1], darkBg ? 'rgba(244,114,182,0.72)' : 'rgba(219,39,119,0.68)', 2.3, 'v′₋', darkBg, 14);
+    drawArrow(ctx, Vt[0], Vt[1], B0[0], B0[1], colVr, 2.9, 'v′₊', darkBg, 14);
+    drawArrow(ctx, O0[0], O0[1], A0[0], A0[1], darkBg ? 'rgba(56,189,248,0.58)' : 'rgba(2,132,199,0.55)', 2.3, 'v₋', darkBg, 14);
+    drawArrow(ctx, O0[0], O0[1], B0[0], B0[1], colV, 3.2, 'v₊', darkBg, 14);
+    drawArrow(ctx, A0[0], A0[1], B0[0], B0[1], colDv, 2.2, 'Δv', darkBg, 14);
+
+    // Arc d'angle δ
+    const a1 = Math.atan2(A0[1] - Vt[1], A0[0] - Vt[0]);
+    const a2 = Math.atan2(B0[1] - Vt[1], B0[0] - Vt[0]);
+    const diffA = (((a2 - a1 + 3 * PI) % TAU) - PI);
+    ctx.save();
+    ctx.strokeStyle = darkBg ? '#f8fafc' : '#0f172a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(Vt[0], Vt[1], S.vInf * k * 0.34, a1, a2, diffA < 0); ctx.stroke();
+    const am = a1 + diffA * 0.5;
+    drawTextOutline(ctx, `δ = ${FM.fix(S.deltaDeg, 0)}°`, Vt[0] + S.vInf * k * 0.50 * Math.cos(am), Vt[1] + S.vInf * k * 0.50 * Math.sin(am) + 4, darkBg ? '#f8fafc' : '#0f172a', 'center', 12, true, darkBg);
+    ctx.restore();
+
+    // Point courant exact
+    const e = flybyState(flyT), cc = Math.cos(-O.w * flyT), ss = Math.sin(-O.w * flyT);
+    const Cc = pt([e[2] * cc - e[3] * ss, e[2] * ss + e[3] * cc]);
+    ctx.save();
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = darkBg ? 'rgba(255,255,255,0.65)' : 'rgba(15,23,42,0.45)';
+    ctx.beginPath(); ctx.moveTo(Vt[0], Vt[1]); ctx.lineTo(Cc[0], Cc[1]); ctx.stroke();
+    ctx.restore();
+    drawProbe(ctx, Cc[0], Cc[1], '#f8fafc', darkBg);
+
+    drawTextOutline(ctx, `Hodographe des vitesses : v = V_P + v′ (${p.nom})`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `‖Δv‖ = 2 v_∞ sin(δ/2) = ${FM.fix(S.dvNorm, 2)} km/s · recul de ${p.nom} (sonde 800 kg) : ${S.recoil.toExponential(1)} m/s`, 16, 42, colDv, 'left', 12, false, darkBg);
+
+    drawRacketInset(ctx, 14, h - 124, Math.min(274, w - 28), 114, darkBg);
+  } else {
+    // Carte des zones d'influence autour de la planète (Soleil à gauche)
+    const L = 1.65 * Z.hill / (P.zoom || 1);
+    const s = 0.45 * Math.min(w, h) / L;
+    const cx = w * 0.5 + (P.panX || 0), cy = h * 0.5 + (P.panY || 0);
+    const proj = (x, y) => [cx + x * s, cy - y * s];
+
+    const zcv = getZoneMapCanvas(A.p.planete, w, h, L, s, darkBg);
+    if (zcv) {
+      const half = L * 1.05 * s;
+      ctx.drawImage(zcv, cx - half, cy - half, 2 * half, 2 * half);
+    }
+
+    drawSpeedTrace(
+      ctx, R, flyT,
+      i => {
+        const q = posPlanetCirc(R.T[i], O), a = -O.w * R.T[i];
+        const dx = R.X[i] - q[0], dy = R.Y[i] - q[1];
+        return proj(dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a));
+      },
+      i => { const q = posPlanetCirc(R.T[i], O); return Math.hypot(R.VX[i] - q[2], R.VY[i] - q[3]); },
+      darkBg
+    );
+
+    if (A.p.showConics) {
+      ctx.save(); ctx.setLineDash([6, 5]); ctx.strokeStyle = colVp; ctx.lineWidth = 1.6;
+      const pHyp = S.rp * (1 + S.e), nuMax = Math.acos(-1 / S.e) * 0.994;
+      const ang0 = Math.atan2(S.rpd[1], S.rpd[0]);
+      ctx.beginPath(); let st = false;
+      for (let k = 0; k <= 160; k++) {
+        const nu = -nuMax + 2 * nuMax * (k / 160), rH = pHyp / (1 + S.e * Math.cos(nu));
+        if (rH > Z.hill * 1.3) continue;
+        const pt = proj(rH * Math.cos(ang0 + S.s * nu), rH * Math.sin(ang0 + S.s * nu));
+        if (!st) { ctx.moveTo(pt[0], pt[1]); st = true; } else ctx.lineTo(pt[0], pt[1]);
+      }
+      ctx.stroke(); ctx.restore();
+    }
+
+    const rings = [
+      [Z.hill,    'Sphère de Hill',              darkBg ? '#a78bfa' : '#6d28d9', [3, 5]],
+      [Z.laplace, 'Sphère d’influence (Laplace)', darkBg ? '#fb7185' : '#be123c', [8, 5]],
+      [Z.egal,    'Attractions égales',          darkBg ? '#38bdf8' : '#0284c7', [2, 3]]
+    ];
+    for (const [rad, lbl, col, dash] of rings) {
+      drawCircleDash(ctx, cx, cy, rad * s, col, dash);
+      if (rad * s > 18 && rad * s < Math.min(w, h) * 0.49) {
+        drawTextOutline(ctx, lbl, cx + rad * s * 0.71 + 4, cy - rad * s * 0.71 - 3, col, 'left', 11.5, true, darkBg);
+      }
+    }
+    drawPlanetSphere(ctx, A.p.planete, cx, cy, Math.max(p.R * s, 6.5), PI, darkBg);
+    const e = flybyState(flyT), q = posPlanetCirc(flyT, O), a = -O.w * flyT;
+    const dx = e[0] - q[0], dy = e[1] - q[1];
+    const sp = proj(dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a));
+    drawProbe(ctx, sp[0], sp[1], colVr, darkBg);
+
+    drawTextOutline(ctx, `Zones d’influence de ${p.nom} (rouge : planète · bleu : Soleil)`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14, true, darkBg);
+    drawTextOutline(ctx, `Laplace : ${fmtInt(Z.laplace / 1000)} × 10³ km (${fmtInt(Z.laplace / p.R)} R_P) · traversée ≈ ${FM.fix(2 * Z.laplace / (S.vInf * JOUR), 1)} j`, 16, 43, darkBg ? '#fda4af' : '#be123c', 'left', 12, false, darkBg);
+    drawTextOutline(ctx, '← vers le Soleil', 16, cy - 8, colVp, 'left', 12, true, darkBg);
+  }
+}
+
+/* ---------- Onglet 3 : Missions spatiales réelles ---------- */
+function drawTabMissions(A, ctx, w, h, P, darkBg) {
+  const m = MS;
+  const hBar = 92;
+  const useSqrt = !!A.p.sqrtScale && m.rMax > 2.2;
+  const rLim = useSqrt ? Math.sqrt(m.rMax * 1.08) : m.rMax * 1.08;
+  const R0 = 0.42 * Math.min(w, h - hBar - 44) * (P.zoom || 1);
+  const cx = w * 0.5 + (P.panX || 0);
+  const cy = (h - hBar) * 0.5 + 24 + (P.panY || 0);
+  const proj = (x, y) => {
+    const r = Math.hypot(x, y) || 1e-9;
+    const rr = useSqrt ? Math.sqrt(r) : r;
+    const k = (rr / rLim) * R0 / r;
+    return [cx + x * k, cy - y * k];
+  };
+
+  // Soleil
+  drawSun(ctx, cx, cy, useSqrt ? 7.5 : Math.max(7.5, 0.012 / rLim * R0), darkBg);
+
+  // Orbites et planètes à la date courante misJd
+  for (const c of m.corps) {
+    ctx.save();
+    ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.16)' : 'rgba(15,23,42,0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    const per = c === 'comete' ? 2350 : 365.25 * Math.pow(ELEM[c][0][0], 1.5);
+    for (let k = 0; k <= 180; k++) {
+      const q = posAstreJD(c, misJd + per * (k / 180)), a = proj(q[0], q[1]);
+      k ? ctx.lineTo(a[0], a[1]) : ctx.moveTo(a[0], a[1]);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    const q = posAstreJD(c, misJd), a = proj(q[0], q[1]);
+    if (c === 'comete') {
+      ctx.save();
+      ctx.fillStyle = darkBg ? '#e2e8f0' : '#475569';
+      ctx.beginPath(); ctx.arc(a[0], a[1], 3.2, 0, TAU); ctx.fill();
+      ctx.restore();
+      drawTextOutline(ctx, '67P', a[0] + 7, a[1] - 5, darkBg ? '#cbd5e1' : '#334155', 'left', 11.5, true, darkBg);
+    } else {
+      const rr = (c === 'jupiter' || c === 'saturne') ? 8.5 : (c === 'uranus' || c === 'neptune') ? 7 : 5.5;
+      drawPlanetSphere(ctx, c, a[0], a[1], rr, Math.atan2(-q[1], -q[0]), darkBg);
+      const isFlybyBody = m.evts.some(ev => ev.corps === c);
+      if (isFlybyBody || m.rMax < 6 || c === 'terre') {
+        drawTextOutline(ctx, PLANETES[c].nom, a[0] + rr + 4, a[1] - rr + 2, darkBg ? 'rgba(241,245,249,0.86)' : '#1e293b', 'left', 11.5, false, darkBg);
+      }
+    }
+  }
+
+  // Trajectoire : futur en pointillés, passé coloré selon la vitesse héliocentrique
+  const pts = m.pts;
+  const [px, py, vcour, ic] = missionStateAt(m, misJd);
+  const vSpan = Math.max(1, m.vMax - m.vMin);
+
+  ctx.save();
+  ctx.setLineDash([3, 5]);
+  ctx.strokeStyle = darkBg ? 'rgba(226,232,240,0.22)' : 'rgba(15,23,42,0.20)';
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  for (let i = ic; i < pts.length; i++) {
+    const a = proj(pts[i][1], pts[i][2]);
+    i === ic ? ctx.moveTo(a[0], a[1]) : ctx.lineTo(a[0], a[1]);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineWidth = 2.4;
+  let prev = proj(pts[0][1], pts[0][2]);
+  for (let i = 1; i <= ic; i++) {
+    const a = proj(pts[i][1], pts[i][2]);
+    ctx.strokeStyle = speedColor((pts[i][3] - m.vMin) / vSpan, darkBg);
+    ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(a[0], a[1]); ctx.stroke();
+    prev = a;
+  }
+  const curPx = proj(px, py);
+  ctx.strokeStyle = speedColor((vcour - m.vMin) / vSpan, darkBg);
+  ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(curPx[0], curPx[1]); ctx.stroke();
+  ctx.restore();
+
+  // Anneaux aux survols déjà passés
+  for (const ev of m.evts) {
+    if (ev.jd <= misJd) {
+      const q = missionStateAt(m, ev.jd), b = proj(q[0], q[1]);
+      drawCircleDash(ctx, b[0], b[1], 6, darkBg ? 'rgba(255,255,255,0.75)' : 'rgba(15,23,42,0.65)');
+    }
+  }
+  drawProbe(ctx, curPx[0], curPx[1], darkBg ? '#38bdf8' : '#0284c7', darkBg);
+  drawTextOutline(ctx, m.def.nom.split(' (')[0], curPx[0] + 10, curPx[1] + 14, darkBg ? '#f8fafc' : A.C.ink, 'left', 12, true, darkBg);
+
+  // HUD haut gauche
+  drawTextOutline(ctx, `${m.def.nom}  ·  ${jdToDateStr(misJd)}`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14.5, true, darkBg);
+  drawTextOutline(ctx, `r = ${FM.fix(Math.hypot(px, py), 2)} UA · V_hélio = ${FM.fix(vcour, 1)} km/s${useSqrt ? ' · échelle radiale √r' : ''}`, 16, 43, darkBg ? '#67e8f9' : '#0284c7', 'left', 12, false, darkBg);
+
+  // Fiche événement automatique à proximité d'un survol
+  let nearEv = null, nearDist = 1e9;
+  const winDays = Math.max(28, (m.jd1 - m.jd0) * 0.032);
+  for (const ev of m.evts) {
+    const d = Math.abs(ev.jd - misJd);
+    if (d < winDays && d < nearDist) { nearDist = d; nearEv = ev; }
+  }
+  if (nearEv) {
+    const bw = 258, bh = 108, bx = w - bw - 14, by = 52;
+    const idxE = m.evts.indexOf(nearEv);
+    ctx.save();
+    ctx.fillStyle = darkBg ? 'rgba(6,10,22,0.84)' : 'rgba(255,255,255,0.94)';
+    ctx.strokeStyle = darkBg ? 'rgba(56,189,248,0.65)' : 'rgba(2,132,199,0.55)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 10); else ctx.rect(bx, by, bw, bh);
+    ctx.fill(); ctx.stroke();
+
+    const nomC = nearEv.corps === 'comete' ? 'comète 67P' : (nearEv.corps === 'soleil' ? 'Soleil' : PLANETES[nearEv.corps].nom);
+    const titreE = idxE === 0 ? `Lancement (${nomC})` : (idxE === m.evts.length - 1 ? `Objectif : ${nomC}` : `Survol de ${nomC}`);
+    drawTextOutline(ctx, titreE, bx + 12, by + 21, darkBg ? '#7dd3fc' : '#0369a1', 'left', 13, true, darkBg);
+    drawTextOutline(ctx, `${jdToDateStr(nearEv.jd)} · ${nearEv.alt}`, bx + 12, by + 40, darkBg ? '#e2e8f0' : '#1e293b', 'left', 11.5, false, darkBg);
+    if (nearEv.vhIn && nearEv.vhOut) {
+      const g = nearEv.vhOut - nearEv.vhIn;
+      drawTextOutline(ctx, `V : ${FM.fix(nearEv.vhIn, 1)} → ${FM.fix(nearEv.vhOut, 1)} km/s`, bx + 12, by + 60, darkBg ? '#38bdf8' : '#0284c7', 'left', 12, true, darkBg);
+      drawTextOutline(ctx, `${g >= 0 ? 'Gain +' : 'Freinage '}${FM.fix(g, 1)} km/s`, bx + 12, by + 79, g >= 0 ? (darkBg ? '#4ade80' : '#15803d') : (darkBg ? '#fb7185' : '#be123c'), 'left', 12.5, true, darkBg);
+    } else if (nearEv.vhOut) {
+      drawTextOutline(ctx, `V_hélio départ : ${FM.fix(nearEv.vhOut, 1)} km/s`, bx + 12, by + 62, darkBg ? '#38bdf8' : '#0284c7', 'left', 12, true, darkBg);
+    } else if (nearEv.vhIn) {
+      drawTextOutline(ctx, `V_hélio arrivée : ${FM.fix(nearEv.vhIn, 1)} km/s`, bx + 12, by + 62, darkBg ? '#38bdf8' : '#0284c7', 'left', 12, true, darkBg);
+    }
+    if (nearEv.q && isFinite(nearEv.Q)) {
+      drawTextOutline(ctx, `orbite : ${FM.fix(nearEv.q, 2)} – ${FM.fix(nearEv.Q, 2)} UA`, bx + 12, by + 97, darkBg ? '#fbbf24' : '#b45309', 'left', 11.5, false, darkBg);
+    }
+    ctx.restore();
+  }
+
+  // Bandeau temporel cliquable V_hélio(t) en bas du canvas
+  const gx0 = 44, gy0 = h - hBar + 10, gw = Math.max(120, w - 62), gh = hBar - 28;
+  misBar = { x0: gx0, y0: gy0, w: gw, h: gh, jd0: m.jd0, jd1: m.jd1 };
+  ctx.save();
+  ctx.fillStyle = darkBg ? 'rgba(5,8,18,0.82)' : 'rgba(248,250,252,0.92)';
+  ctx.fillRect(0, h - hBar, w, hBar);
+  ctx.strokeStyle = darkBg ? 'rgba(148,163,184,0.24)' : 'rgba(15,23,42,0.16)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, h - hBar); ctx.lineTo(w, h - hBar); ctx.stroke();
+  ctx.strokeRect(gx0, gy0, gw, gh);
+
+  const Xm = J => gx0 + ((J - m.jd0) / Math.max(1, m.jd1 - m.jd0)) * gw;
+  const Ym = v => gy0 + gh - ((v - m.vMin * 0.9) / Math.max(1, m.vMax * 1.06 - m.vMin * 0.9)) * gh;
+
+  ctx.strokeStyle = darkBg ? '#38bdf8' : '#0284c7';
+  ctx.lineWidth = 1.9;
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const x = Xm(pts[i][0]), y = Ym(pts[i][3]);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  }
+  ctx.stroke();
+
+  let lastLblX = -99;
+  for (const ev of m.evts) {
+    const x = Xm(ev.jd);
+    ctx.save();
+    ctx.setLineDash([2, 3]);
+    ctx.strokeStyle = darkBg ? 'rgba(251,191,36,0.55)' : 'rgba(180,83,9,0.55)';
+    ctx.beginPath(); ctx.moveTo(x, gy0); ctx.lineTo(x, gy0 + gh); ctx.stroke();
+    ctx.restore();
+    if (x - lastLblX > 22) {
+      const code = ev.corps === 'comete' ? '67P' : (ev.corps === 'soleil' ? '☉' : PLANETES[ev.corps].nom.slice(0, 3));
+      drawTextOutline(ctx, code, x, gy0 + gh + 13, darkBg ? '#fde047' : '#92400e', 'center', 10.5, true, darkBg);
+      lastLblX = x;
+    }
+  }
+  const xc = Xm(misJd);
+  ctx.strokeStyle = darkBg ? '#ffffff' : '#0f172a'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(xc, gy0); ctx.lineTo(xc, gy0 + gh); ctx.stroke();
+
+  drawTextOutline(ctx, 'V_hélio(t) · cliquer pour sauter à une date', gx0 + 6, gy0 + 13, darkBg ? '#cbd5e1' : '#334155', 'left', 11, false, darkBg);
+  drawTextOutline(ctx, `${FM.fix(m.vMax, 0)}`, gx0 - 6, gy0 + 10, darkBg ? '#94a3b8' : '#475569', 'right', 10.5, false, darkBg);
+  drawTextOutline(ctx, `${FM.fix(m.vMin, 0)}`, gx0 - 6, gy0 + gh, darkBg ? '#94a3b8' : '#475569', 'right', 10.5, false, darkBg);
+  ctx.restore();
+}
+
+/* ---------- Onglet 4 : Transfert de Hohmann ---------- */
+function drawTabHohmann(A, ctx, w, h, P, darkBg) {
+  const maxR = Math.max(1.35, hoh.r2 * 1.18, hoh.r1 * 1.18);
+  const sc = (Math.min(w, h) * 0.43) / maxR * (P.zoom || 1);
+  const ox = w * 0.5 + (P.panX || 0), oy = h * 0.5 + (P.panY || 0);
+  const sx = x => ox + x * sc, sy = y => oy - y * sc;
+
+  const colT = darkBg ? '#38bdf8' : '#0284c7';
+  const colC = darkBg ? '#fb923c' : '#ea580c';
+  const colS = darkBg ? '#4ade80' : '#15803d';
+
+  drawCircleDash(ctx, ox, oy, hoh.r1 * sc, darkBg ? 'rgba(56,189,248,0.34)' : 'rgba(2,132,199,0.32)');
+  drawCircleDash(ctx, ox, oy, hoh.r2 * sc, darkBg ? 'rgba(251,146,60,0.40)' : 'rgba(234,88,12,0.35)');
+
+  // Ellipse de Hohmann théorique (fonctionne pour r2 > r1 ET r2 < r1 !)
+  const a = hoh.aTrans;
+  const cEll = 0.5 * (hoh.r2 - hoh.r1); // foyer au Soleil en (0,0), centre en (-cEll, 0)
+  const b = Math.sqrt(Math.max(1e-4, a * a - cEll * cEll));
+  ctx.save();
+  ctx.setLineDash([5, 5]);
+  ctx.strokeStyle = colS; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.ellipse(sx(-cEll), sy(0), a * sc, b * sc, 0, 0, TAU); ctx.stroke();
+  ctx.restore();
+
+  drawCometTrail(ctx, hoh.trail, colS, sx, sy, darkBg);
+  drawSun(ctx, ox, oy, 10, darkBg);
+
+  const ex = hoh.r1 * Math.cos(hoh.th1), ey = hoh.r1 * Math.sin(hoh.th1);
+  drawPlanetSphere(ctx, 'terre', sx(ex), sy(ey), 7.2, Math.atan2(-ey, -ex), darkBg);
+  drawTextOutline(ctx, 'Terre', sx(ex) + 10, sy(ey) + 4, colT, 'left', 12, true, darkBg);
+
+  const tx = hoh.r2 * Math.cos(hoh.th2), ty = hoh.r2 * Math.sin(hoh.th2);
+  const rTargPx = (hoh.targetKey === 'jupiter' || hoh.targetKey === 'saturne') ? 10 : 7.5;
+  drawPlanetSphere(ctx, hoh.targetKey, sx(tx), sy(ty), rTargPx, Math.atan2(-ty, -tx), darkBg);
+  drawTextOutline(ctx, hoh.targetLabel, sx(tx) + rTargPx + 5, sy(ty) + 4, colC, 'left', 12, true, darkBg);
+
+  drawProbe(ctx, sx(hoh.sx), sy(hoh.sy), colS, darkBg);
+
+  const vEarth = 29.78;
+  const dv1 = vEarth * (Math.sqrt((2 * hoh.r2) / (1 + hoh.r2)) - 1);
+  const dv2 = (vEarth / Math.sqrt(hoh.r2)) * (1 - Math.sqrt(2 / (1 + hoh.r2)));
+  const isIn = hoh.r2 < 1;
+  drawTextOutline(ctx, `Transfert de Hohmann ${isIn ? 'intérieur' : 'extérieur'} : Terre → ${hoh.targetLabel}`, 16, 24, darkBg ? '#f8fafc' : A.C.ink, 'left', 14.5, true, darkBg);
+  drawTextOutline(ctx, `durée = ${FM.fix(hoh.tTrans * 12, 1)} mois · Δv_tot = ${FM.fix(Math.abs(dv1) + Math.abs(dv2), 2)} km/s (${isIn ? 'freinage rétrograde au départ' : 'accélération prograde au départ'})`, 16, 43, colS, 'left', 12, false, darkBg);
+}
+
+function drawScene(A) {
+  const P = A.panels.scene;
+  const ctx = P.ctx, w = P.w, h = P.h;
+  const darkBg = !!(A.C.dark && A.p.darkSky);
+  ctx.clearRect(0, 0, w, h);
+  drawCosmosBg(ctx, w, h, darkBg, A.C.paper);
+
+  if (A.tab === 0) drawTabFlyby(A, ctx, w, h, P, darkBg);
+  else if (A.tab === 1) drawTabAnalysis(A, ctx, w, h, P, darkBg);
+  else if (A.tab === 2) drawTabMissions(A, ctx, w, h, P, darkBg);
+  else drawTabHohmann(A, ctx, w, h, P, darkBg);
+}
+
+/* ---------- Rendu SVG droit (courbes & diagrammes interactifs) ---------- */
+function ensureFlybyCurves() {
+  if (graphCurveCache.key === flyKey && graphCurveCache.d) return graphCurveCache;
+  const R = TRAJ, Z = R.Z, S = R.S;
+  const tw = Math.min(2.2 * Z.laplace / Math.max(1, S.vInf), Math.max(-R.t0, R.t1));
+  const N = 220, d = [];
+  for (let i = 0; i <= N; i++) {
+    const t = -tw + (2 * tw * i) / N;
+    d.push([t / JOUR, flybyEnergies(t)]);
+  }
+  graphCurveCache = { key: flyKey, d, tw: tw / JOUR };
+  return graphCurveCache;
+}
+
+function drawGraph(A) {
+  if (A.panelVisible && !A.panelVisible('graph')) return;
+  const S = A.S, C = A.C;
+  const P = A.panels.graph;
+  const W = P.w, H = P.h;
+  const colV = C.dark ? '#38bdf8' : '#0284c7';
+  const colVr = C.dark ? '#f472b6' : '#db2777';
+  const colVp = C.dark ? '#fbbf24' : '#b45309';
+  let svg = '';
+  hodoGraphs = { gRp: null, gPhi: null };
+
+  if (A.tab === 0) {
+    // 2 graphes empilés : normes des vitesses + énergies mécaniques massiques
+    const gc = ensureFlybyCurves();
+    const D = gc.d, tw = gc.tw;
+    const tCurJ = clamp(flyT / JOUR, -tw, tw);
+    const hHalf = Math.max(110, (H - 36) * 0.5);
+
+    let vMax = 10;
+    let eMin = 1e9, eMax = -1e9;
+    for (const [, e] of D) {
+      vMax = Math.max(vMax, e.v, e.vr);
+      eMin = Math.min(eMin, e.Eh, e.Ep);
+      eMax = Math.max(eMax, e.Eh, e.Ep);
+    }
+    vMax = Math.ceil((vMax * 1.12) / 5) * 5;
+    const ePad = Math.max(20, (eMax - eMin) * 0.14);
+
+    const G1 = S.graph({
+      x: 10, y: 20, w: W - 20, h: hHalf - 16,
+      xmin: -tw, xmax: tw, ymin: 0, ymax: vMax,
+      xlab: `${S.v('t')} (jours, périapse à 0)`, ylab: 'Vitesse (km/s)', ny: 4
+    });
+    svg += S.clip('cl_cat_v1', G1) + G1.svg;
+    svg += S.text(G1.x0 + G1.w * 0.5, 13, `Vitesses ‖${S.v('v')}‖ (Soleil) et ‖${S.v('v')}′‖ (${TRAJ.S.p.nom})`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in1 = S.curve(D.map(q => [q[0], q[1].v]), G1, { c: colV, w: 2.4 });
+    in1 += S.curve(D.map(q => [q[0], q[1].vr]), G1, { c: colVr, w: 2.1, dash: '6,4' });
+    in1 += S.line(G1.X(tCurJ), G1.y0, G1.X(tCurJ), G1.y0 + G1.h, { c: C.ink, w: 1.3, op: 0.65 });
+    svg += `<g clip-path="url(#cl_cat_v1)">${in1}</g>`;
+
+    const G2 = S.graph({
+      x: 10, y: hHalf + 26, w: W - 20, h: H - hHalf - 34,
+      xmin: -tw, xmax: tw, ymin: eMin - ePad, ymax: eMax + ePad,
+      xlab: `${S.v('t')} (jours)`, ylab: `${S.v('E', 'm')} (km²/s²)`, ny: 4
+    });
+    svg += S.clip('cl_cat_e2', G2) + G2.svg;
+    svg += S.text(G2.x0 + G2.w * 0.5, hHalf + 19, `Énergie massique : conservée / ${TRAJ.S.p.nom}, saute / Soleil`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in2 = S.curve(D.map(q => [q[0], q[1].Eh]), G2, { c: colV, w: 2.4 });
+    in2 += S.curve(D.map(q => [q[0], q[1].Ep]), G2, { c: colVr, w: 2.1, dash: '6,4' });
+    in2 += S.line(G2.X(tCurJ), G2.y0, G2.X(tCurJ), G2.y0 + G2.h, { c: C.ink, w: 1.3, op: 0.65 });
+    svg += `<g clip-path="url(#cl_cat_e2)">${in2}</g>`;
+  } else if (A.tab === 1) {
+    if (A.p.anView === 'hodo') {
+      // 2 graphes interactifs cliquables : ΔV(log10(rp/R)) et ΔV(φ)
+      const hHalf = Math.max(115, (H - 36) * 0.5);
+      const yLim = Math.ceil(Math.max(4, 2 * A.p.vInf * 1.05) / 2) * 2;
+
+      const G1 = S.graph({
+        x: 10, y: 20, w: W - 20, h: hHalf - 18,
+        xmin: 0.04, xmax: 1.80, ymin: -yLim, ymax: yLim,
+        xlab: `log₁₀(${S.v('r', 'p')}/${S.v('R', 'P')}) · cliquer pour régler`, ylab: `Δ${S.v('V')} (km/s)`, ny: 4
+      });
+      hodoGraphs.gRp = G1;
+      svg += S.clip('cl_cat_rp', G1) + G1.svg;
+      svg += S.text(G1.x0 + G1.w * 0.5, 13, `Gain Δ${S.v('V')} selon le périapse ${S.v('r', 'p')} (derrière vs devant)`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      const cBack = [], cFront = [];
+      for (let i = 0; i <= 60; i++) {
+        const lr = 0.04 + (i / 60) * 1.76;
+        const rpr = Math.pow(10, lr);
+        cBack.push([lr, flybyAnalytic(A.p.planete, A.p.vInf, rpr, A.p.phiDeg, 'derriere').gain]);
+        cFront.push([lr, flybyAnalytic(A.p.planete, A.p.vInf, rpr, A.p.phiDeg, 'devant').gain]);
+      }
+      let in1 = S.line(G1.x0, G1.Y(0), G1.x0 + G1.w, G1.Y(0), { c: C.rule, w: 1.2, dash: '4,4' });
+      in1 += S.curve(cBack, G1, { c: C.v, w: 2.3 });
+      in1 += S.curve(cFront, G1, { c: C.F, w: 2.1, dash: '5,4' });
+      in1 += S.circle(G1.X(A.p.logRp), G1.Y(TRAJ.S.gain), 5.5, { fill: C.c, c: C.paper, w: 1.5 });
+      svg += `<g clip-path="url(#cl_cat_rp)">${in1}</g>`;
+
+      const G2 = S.graph({
+        x: 10, y: hHalf + 26, w: W - 20, h: H - hHalf - 34,
+        xmin: 0, xmax: 360, ymin: -yLim, ymax: yLim,
+        xlab: `Direction d’arrivée ${S.v('φ')} (°) · cliquer pour régler`, ylab: `Δ${S.v('V')} (km/s)`, ny: 4
+      });
+      hodoGraphs.gPhi = G2;
+      svg += S.clip('cl_cat_phi', G2) + G2.svg;
+      svg += S.text(G2.x0 + G2.w * 0.5, hHalf + 19, `Gain Δ${S.v('V')}(${S.v('φ')}) selon la direction d’arrivée`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      const rpCur = Math.pow(10, A.p.logRp);
+      const pBack = [], pFront = [];
+      for (let deg = 0; deg <= 360; deg += 4) {
+        pBack.push([deg, flybyAnalytic(A.p.planete, A.p.vInf, rpCur, deg, 'derriere').gain]);
+        pFront.push([deg, flybyAnalytic(A.p.planete, A.p.vInf, rpCur, deg, 'devant').gain]);
+      }
+      let in2 = S.line(G2.x0, G2.Y(0), G2.x0 + G2.w, G2.Y(0), { c: C.rule, w: 1.2, dash: '4,4' });
+      in2 += S.curve(pBack, G2, { c: C.v, w: 2.3 });
+      in2 += S.curve(pFront, G2, { c: C.F, w: 2.1, dash: '5,4' });
+      in2 += S.circle(G2.X(A.p.phiDeg), G2.Y(TRAJ.S.gain), 5.5, { fill: C.c, c: C.paper, w: 1.5 });
+      svg += `<g clip-path="url(#cl_cat_phi)">${in2}</g>`;
+    } else {
+      // Barres comparatives des sphères d'influence (Laplace) des 8 planètes en échelle log
+      const padL = 78, padR = 24, padT = 36, padB = 34;
+      const gw = Math.max(120, W - padL - padR), gh = Math.max(160, H - padT - padB);
+      const minLog = 5.0, maxLog = 8.1; // 10^5 km (100 000 km) à ~1.25e8 km
+      svg += S.text(W * 0.5, 18, `Sphère d’influence de Laplace ${S.v('r', 'SOI')} = ${S.v('a')}(${S.v('m')}/${S.v('M', '☉')})${S.sup('2/5')}`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+      const rowH = gh / ORDER_8.length;
+      for (let e = 5; e <= 8; e++) {
+        const x = padL + ((e - minLog) / (maxLog - minLog)) * gw;
+        svg += S.line(x, padT, x, padT + gh, { c: C.grid, w: 1 });
+        svg += S.text(x, padT + gh + 16, `10${S.sup(e)} km`, { anchor: 'middle', size: 12, c: C.ink2 });
+      }
+      ORDER_8.forEach((k, idx) => {
+        const pl = PLANETES[k], z = zonesOf(k);
+        const y = padT + idx * rowH + rowH * 0.16;
+        const bh = Math.max(12, rowH * 0.64);
+        const u = clamp((Math.log10(z.laplace) - minLog) / (maxLog - minLog), 0.04, 1);
+        const active = k === A.p.planete;
+        svg += S.rect(padL, y, u * gw, bh, { fill: active ? colVp : colV, fop: active ? 0.92 : 0.48, rx: 4 });
+        svg += S.text(padL - 8, y + bh * 0.66, pl.nom, { anchor: 'end', size: 12, c: active ? C.ink : C.ink2, weight: active ? 700 : 500 });
+        const lbl = z.laplace >= 1e6 ? `${FM.fix(z.laplace / 1e6, 1)} M km` : `${Math.round(z.laplace / 1e3)} k km`;
+        svg += S.text(padL + u * gw + 6, y + bh * 0.66, lbl, { anchor: 'start', size: 12, c: active ? colVp : C.ink2, weight: active ? 700 : 500 });
+      });
+    }
+  } else if (A.tab === 2) {
+    // Missions réelles (si showGraph coché) : V_hélio(t) + distance au Soleil r(t)
+    const m = MS, pts = m.pts;
+    const t0 = 0, t1 = (m.jd1 - m.jd0) / 365.25;
+    const tCur = (misJd - m.jd0) / 365.25;
+    const hHalf = Math.max(110, (H - 36) * 0.5);
+
+    const G1 = S.graph({
+      x: 10, y: 20, w: W - 20, h: hHalf - 18,
+      xmin: t0, xmax: Math.max(0.5, t1), ymin: 0, ymax: Math.ceil((m.vMax * 1.1) / 10) * 10,
+      xlab: 'Temps depuis le lancement (ans)', ylab: `${S.v('V', 'hélio')} (km/s)`, ny: 4
+    });
+    svg += S.clip('cl_mis_v', G1) + G1.svg;
+    svg += S.text(G1.x0 + G1.w * 0.5, 13, `${m.def.nom.split(' (')[0]} · sauts de vitesse aux survols`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in1 = S.curve(pts.map(q => [(q[0] - m.jd0) / 365.25, q[3]]), G1, { c: colV, w: 2.2 });
+    for (const ev of m.evts) {
+      const x = G1.X((ev.jd - m.jd0) / 365.25);
+      in1 += S.line(x, G1.y0, x, G1.y0 + G1.h, { c: colVp, w: 1.1, dash: '3,3' });
+    }
+    in1 += S.line(G1.X(tCur), G1.y0, G1.X(tCur), G1.y0 + G1.h, { c: C.ink, w: 1.4, op: 0.7 });
+    svg += `<g clip-path="url(#cl_mis_v)">${in1}</g>`;
+
+    const G2 = S.graph({
+      x: 10, y: hHalf + 26, w: W - 20, h: H - hHalf - 34,
+      xmin: t0, xmax: Math.max(0.5, t1), ymin: 0, ymax: Math.ceil(m.rMax * 1.08 * 2) * 0.5,
+      xlab: 'Temps depuis le lancement (ans)', ylab: `Distance ${S.v('r')} (UA)`, ny: 4
+    });
+    svg += S.clip('cl_mis_r', G2) + G2.svg;
+    svg += S.text(G2.x0 + G2.w * 0.5, hHalf + 19, `Distance au Soleil (Hohmann : Δ${S.v('v')} ≈ ${FM.fix(m.def.dvHoh, 1)} km/s)`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+    let in2 = S.curve(pts.map(q => [(q[0] - m.jd0) / 365.25, Math.hypot(q[1], q[2])]), G2, { c: C.v, w: 2.3 });
+    in2 += S.line(G2.X(tCur), G2.y0, G2.X(tCur), G2.y0 + G2.h, { c: C.ink, w: 1.4, op: 0.7 });
+    svg += `<g clip-path="url(#cl_mis_r)">${in2}</g>`;
+  } else {
+    // Onglet 4 : Coût énergétique Δv1, Δv2, Δv_tot de Hohmann (de Mercure 0.35 UA à Saturne 10 UA)
+    const rMin = 0.35, rMax = 10.0, vEarth = 29.78;
+    const G = S.graph({
+      x: 10, y: 20, w: W - 20, h: H - 34,
+      xmin: rMin, xmax: rMax, ymin: 0, ymax: 22,
+      xlab: `Rayon orbital cible ${S.v('R', '2')} (UA) · Terre = 1 UA`,
+      ylab: `Impulsions |Δ${S.v('v', '1')}|, |Δ${S.v('v', '2')}|, Δ${S.v('v', 'tot')} (km/s)`, ny: 5
+    });
+    svg += S.clip('cl_cat_h', G) + G.svg;
+    svg += S.text(G.x0 + G.w * 0.5, 13, `Coût d’un Hohmann direct : pourquoi Mercure coûte si cher`, { anchor: 'middle', size: 12.5, c: C.ink, weight: 700 });
+
+    const c1 = [], c2 = [], cTot = [];
+    for (let i = 0; i <= 120; i++) {
+      const r = rMin + (i / 120) * (rMax - rMin);
+      const dv1 = Math.abs(vEarth * (Math.sqrt((2 * r) / (1 + r)) - 1));
+      const dv2 = Math.abs((vEarth / Math.sqrt(r)) * (1 - Math.sqrt(2 / (1 + r))));
+      c1.push([r, dv1]); c2.push([r, dv2]); cTot.push([r, dv1 + dv2]);
+    }
+    let inner = S.line(G.X(1.0), G.y0, G.X(1.0), G.y0 + G.h, { c: C.rule, w: 1.2, dash: '4,4' });
+    inner += S.curve(c1, G, { c: colV, w: 2.0 });
+    inner += S.curve(c2, G, { c: colVp, w: 2.0 });
+    inner += S.curve(cTot, G, { c: C.v, w: 2.6 });
+    const rCur = hoh.r2;
+    const dv1Cur = Math.abs(vEarth * (Math.sqrt((2 * rCur) / (1 + rCur)) - 1));
+    const dv2Cur = Math.abs((vEarth / Math.sqrt(rCur)) * (1 - Math.sqrt(2 / (1 + rCur))));
+    inner += S.circle(G.X(rCur), G.Y(dv1Cur + dv2Cur), 5.5, { fill: C.v, c: C.paper, w: 1.5 });
+    for (const [rr, nm] of [[0.39, 'Me'], [0.72, 'Vé'], [1.52, 'Ma'], [5.20, 'Ju'], [9.54, 'Sa']]) {
+      inner += S.line(G.X(rr), G.y0 + G.h - 10, G.X(rr), G.y0 + G.h, { c: C.ink2, w: 1.1 });
+      inner += S.text(G.X(rr), G.y0 + G.h - 14, nm, { anchor: 'middle', size: 12, c: C.ink2 });
+    }
+    svg += `<g clip-path="url(#cl_cat_h)">${inner}</g>`;
+  }
+
+  A.svg('graph', svg);
+}
+
+/* ---------- Métriques, légende, horloge ---------- */
+function updateReadout(A) {
+  const C = A.C;
+  const colV = C.dark ? '#38bdf8' : '#0284c7';
+  const colVr = C.dark ? '#f472b6' : '#db2777';
+  const colVp = C.dark ? '#fbbf24' : '#b45309';
+
+  if (A.tab === 0 || A.tab === 1) {
+    const S = TRAJ.S, Z = TRAJ.Z;
+    A.clock(`t = ${flyT >= 0 ? '+' : '−'}${FM.fix(Math.abs(flyT) / JOUR, Math.abs(flyT) < 5 * JOUR ? 1 : 0)} j`);
+    A.metrics([
+      {
+        label: `Gain héliocentrique Δ${mv('V')}`,
+        value: `${S.gain >= 0 ? '+' : ''}${FM.fix(S.gain, 2)}`,
+        unit: 'km/s',
+        hint: `de ${FM.fix(S.Vmin, 1)} à ${FM.fix(S.Vout, 1)} km/s (${S.derriere ? 'derrière' : 'devant'})`,
+        warn: S.gain < 0
+      },
+      {
+        label: `Déviation ${mv('δ')} (${S.p.nom})`,
+        value: FM.fix(S.deltaDeg, 1),
+        unit: '°',
+        hint: `${mv('r', 'p')} = ${FM.fix(S.rpR, 2)} ${mv('R', 'P')} · ${mv('e')} = ${FM.fix(S.e, 2)} · SOI = ${fmtInt(Z.laplace / 1e3)} k km`
+      }
+    ]);
+    A.legend([
+      { c: colV,  label: `Vitesse Soleil ${mv('v')}` },
+      { c: colVr, label: `Vitesse / ${S.p.nom} ${mv('v')}′` },
+      { c: colVp, label: `Planète ${mv('V', 'P')} (${FM.fix(S.O.V, 1)} km/s)` },
+      { c: C.v,   label: `Impulsion Δ${mv('v')} (${FM.fix(S.dvNorm, 1)} km/s)` }
+    ]);
+  } else if (A.tab === 2) {
+    const m = MS;
+    const [px, py, vcour] = missionStateAt(m, misJd);
+    A.clock(jdToDateStr(misJd));
+    A.metrics([
+      {
+        label: 'Vitesse héliocentrique',
+        value: FM.fix(vcour, 1),
+        unit: 'km/s',
+        hint: `r = ${FM.fix(Math.hypot(px, py), 2)} UA · ${m.evts.length - 2} survols`
+      },
+      {
+        label: 'Hohmann direct équivalent',
+        value: `~${FM.fix(m.def.dvHoh, 1)}`,
+        unit: 'km/s',
+        hint: m.def.cible
+      }
+    ]);
+    A.legend([
+      { c: colV, label: 'Trajectoire (couleur = vitesse héliocentrique)' },
+      { c: colVp, dash: true, label: 'Dates des survols planétaires' }
+    ]);
+  } else {
+    const vEarth = 29.78, r = hoh.r2;
+    const dv1 = vEarth * (Math.sqrt((2 * r) / (1 + r)) - 1);
+    const dv2 = (vEarth / Math.sqrt(r)) * (1 - Math.sqrt(2 / (1 + r)));
+    A.clock(`t = ${FM.fix(hoh.tAn * 12, 1)} mois`);
+    A.metrics([
+      {
+        label: `Coût Hohmann |Δ${mv('v', '1')}| + |Δ${mv('v', '2')}|`,
+        value: FM.fix(Math.abs(dv1) + Math.abs(dv2), 2),
+        unit: 'km/s',
+        hint: `départ : ${dv1 >= 0 ? '+' : ''}${FM.fix(dv1, 2)} · arrivée : ${dv2 >= 0 ? '+' : ''}${FM.fix(dv2, 2)} km/s`,
+        warn: (Math.abs(dv1) + Math.abs(dv2)) > 12
+      },
+      {
+        label: 'Approche minimale cible',
+        value: isFinite(hoh.minDist2) ? FM.fix(hoh.minDist2, 2) : '—',
+        unit: 'UA',
+        hint: `fenêtre optimale ${mv('φ', '0')} = ${FM.fix(hoh.phiOptDeg, 0)}° · durée ${FM.fix(hoh.tTrans * 12, 1)} mois`,
+        warn: hoh.minDist2 > 0.25
+      }
+    ]);
+    A.legend([
+      { c: C.v,   label: `Trajectoire sonde & Δ${mv('v', 'tot')}` },
+      { c: C.v,   dash: true, label: 'Ellipse de Hohmann théorique' },
+      { c: colV,  label: `Terre (Δ${mv('v', '1')})` },
+      { c: colVp, label: `${hoh.targetLabel} (Δ${mv('v', '2')})` }
+    ]);
+  }
+}
+
+/* ---------- Assemblage AnimKit ---------- */
+AnimKit.app({
+  code: 'Mécanique céleste',
+  sommaire: 'divers',
+  chapitre: 'Assistance gravitationnelle',
+  titre: 'Catapulte gravitationnelle et transferts orbitaux',
+  titreFenetre: 'Catapulte gravitationnelle et transferts orbitaux · Mécanique céleste · TIPE',
+  sousTitre: 'Survol 3 corps (Soleil + planète), référentiels, hodographe, zones d’influence, 9 missions spatiales réelles et transfert de Hohmann',
+  partie: 'TurquoiseLagon',
+  menuCommun: true,
+  temps: true,
+  pas: 0.03,
+  vitesse: 1,
+  fichier: 'Catapulte',
+  onglets: [
+    'Survol & référentiels',
+    'Hodographe & influence',
+    'Missions réelles',
+    'Transfert de Hohmann'
+  ],
+  panneaux: [
+    { id: 'scene', type: 'canvas', titre: 'Scène spatiale (glisser : déplacer · molette : zoom)', poids: 1.55, ratioTel: 0.95, zoom: true },
+    { id: 'graph', type: 'svg', titre: 'Courbes et diagrammes', poids: 1.0, ratioTel: 0.85, si: A => A.tab === 1 || !!A.p.showGraph }
+  ],
+  reglages: [
+    {
+      titre: 'Situations caractéristiques',
+      onglets: [0, 1],
+      presets: [
+        { label: 'Jupiter · catapulte (+8 km/s)',   valeurs: { planete: 'jupiter', vInf: 6.0, logRp: 0.90, phiDeg: 165, side: 'derriere', flyView: 'split' }, onglets: [0, 1], lecture: true },
+        { label: 'Jupiter · freinage (devant)',     valeurs: { planete: 'jupiter', vInf: 6.0, logRp: 0.90, phiDeg: 40,  side: 'devant',   flyView: 'split' }, onglets: [0, 1], lecture: true },
+        { label: 'Vénus · freinage (Parker/Bepi)',  valeurs: { planete: 'venus',   vInf: 7.0, logRp: 0.08, phiDeg: 55,  side: 'devant',   flyView: 'split' }, onglets: [0, 1], lecture: true },
+        { label: 'Terre · rase-mottes (Juno/Rosetta)', valeurs: { planete: 'terre', vInf: 7.5, logRp: 0.08, phiDeg: 155, side: 'derriere', flyView: 'split' }, onglets: [0, 1], lecture: true }
+      ]
+    },
+    {
+      titre: 'Paramètres du survol (3 corps)',
+      onglets: [0, 1],
+      items: [
+        {
+          id: 'flyView', type: 'seg', label: 'Vue de la scène', value: 'split', onglets: [0],
+          options: [['split', 'Côte à côte'], ['systeme', 'Système solaire'], ['planet', 'Planète']]
+        },
+        {
+          id: 'anView', type: 'seg', label: 'Mode d’analyse', value: 'hodo', onglets: [1],
+          options: [['hodo', 'Hodographe'], ['zones', 'Sphère d’influence']]
+        },
+        {
+          id: 'planete', type: 'select', label: 'Planète survolée', value: 'jupiter', reinit: true,
+          options: ORDER_8.map(k => [k, `${PLANETES[k].nom} (${FM.fix(PLANETES[k].a, 2)} UA)`])
+        },
+        {
+          id: 'side', type: 'seg', label: 'Côté de passage', value: 'derriere', reinit: true,
+          options: [['derriere', 'Derrière (accélère)'], ['devant', 'Devant (freine)']]
+        },
+        { id: 'vInf',   label: `Vitesse relative ${mv('v', '∞')}`, min: 2.0, max: 18.0, step: 0.5, value: 6.0, unit: 'km/s', digits: 1, reinit: true },
+        { id: 'logRp',  label: `Périapse log₁₀(${mv('r', 'p')}/${mv('R', 'P')})`, min: 0.04, max: 1.80, step: 0.02, value: 0.90, digits: 2, reinit: true },
+        {
+          type: 'note',
+          html: A => {
+            const rpR = Math.pow(10, A.p.logRp);
+            const S = flybyAnalytic(A.p.planete, A.p.vInf, rpR, A.p.phiDeg, A.p.side);
+            const base = `${mv('r', 'p')} = <b>${FM.fix(rpR, rpR < 10 ? 2 : 1)} ${mv('R', 'P')}</b> (${fmtInt(S.rp)} km) · ${mv('v', 'p')} = ${FM.fix(S.vp, 1)} km/s`;
+            return S.forced ? `${base}<br>Avec cet angle ${mv('φ')}, le passage se fait forcément <b>${S.derriere ? 'derrière' : 'devant'}</b> ${S.p.nom}.` : base;
+          }
+        },
+        { id: 'phiDeg', label: `Angle d’arrivée ${mv('φ')}`, min: 0, max: 355, step: 5, value: 165, unit: '°', digits: 0, reinit: true }
+      ]
+    },
+    {
+      titre: 'Missions spatiales réelles',
+      onglets: [2],
+      items: [
+        {
+          id: 'mission', type: 'select', label: 'Mission historique', value: 'voyager2', reinit: true,
+          options: Object.keys(MISSION_DEFS).map(k => [k, MISSION_DEFS[k].nom])
+        },
+        {
+          type: 'note',
+          html: A => (MISSION_DEFS[A.p.mission] || MISSION_DEFS.voyager2).resume
+        },
+        { id: 'sqrtScale', type: 'check', label: 'Échelle radiale √r (missions lointaines)', value: true }
+      ]
+    },
+    {
+      titre: 'Transferts classiques',
+      onglets: [3],
+      presets: [
+        { label: 'Terre → Mars (1,52 UA)',    valeurs: { rTarget: 1.52, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Vénus (0,72 UA)',   valeurs: { rTarget: 0.72, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Mercure (0,39 UA)', valeurs: { rTarget: 0.39, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Jupiter (5,20 UA)', valeurs: { rTarget: 5.20, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true },
+        { label: 'Terre → Saturne (9,54 UA)', valeurs: { rTarget: 9.54, dvRatio: 1.0, dPhiDeg: 0 }, lecture: true }
+      ]
+    },
+    {
+      titre: 'Paramètres du transfert',
+      onglets: [3],
+      items: [
+        { id: 'rTarget', label: `Rayon cible ${mv('R', '2')}`, min: 0.35, max: 9.80, step: 0.05, value: 1.52, unit: 'UA', digits: 2, reinit: true },
+        { id: 'dvRatio', label: `Impulsion Δ${mv('v', '1')} / Δ${mv('v', 'Hoh')}`, min: 0.50, max: 1.35, step: 0.05, value: 1.00, digits: 2, reinit: true },
+        { id: 'dPhiDeg', label: `Écart fenêtre Δ${mv('φ', '0')}`, min: -45, max: 45, step: 3, value: 0, unit: '°', digits: 0, reinit: true }
+      ]
+    },
+    {
+      titre: 'Affichage',
+      items: [
+        { id: 'showGraph',  type: 'check', label: 'Afficher les courbes', value: false, onglets: [0, 2, 3] },
+        { id: 'showVec',    type: 'check', label: 'Vecteurs vitesse', value: true, onglets: [0] },
+        { id: 'showZones',  type: 'check', label: 'Sphère d’influence', value: true, onglets: [0] },
+        { id: 'showConics', type: 'check', label: 'Comparer aux coniques raccordées', value: false, onglets: [0, 1] },
+        { id: 'rotFrame',   type: 'check', label: 'Référentiel tournant (vue Système)', value: false, onglets: [0], si: A => A.p.flyView === 'systeme' },
+        { id: 'darkSky',    type: 'check', label: 'Fond stellaire sombre', value: true },
+        { id: 'showGrid',   type: 'check', label: 'Grille de repère', value: false, onglets: [0] }
+      ]
+    }
+  ],
+  change(A, id, v) {
+    if (id === 'planete' && PLANETES[v]) {
+      const pl = PLANETES[v];
+      A.set('vInf', pl.defV, { silent: true });
+      A.set('logRp', +Math.log10(pl.defRp).toFixed(2), { silent: true });
+    }
+  },
+  aide: {
+    voit: 'Un survol gravitationnel intégré exactement dans le problème à 3 corps (Soleil + planète réelle), observé simultanément dans les référentiels héliocentrique et planétaire (onglet 1), son hodographe et ses zones d’influence (onglet 2), 9 missions spatiales réelles (onglet 3) et un transfert de Hohmann intérieur ou extérieur (onglet 4).',
+    faire: `<ul><li>Onglet 1 : comparer en temps réel les deux référentiels côte à côte (‖${mv('v')}′‖ reprend exactement ${mv('v', '∞')} alors que ‖${mv('v')}‖ saute durablement), activer « Coniques raccordées » en vue Système solaire et afficher les courbes pour voir la conservation de ${mv('E', 'm')}′ vs le saut de ${mv('E', 'm')}.</li><li>Onglet 2 : cliquer sur les courbes Δ${mv('V')}(${mv('r', 'p')}) et Δ${mv('V')}(${mv('φ')}) pour optimiser le gain ou le freinage, puis basculer sur « Sphère d’influence » pour comparer Laplace et Hill.</li><li>Onglet 3 : parcourir les 9 missions réelles (accélérations de Voyager 2 / Cassini / JUICE vs freinages de BepiColombo / Parker) et cliquer sur le graphe ${mv('V')}(${mv('t')}) en bas pour sauter à un survol.</li><li>Onglet 4 : tester un transfert vers Mercure (0,39 UA) ou Saturne (9,54 UA) pour constater le coût Δ${mv('v')} prohibitif d’un Hohmann direct.</li></ul>`,
+    modele: `Intégration adaptative Dormand–Prince 5(4) de l’équation à 3 corps (Soleil + planète en orbite circulaire) initialisée au périapse (${mv('t')} = 0) puis intégrée vers le passé et le futur. Missions réelles reconstruites par arcs képlériens (solveur de Lambert multi-révolutions) entre les positions planétaires réelles (éléments moyens JPL de Standish).`,
+    cours: `Dans le référentiel planétaire (quasi galiléen dans la sphère d’influence ${mv('r', 'SOI')} = ${mv('a')}(${mv('m')}/${mv('M', '☉')})<sup>2/5</sup>), la force centrale est conservative : ‖${mv('v')}′<sub>+</sub>‖ = ‖${mv('v')}′<sub>−</sub>‖ = ${mv('v', '∞')} et seule la direction tourne de ${mv('δ')} = 2 arcsin(1/${mv('e')}). Par composition ${mv('v')} = ${mv('V', 'P')} + ${mv('v')}′, passer derrière la planète rabat ${mv('v')}′ vers ${mv('V', 'P')} (gain), passer devant freine la sonde.`
+  },
+  init(A) {
+    A.drag('scene', {
+      start(x, y, e) {
+        if (e && e.type === 'dblclick') return false;
+        this._scrubMis = false;
+        if (A.tab === 2 && misBar && y >= misBar.y0 - 8 && x >= misBar.x0 - 6 && x <= misBar.x0 + misBar.w + 6) {
+          this._scrubMis = true;
+          const u = clamp((x - misBar.x0) / Math.max(1, misBar.w), 0, 1);
+          misJd = misBar.jd0 + u * (misBar.jd1 - misBar.jd0);
+          A.render();
+          return;
+        }
+        this._lx = x; this._ly = y;
+      },
+      move(x, y) {
+        if (this._scrubMis && A.tab === 2 && misBar) {
+          const u = clamp((x - misBar.x0) / Math.max(1, misBar.w), 0, 1);
+          misJd = misBar.jd0 + u * (misBar.jd1 - misBar.jd0);
+          A.render();
+          return;
+        }
+        const P = A.panels.scene;
+        P.panX = (P.panX || 0) + (x - this._lx);
+        P.panY = (P.panY || 0) + (y - this._ly);
+        this._lx = x; this._ly = y;
+        A.render();
+      },
+      end() { this._scrubMis = false; }
+    });
+
+    // Clic interactif sur les graphes ΔV(rp) et ΔV(φ) dans l'onglet 2
+    A.drag('graph', {
+      hit(x, y) {
+        if (A.tab !== 1 || A.p.anView !== 'hodo') return false;
+        const g1 = hodoGraphs.gRp, g2 = hodoGraphs.gPhi;
+        return (g1 && x >= g1.x0 && x <= g1.x0 + g1.w && y >= g1.y0 && y <= g1.y0 + g1.h)
+            || (g2 && x >= g2.x0 && x <= g2.x0 + g2.w && y >= g2.y0 && y <= g2.y0 + g2.h);
+      },
+      start(x, y) {
+        const g1 = hodoGraphs.gRp, g2 = hodoGraphs.gPhi;
+        if (g1 && x >= g1.x0 && x <= g1.x0 + g1.w && y >= g1.y0 && y <= g1.y0 + g1.h) {
+          const lr = clamp(Math.round(g1.xv(x) * 50) / 50, 0.04, 1.80);
+          A.set('logRp', lr, { silent: true });
+          A.reset();
+        } else if (g2 && x >= g2.x0 && x <= g2.x0 + g2.w && y >= g2.y0 && y <= g2.y0 + g2.h) {
+          const phi = clamp(Math.round(g2.xv(x) / 5) * 5, 0, 355);
+          A.set('phiDeg', phi, { silent: true });
+          A.reset();
+        }
+      },
+      move() {},
+      end() {}
+    });
+  },
+  reset(A) {
+    flyKey = '';
+    computeFlyby(A);
+    MS = buildMission(A.p.mission);
+    misJd = MS.jd0;
+    initHohmann(A);
+  },
+  step(A, dt) {
+    const cdt = Math.min(dt, 0.05);
+    tRaq = (tRaq + cdt * 0.85) % 3.4;
+
+    if (A.tab === 0 || A.tab === 1) {
+      const R = TRAJ, E = flybyEnergies(flyT), L = flybyCloseScale();
+      let rate;
+      if (A.tab === 0 && A.p.flyView === 'systeme') {
+        rate = (R.t1 - R.t0) / 18;
+      } else {
+        // Ralentit automatiquement près du périastre pour bien observer la déviation
+        const dNear = clamp(E.d / Math.max(1, L * 0.45), 0.16, 2.2);
+        rate = Math.max((0.20 * L / Math.max(0.5, E.vr)) * dNear, (R.t1 - R.t0) / 65);
+      }
+      flyT += cdt * rate;
+      if (flyT > R.t1) flyT = R.t0;
+    } else if (A.tab === 2) {
+      const dur = Math.max(1, MS.jd1 - MS.jd0);
+      misJd += cdt * (dur / 28);
+      if (misJd > MS.jd1) misJd = MS.jd0;
+    } else {
+      const nSub = 6, subDt = cdt / nSub;
+      for (let k = 0; k < nSub; k++) stepHohmann(subDt);
+    }
+  },
+  draw(A) {
+    computeFlyby(A);
+    if (!MS || MS.key !== A.p.mission) { MS = buildMission(A.p.mission); misJd = MS.jd0; }
+    drawScene(A);
+    drawGraph(A);
+    updateReadout(A);
+  }
+});
+
+</script>
+</body>
+</html>
