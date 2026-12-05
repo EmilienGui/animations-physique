@@ -1,5 +1,3 @@
 # Animations de physique-chimie · MPSI et MP
 
-Animations interactives d’Émilien Guillaume, classées par filière et par thème.
-
-[Ouvrir les animations](https://emiliengui.github.io/animations-physique/). Chaque animation est également accessible par son propre lien.
+Les animations ont déménagé sur **https://anim.noetherland.fr/**. Ce site ne contient plus que des redirections : chaque ancienne adresse renvoie vers la même page sur le nouveau site.
